@@ -1,0 +1,1 @@
+export { LxDownloadsView } from './view'

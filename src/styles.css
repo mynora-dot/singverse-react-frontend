@@ -1,0 +1,88 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--secondary);
+  --color-accent-foreground: var(--foreground);
+  --color-border: var(--border);
+  --color-input: var(--border);
+  --color-ring: var(--primary);
+  --color-destructive: var(--destructive);
+  --radius-lg: 1rem;
+  --radius-xl: 1.25rem;
+}
+
+:root {
+  color-scheme: light;
+  --background: #f2f5fa;
+  --foreground: #171f2c;
+  --card: #fff;
+  --primary: #2459cf;
+  --primary-foreground: #fff;
+  --secondary: #e8eef9;
+  --muted: #edf1f7;
+  --muted-foreground: #505d72;
+  --border: #d7dfeb;
+  --destructive: #b4232a;
+  --panel: rgb(255 255 255 / 88%);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #141820;
+  --foreground: #edf2fa;
+  --card: #1d2430;
+  --primary: #9bbdff;
+  --primary-foreground: #142855;
+  --secondary: #2b364a;
+  --muted: #222b39;
+  --muted-foreground: #aab7cc;
+  --border: #3b485c;
+  --destructive: #ff9ba3;
+  --panel: rgb(29 36 48 / 92%);
+}
+
+@layer base {
+  body {
+    @apply min-h-dvh bg-background text-foreground antialiased;
+    font-family: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+
+  :where(button:not(:disabled), summary, select) {
+    cursor: pointer;
+  }
+
+  :where(a, button, select, summary, input):focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 3px;
+  }
+}
+
+@utility sv-panel {
+  background: var(--card);
+  @supports (backdrop-filter: blur(12px)) {
+    background: var(--panel);
+    backdrop-filter: blur(12px);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background: var(--card);
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+  }
+}

@@ -1,0 +1,1 @@
+export { MetadataBatchesView } from './view'

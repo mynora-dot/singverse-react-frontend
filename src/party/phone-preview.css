@@ -1,0 +1,43 @@
+.phone-preview {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 460px;
+  padding: 12px 24px 16px;
+  background: var(--soft);
+}
+.phone-controls, .phone-ratio {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px 12px;
+}
+.phone-controls label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.phone-controls :is(select, input) {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid #b8c5d7;
+  border-radius: 8px;
+  color: var(--ink);
+  background: #fff;
+}
+.phone-ratio input { width: 86px; }
+.phone-ratio-error { width: 100%; color: var(--danger); text-align: center; font-size: 14px; }
+.phone-stage { display: grid; place-items: center; min-width: 0; padding: 6px; }
+.phone-device {
+  position: relative;
+  border-radius: 22px;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 0 0 5px var(--ink), 0 12px 32px #14203924;
+}
+.phone-screen { position: absolute; top: 0; left: 0; transform-origin: top left; }

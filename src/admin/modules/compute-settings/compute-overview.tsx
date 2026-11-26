@@ -1,0 +1,267 @@
+import { ArrowRight, ExternalLink, Headphones, Monitor } from 'lucide-react'
+import { useEffect, useImperativeHandle, useRef, useState, type KeyboardEvent, type Ref } from 'react'
+import { useLocation } from 'react-router'
+import { Alert, AlertTitle } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { authRequest } from '@/lib/auth'
+import { base, type Node } from '../audio-processing/api'
+import { detectedAudioBackends } from '../audio-processing/node-hardware'
+import { NodeTab } from '../audio-processing/node-tab'
+import { backendName, bytes, generationProfileNames, readiness, type GenerationProfile } from '../audio-processing/presentation'
+import { useWorkbenchConfirmation } from '../filename-parser/workbench-dialog'
+import { ComputeDrawer } from './compute-drawer'
+import { currentVideoBackend, videoBackendName, type HardwareSettingsValue } from './hardware'
+import { HardwareSettings } from './hardware-settings'
+import { audioPlans, audioPlanStatus, backendReason, backendStatus, canVerify } from './presentation'
+import { useComputeResources } from './use-resources'
+
+const modelRelease = 'https://github.com/mynora-dot/singverse-model/releases/latest'
+type Drawer = 'video' | 'audio' | 'models' | 'environment'
+export type ComputeOverviewHandle = { canLeave: (keepDraft: boolean) => Promise<boolean> }
+const working = (node?: Node) => ['DOWNLOADING','IMPORTING','VERIFYING','TESTING'].includes(node?.operation.state ?? '')
+
+function AudioDevices({ node, profile, busy, verify, select, models, environment, refresh }: {
+  node: Node
+  profile: GenerationProfile
+  busy: boolean
+  verify: (backend: string) => void
+  select: (backend: string) => void
+  models: () => void
+  environment: () => void
+  refresh: () => void
+}) {
+  const status = audioPlanStatus(node, profile)
+  const locked = busy || working(node) || status.running
+  return <section className="grid gap-3" aria-label={generationProfileNames[profile] + '伴奏'}>
+    <h3 className="text-lg font-semibold" role="status">{status.tag}</h3>
+    {profile === 'DSP_FAST' ? <div className="flex flex-wrap gap-2">
+      <Button variant="outline" disabled={busy} onClick={refresh}>重新检查处理工具</Button>
+      {!status.ready && <Button onClick={environment}>查看处理方法</Button>}
+    </div> : <>
+      {status.running && <p className="rounded-lg bg-muted p-3 text-sm" role="status">正在等待或验证设备，请稍候…</p>}
+      {status.operation?.state === 'FAILED' && <Alert variant="destructive"><AlertTitle>上次操作未完成，请检查运行环境后重试。</AlertTitle></Alert>}
+      {status.entries.map(backend => <article className="grid gap-2 rounded-lg border border-border p-3" key={backend.id}>
+        <div className="flex flex-wrap items-center justify-between gap-2"><strong>{backendName(backend.id)}</strong>
+          <Badge variant="outline">{status.selected === backend.id && backend.state === 'AVAILABLE' ? '使用中' : backendStatus(backend)}</Badge></div>
+        {[backend.device?.name, backendReason(backend), backend.elapsedMs ? `上次试跑 ${backend.elapsedMs} ms` : null].filter(Boolean).map((text, index) =>
+          <p className="text-sm text-muted-foreground wrap-anywhere" key={index}>{text}</p>)}
+        <div className="flex flex-wrap gap-2">
+          {canVerify(backend) && <Button variant="outline" disabled={locked} aria-label={'验证' + backendName(backend.id)} onClick={() => verify(backend.id)}>
+            {backend.state === 'AVAILABLE' ? '重新验证' : backend.state === 'FAILED' ? '重试验证' : '验证此设备'}</Button>}
+          {profile === 'LEGACY_DEMUCS' && backend.state === 'AVAILABLE' && node.selection !== backend.id &&
+            <Button variant="outline" disabled={locked} onClick={() => select(backend.id)}>选用此设备</Button>}
+          {['IMAGE_MISSING','RUNTIME_MISSING','MODEL_UNSUPPORTED'].includes(backend.state) &&
+            <Button variant="ghost" disabled={busy} onClick={environment}>查看处理方法</Button>}
+          {backend.state === 'MODEL_MISSING' && <Button variant="ghost" disabled={busy} onClick={models}>准备伴奏</Button>}
+        </div>
+      </article>)}
+      {!status.entries.length && <p className="text-sm text-muted-foreground">尚未读取到此方案的处理设备。
+        <Button variant="ghost" size="sm" disabled={busy} onClick={refresh}>重新检测</Button></p>}
+      <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3 text-sm">
+        <span>{node.selection === 'auto' ? '自动选择设备' : '固定设备：' + backendName(node.selection)}</span>
+        {node.selection !== 'auto' && <Button variant="ghost" size="sm" disabled={locked} onClick={() => select('auto')}>恢复自动选择</Button>}
+      </div>
+    </>}
+    <details className="border-t border-border pt-3 text-sm"><summary>内存、存储与节点信息</summary>
+      <div className="mt-2 grid gap-1 text-muted-foreground">
+        <p>{node.environment.system} / {node.environment.architecture}</p>
+        {node.environment.processor && <p>{node.environment.processor}</p>}
+        <p>可用内存 {bytes(node.memoryAvailableBytes)} · 工作目录剩余 {bytes(node.diskFreeBytes)}</p>
+        {node.limits && <p>运行内存预算 {bytes(node.limits.audioProcessBudgetBytes)} · 至少保留 {bytes(node.limits.minimumFreeBytes)} 磁盘空间</p>}
+        {node.environment.error && <p>{node.environment.error}</p>}
+      </div>
+    </details>
+  </section>
+}
+
+function ModelDownload({ primary = false }: { primary?: boolean }) {
+  return <Button asChild variant={primary ? 'default' : 'secondary'}><a href={modelRelease} target="_blank" rel="noopener noreferrer" aria-label="模型下载（在新标签页打开）">
+    模型下载<ExternalLink aria-hidden="true" /></a></Button>
+}
+
+export function ComputeOverview({ connected, capabilities, onConnect, onGuard, ref }: {
+  connected: boolean
+  capabilities: string[]
+  onConnect: () => void
+  onGuard: (guard: boolean) => void
+  ref?: Ref<ComputeOverviewHandle>
+}) {
+  const video = connected && capabilities.some(item => ['transcode-hls','transcode-offline'].includes(item))
+  const audio = connected && capabilities.some(item => ['media-probe','audio-role-fast','audio-separation'].includes(item))
+  const state = useComputeResources(video, audio)
+  const { node, hardware, nodeError, hardwareError, nodeLoading, hardwareLoading, busy, actionError, reloadNode, reloadHardware, run, saveFallback } = state
+  const location = useLocation()
+  const [profile, setProfile] = useState<GenerationProfile>('DSP_FAST')
+  const [drawer, setDrawer] = useState<Drawer>()
+  const [videoBusy, setVideoBusy] = useState(false)
+  const [modelsBusy, setModelsBusy] = useState(false)
+  const [policy, setPolicy] = useState<boolean>()
+  const [savedPolicy, setSavedPolicy] = useState<boolean>()
+  const opener = useRef<HTMLElement>(null)
+  const { confirm, dialog } = useWorkbenchConfirmation()
+  const drawerBusy = busy || videoBusy || modelsBusy
+  const confirmedFallback = hardware?.cpuFallback !== false
+  const policyValue = policy ?? confirmedFallback
+  const dirty = !!hardware && policyValue !== confirmedFallback
+  const guarded = drawerBusy || dirty
+  const plan = node ? audioPlanStatus(node, profile) : undefined
+  const backends = new Set(node ? detectedAudioBackends(node).map(item => item.id) : [])
+  const deployment = node?.deployment?.profiles.filter(item => backends.has(item.backend)) ?? []
+  const detectedVideo = hardware?.detectedBackends
+  const currentDescription = !video ? connected ? '此服务未提供视频转码' : '连接后读取播放设置' :
+    hardware ? currentVideoBackend(hardware) : hardwareLoading ? '正在读取播放设置…' : '暂时无法读取播放设置'
+  const videoHint = hardwareError || (video && hardware ? !Array.isArray(detectedVideo) ? '硬件待检测'
+    : detectedVideo.length && !detectedVideo.includes(hardware.effectiveBackend) ? detectedVideo.map(videoBackendName).join('、') : '' : '')
+  const actionLabel = profile === 'DSP_FAST' && plan?.ready ? '重新检测' : plan?.ready ? '处理设备'
+    : plan?.action === 'models' ? '准备伴奏' : plan?.action === 'environment' ? '检查环境' : '验证设备'
+  const drawerTitle = drawer === 'video' ? '播放设置' : drawer === 'audio' ? generationProfileNames[profile] + ' · 处理设备'
+    : drawer === 'models' ? '功能准备' : '运行环境'
+
+  useEffect(() => { if (location.hash === '#audio-models' && audio) setDrawer('models') }, [location.hash, audio])
+  useEffect(() => {
+    if (!hardware) return
+    if (policy === confirmedFallback) setPolicy(undefined)
+    if (savedPolicy !== undefined && savedPolicy !== confirmedFallback) setSavedPolicy(undefined)
+  }, [hardware, confirmedFallback, policy, savedPolicy])
+  useEffect(() => {
+    onGuard(guarded)
+    return () => onGuard(false)
+  }, [guarded, onGuard])
+  useImperativeHandle(ref, () => ({
+    async canLeave(keepDraft) {
+      if (drawerBusy) return false
+      return keepDraft || !dirty || confirm({ title:'有未保存的设置', text:'离开后将放弃尚未保存的共享 CPU 策略。', accept:'放弃修改', cancel:'继续编辑' })
+    },
+  }))
+
+  function selectPlan(value: GenerationProfile) {
+    if (!busy) { setProfile(value); state.clearActionError() }
+  }
+  function rotate(event: KeyboardEvent<HTMLDivElement>) {
+    if (busy || !['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return
+    event.preventDefault()
+    const index = audioPlans.findIndex(item => item.id === profile)
+    const count = audioPlans.length
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? count - 1 :
+      (index + (event.key === 'ArrowRight' ? 1 : -1) + count) % count
+    const id = audioPlans[next]!.id
+    selectPlan(id)
+    event.currentTarget.querySelector<HTMLButtonElement>(`[data-profile="${id}"]`)?.focus()
+  }
+  function show(value: Drawer) {
+    if (!drawer) opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    setDrawer(value)
+  }
+  function refreshEnvironment() { void run(async () => undefined, true) }
+  function openAudio() {
+    if (!connected) { onConnect(); return }
+    if (!node || nodeError) { void reloadNode(true); return }
+    if (profile === 'DSP_FAST' && plan?.ready) { refreshEnvironment(); return }
+    show(plan?.action === 'models' ? 'models' : plan?.action === 'environment' ? 'environment' : 'audio')
+  }
+  function verify(backend: string) {
+    void run(() => authRequest(`${base}/model/test`, 'POST', { backend }, 60000),
+      false, '暂时无法验证设备，请检查运行环境后重试。')
+  }
+  function select(backend: string) {
+    void run(() => authRequest(`${base}/model/select`, 'POST', { backend }, 60000),
+      false, '暂时无法切换设备，请重新检测后重试。')
+  }
+  function editPolicy(value: boolean) {
+    setPolicy(value === confirmedFallback ? undefined : value)
+    setSavedPolicy(undefined)
+  }
+  async function savePolicy() {
+    if (await saveFallback(policyValue)) { setPolicy(undefined); setSavedPolicy(policyValue) }
+  }
+  function changed(value: HardwareSettingsValue, refreshAudio: boolean) {
+    state.acceptHardware(value)
+    if (refreshAudio) void reloadNode(false, true)
+  }
+
+  return <div className="grid gap-4">
+    <div className="grid gap-4 md:grid-cols-2">
+      <Card className="sv-panel"><CardContent className="grid min-w-0 gap-4">
+        <header className="flex items-center gap-2"><Monitor className="size-5" aria-hidden="true" /><h2 className="font-semibold">播放视频</h2></header>
+        <h3 className="text-xl font-semibold wrap-anywhere">{currentDescription}</h3>
+        {videoHint && <p className="text-sm text-muted-foreground wrap-anywhere" role="status">{videoHint}</p>}
+        <Button variant="outline" className="justify-self-start" disabled={busy} onClick={() => video ? show('video') : onConnect()}>
+          {video ? '查看播放设置' : '查看连接设置'}</Button>
+      </CardContent></Card>
+      <Card className="sv-panel" id="accompaniment-settings"><CardContent className="grid min-w-0 gap-4">
+        <header className="flex items-center gap-2"><Headphones className="size-5" aria-hidden="true" /><h2 className="font-semibold">生成伴奏</h2></header>
+        <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1" role="tablist" aria-label="伴奏档位" onKeyDown={rotate}>
+          {audioPlans.map(item => <Button variant={profile === item.id ? 'outline' : 'ghost'} key={item.id} id={'plan-' + item.id}
+            data-profile={item.id} type="button" role="tab" aria-selected={profile === item.id} tabIndex={profile === item.id ? 0 : -1}
+            aria-controls="audio-plan-panel" disabled={busy} onClick={() => selectPlan(item.id)}>{item.label}</Button>)}
+        </div>
+        <div id="audio-plan-panel" className="grid gap-3" role="tabpanel" aria-labelledby={'plan-' + profile}>
+          {!audio ? <><h3 className="font-semibold">{connected ? '此服务未提供伴奏处理' : '尚未连接'}</h3>
+            <Button className="justify-self-start" onClick={onConnect}>查看连接设置</Button></>
+            : nodeError ? <><h3 className="font-semibold">暂时无法读取准备情况</h3><p role="status" className="text-sm">{nodeError}</p>
+              <Button disabled={nodeLoading} className="justify-self-start" onClick={() => { void reloadNode(true) }}>重新读取</Button></>
+              : !node ? <p role="status" className="text-sm text-muted-foreground">正在读取伴奏准备情况…</p> : plan && <>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p role="status" className="font-semibold"><span className="sr-only">{generationProfileNames[profile]}伴奏：</span>{plan.tag}</p>
+                  <Button variant={plan.ready ? 'outline' : 'default'} disabled={busy || working(node) || plan.running} onClick={openAudio}>{actionLabel}</Button>
+                </div>
+                {profile === 'LEGACY_DEMUCS' && plan.supported && <dl className="flex flex-wrap justify-between gap-2 border-t border-border pt-3 text-sm">
+                  <dt>处理设备</dt><dd>{backendName(plan.selected || plan.candidate?.id) || '尚未确认'}</dd></dl>}
+              </>}
+        </div>
+      </CardContent></Card>
+    </div>
+    {actionError && !drawer && <Alert variant="destructive"><AlertTitle>{actionError}</AlertTitle></Alert>}
+    {(video || audio) && <section className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card p-4" aria-label="视频与伴奏共享的 CPU 策略">
+      <div className="min-w-0"><h2 className="font-medium">加速不可用时使用 CPU</h2>
+        {hardwareError && <p className="text-sm text-destructive wrap-anywhere" role="status">{hardwareError}</p>}</div>
+      <div className="flex flex-wrap items-center gap-2">
+        {dirty ? <><span className="text-sm text-muted-foreground">尚未保存</span>
+          <Button disabled={busy} onClick={() => { void savePolicy() }}>保存策略</Button></>
+          : savedPolicy === confirmedFallback && <span role="status" className="text-sm">已保存</span>}
+        {(!hardware || hardwareError || actionError) && <Button variant="ghost" disabled={hardwareLoading} onClick={() => {
+          state.clearActionError(); void reloadHardware()
+        }}>重新读取</Button>}
+        {hardware && <input type="checkbox" role="switch" className="size-5 accent-[var(--primary)]" aria-label="加速不可用时允许视频与伴奏使用 CPU"
+          checked={policyValue} disabled={!!hardwareError || busy || !hardware.writable} onChange={event => editPolicy(event.currentTarget.checked)} />}
+      </div>
+    </section>}
+    <div className="flex flex-wrap items-center justify-end gap-2">
+      {audio && <Button variant="ghost" disabled={!node || !!nodeError || busy} onClick={() => show('models')}>功能准备<ArrowRight aria-hidden="true" /></Button>}
+      <ModelDownload />
+      {audio && <Button variant="ghost" disabled={busy} onClick={() => show('environment')}>运行环境<ArrowRight aria-hidden="true" /></Button>}
+    </div>
+    {drawer && <ComputeDrawer title={drawerTitle} busy={drawerBusy} onClose={() => setDrawer(undefined)} opener={opener.current}>
+      {drawer === 'models' && <div className="flex flex-wrap items-center gap-2"><ModelDownload primary /><p className="text-sm">按用途和设备下载，再选择「离线导入」。</p></div>}
+      {drawer === 'video' ? <HardwareSettings hideFallback onChanged={changed} onBusy={setVideoBusy} />
+        : drawer === 'audio' && node && !nodeError ? <AudioDevices node={node} profile={profile} busy={busy} verify={verify} select={select}
+          models={() => show('models')} environment={() => show('environment')} refresh={refreshEnvironment} />
+          : drawer === 'models' && node ? <NodeTab modelsOnly node={node} nodeError={nodeError} readiness={readiness(node,nodeError)}
+            reload={refresh => reloadNode(refresh,true)} onBusyChange={setModelsBusy} />
+            : drawer === 'environment' ? <section className="grid gap-3">
+              {plan && !plan.ready && <>
+                <h3 className="font-semibold">{plan.tag}</h3>
+                {plan.action === 'environment' && <p className="text-sm text-muted-foreground">{plan.hint}</p>}
+                {plan.action === 'models' ? <Button disabled={busy || !node} className="justify-self-start" onClick={() => show('models')}>准备伴奏</Button>
+                  : !!plan.entries.length && <Button variant="outline" disabled={busy} className="justify-self-start" onClick={() => show('audio')}>处理设备</Button>}
+              </>}
+              {node && <dl className="grid grid-cols-[auto_1fr] gap-2 text-sm">
+                <dt>系统</dt><dd>{node.environment.system} / {node.environment.architecture}</dd>
+                {node.environment.processor && <><dt>处理器</dt><dd>{node.environment.processor}</dd></>}
+                <dt>可用内存</dt><dd>{bytes(node.memoryAvailableBytes)}</dd>
+                <dt>剩余存储</dt><dd>{bytes(node.diskFreeBytes)}</dd>
+              </dl>}
+              {!!deployment.length && <details className="text-sm"><summary>当前设备的部署信息</summary>{deployment.map(item => <section className="my-3 grid gap-1 rounded-lg bg-muted p-3" key={item.backend}>
+                <h4 className="font-medium">{backendName(item.backend)} <span className="text-muted-foreground">{item.included ? '当前环境已包含' : '当前环境未包含'}</span></h4>
+                <p className="wrap-anywhere">镜像：{item.image}</p><code className="wrap-anywhere">{item.command}</code>
+              </section>)}</details>}
+              <Button variant="outline" disabled={busy || !audio} className="justify-self-start" onClick={refreshEnvironment}>重新检测运行环境</Button>
+            </section> : <div className="grid gap-2"><p className="text-sm text-muted-foreground">{nodeError || '正在读取节点信息…'}</p>
+              <Button variant="outline" className="justify-self-start" disabled={nodeLoading} onClick={() => { void reloadNode(true) }}>重新读取</Button></div>}
+      {actionError && <Alert variant="destructive"><AlertTitle>{actionError}</AlertTitle></Alert>}
+    </ComputeDrawer>}
+    {dialog}
+  </div>
+}

@@ -1,0 +1,72 @@
+import { CircleAlert } from 'lucide-react'
+import { useRef, type ReactNode } from 'react'
+import { NumberedPages } from '@/admin/modules/classification/numbered-pages'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import type { Artist, ImageKind } from './types'
+
+export const field = 'min-h-11 min-w-0 rounded-md border border-border bg-card px-3 text-sm'
+export const imageStates: Record<string, string> = {
+  PENDING: '等待获取封面', PROCESSING: '正在获取封面', BLOCKED: '已暂停自动补图，可恢复', RETRY: '暂未获取成功，稍后自动重试',
+  FAILED: '获取失败，可以重试或上传', NO_MATCH: '没有可靠匹配，可自行上传', NEEDS_REVIEW: '有候选图片，等待确认',
+  READY: '封面已就绪', DORMANT: '暂无关联歌曲',
+}
+export const categories = [
+  { value: '', label: '全部歌手' }, { value: 'MALE', label: '男歌手' }, { value: 'FEMALE', label: '女歌手' },
+  { value: 'GROUP', label: '乐队 / 组合' }, { value: 'UNKNOWN', label: '待分类' },
+] as const
+
+export function imageUrl(artist: Artist, kind: ImageKind = 'portrait') {
+  const path = artist[`${kind}Path`]
+  return path?.startsWith('/api/') ? `${path}${path.includes('?') ? '&' : '?'}v=${encodeURIComponent(artist[`${kind}Version`] || '')}` : ''
+}
+
+export function problem(error: unknown, fallback = '读取失败，请重试') {
+  return error instanceof Error ? error.message : fallback
+}
+
+export function ErrorAlert({ error, children }: { error: string; children?: ReactNode }) {
+  return error ? <Alert variant="destructive"><CircleAlert aria-hidden="true" /><AlertTitle>{error}</AlertTitle>
+    {children && <AlertDescription>{children}</AlertDescription>}</Alert> : null
+}
+
+export function Modal({ title, description, busy = false, className, onClose, children }: {
+  title: string; description: string; busy?: boolean; className?: string; onClose: () => void; children: ReactNode
+}) {
+  const opener = useRef<HTMLElement | null>(null)
+  return <Dialog open onOpenChange={open => { if (!open && !busy) onClose() }}>
+    <DialogContent showCloseButton={!busy} className={className} onPointerDownOutside={event => event.preventDefault()}
+      onOpenAutoFocus={() => { if (document.activeElement instanceof HTMLElement) opener.current = document.activeElement }}
+      onCloseAutoFocus={event => {
+        if (!opener.current?.isConnected) return
+        event.preventDefault()
+        opener.current.focus()
+      }}>
+      <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription className="sr-only">{description}</DialogDescription></DialogHeader>
+      {children}
+    </DialogContent>
+  </Dialog>
+}
+
+export function Pages({ page, size, total, busy, onPage }: { page: number; size: number; total: number; busy: boolean; onPage: (page: number) => void }) {
+  if (!total) return null
+  const pages = Math.max(1, Math.ceil(total / size))
+  return <nav aria-label="分页" className="flex flex-wrap items-center justify-end gap-2 text-sm text-muted-foreground">
+    <span>共 {total} 条</span>
+    <Button variant="outline" size="sm" disabled={busy || page <= 1} onClick={() => onPage(page - 1)}>上一页</Button>
+    <NumberedPages page={page} pages={pages} loading={busy} jump={5} onPage={onPage} />
+    <Button variant="outline" size="sm" disabled={busy || page >= pages} onClick={() => onPage(page + 1)}>下一页</Button>
+  </nav>
+}
+
+export interface Confirmation { title: string; text: string; approve: string; cancel?: string; action: () => void }
+export function Confirm({ value, onClose }: { value: Confirmation; onClose: () => void }) {
+  return <Modal title={value.title} description={value.text} onClose={onClose}>
+    <p className="text-sm text-muted-foreground">{value.text}</p>
+    <footer className="flex flex-wrap justify-end gap-2">
+      <Button variant="outline" onClick={onClose}>{value.cancel || '取消'}</Button>
+      <Button variant="outline" className="text-destructive" onClick={() => { onClose(); value.action() }}>{value.approve}</Button>
+    </footer>
+  </Modal>
+}

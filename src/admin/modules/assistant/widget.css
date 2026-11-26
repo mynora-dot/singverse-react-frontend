@@ -1,0 +1,9 @@
+.assistant-pet-reaction {
+  display: block;
+  line-height: 0;
+  transform-origin: 50% 90%;
+}
+.assistant-pet-reaction.is-dragging { transform: rotate(-5deg); }
+@media (prefers-reduced-motion: reduce) {
+  .assistant-pet-reaction.is-dragging { transform: none; }
+}

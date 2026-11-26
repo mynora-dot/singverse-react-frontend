@@ -1,0 +1,123 @@
+{
+  "repository": "mynora-dot/singverse-go-backend",
+  "revision": "dc3efba8deeac4d11322823545bef2c95a49bb33",
+  "files": {
+    "contracts/background-tasks.md": {
+      "sha256": "a7e4c0e825a6e84e8b5c6668b0f9828e86e6316ca7eb50767b8728316f4307f2"
+    },
+    "contracts/client-updates.md": {
+      "sha256": "2a0ac70dba1bfe764abcb6789039e9899e5954dec1f9dafe8f303b1c16b0a431",
+      "revision": "daf63239b95f8bfbcb6ca30923a874bd1f3d0a94"
+    },
+    "contracts/frontend-hosting.md": {
+      "sha256": "af1d30e1ebbabd766df669302609c6129245befb7ec875452c384acc2d2474ba"
+    },
+    "contracts/go-migration-baseline.json": {
+      "sha256": "8a7d6b36feec16702b76169c44c3d54b9cd75e7f0cf19b977672ce3c0787213c"
+    },
+    "contracts/go-scheduled-migration.md": {
+      "sha256": "0c1fc5b0b9068f4ae4576cd06594c7ea410df66ac8768766c9508cf46e5420ce"
+    },
+    "contracts/metadata/README.md": {
+      "sha256": "d2520e38c87bf06933dbd2f8a99e3f22c0644a0afcb292b0b57b132732864dee",
+      "revision": "6c271ff100db18251d3f2bdb73ed31c4d4dfeb8a"
+    },
+    "contracts/metadata/examples/README.md": {
+      "sha256": "4d8df73a02f399ac1d98d7b64918459543e2d18cd5ebbbbc4fa6a12e40c563ae"
+    },
+    "contracts/metadata/examples/artist.valid.json": {
+      "sha256": "5e9660665d4db83ecd39134edb9d66bacffdce72d9aa21e3549ad1888694dcb4"
+    },
+    "contracts/metadata/examples/clear-with-value.invalid.json": {
+      "sha256": "ecaea1a4127960c466079dc4d3eb382df37d0ce9722503f7c519516f6ca42620"
+    },
+    "contracts/metadata/examples/duplicate-key.invalid.json": {
+      "sha256": "a662d29f3b216f19b63558a769db8bfdf0810da7debfc8f848d5dac8440d395d"
+    },
+    "contracts/metadata/examples/impossible-date.invalid.json": {
+      "sha256": "ba3f1cf9591cb9c1dd80e66b1371943237fec233d1c0cde26c51778491c4832e"
+    },
+    "contracts/metadata/examples/media.valid.json": {
+      "sha256": "aa8d6a52f226da1ba0983b155e2a0661e87ca6e49f37e683ac940b0b19099388"
+    },
+    "contracts/metadata/examples/numeric-platform-id.invalid.json": {
+      "sha256": "5b165dc7cacca6d5e15aa5d04cb7c35bda5dfaab7aaa2323c0cf62d77645a230"
+    },
+    "contracts/metadata/examples/song.valid.json": {
+      "sha256": "64b165718c0660ef804361a1032920cec89d18baa63c7c7ac55aa265e1714308"
+    },
+    "contracts/metadata/examples/variant.valid.json": {
+      "sha256": "463e03232af75c2b232efcaa8c3c989d2cf0711aa39ff1919f5f65134c83bee7"
+    },
+    "contracts/metadata/examples/work.valid.json": {
+      "sha256": "a0232ef2abecd0bb6da591e05ca192530ce49139ad5cc9d2f96592180650d9ea"
+    },
+    "contracts/metadata/fields.md": {
+      "sha256": "74249e7d467d6c68163fa09da1389dddbe683a1f7b92b13892fa3ddb144520fc",
+      "revision": "de876ffff0b454504e21a7f3f45fcb4722361842"
+    },
+    "contracts/metadata/metadata.schema.json": {
+      "sha256": "57bf9957affce3fd8416339156094b969d64a4133aed0536157603e1a32be68f"
+    },
+    "contracts/metadata/package-v4.md": {
+      "sha256": "ce909824736fb55a2f006e9339aa7f56fd087cca86f76a18eae4ca9ddc7117c1",
+      "revision": "0dae233ce159be561e7476ead21938dd020147ba"
+    },
+    "contracts/metadata/package-v4.schema.json": {
+      "sha256": "ff3481deba183bb5cc295dccc185abc37d9b80da0de53b48b59dc5503f220095"
+    },
+    "contracts/mobile-karaoke.md": {
+      "sha256": "69043de4096f7df473cca354364b9e6ae4451780d9ece54b15e5ffc7e6d6733d"
+    },
+    "contracts/openapi/README.md": {
+      "sha256": "e09d30f4afa3bbe2a74a097eb30db867f030b6273acf66f49baf3bd21e2eab53",
+      "revision": "0dae233ce159be561e7476ead21938dd020147ba"
+    },
+    "contracts/openapi/auth-test-vectors.json": {
+      "sha256": "d1d9cca13627c3c54cbb97a3cc57c8e592721ac50db1390ccd54977912109e04"
+    },
+    "contracts/openapi/compute-internal.openapi.json": {
+      "sha256": "9647e5616f56392fbcea533cfe22c1243de4cfcedfa6cf8775bf31215ab9aeaf",
+      "revision": "9e92439fb2000d3c2d026c01691716510d79d149"
+    },
+    "contracts/openapi/singverse.openapi.json": {
+      "sha256": "c13104e70125dfb7f835ffdd1284d386eb06cd36f700e0a25b824bf1d68659c8",
+      "revision": "0dae233ce159be561e7476ead21938dd020147ba",
+      "workingTree": true
+    },
+    "contracts/song-activity.md": {
+      "sha256": "ec2b7ded6f3d84993231321f0ef611c8b25a288efbda6d99e3cf8febffb6ba30"
+    },
+    "contracts/song-cache.md": {
+      "sha256": "c707b82b94ab88e92c09db79b6199dc1ac5d2d4ed824e49c5080caf18efbc892",
+      "revision": "dc3efba8deeac4d11322823545bef2c95a49bb33"
+    },
+    "contracts/auth-login.md": {
+      "sha256": "03c6af74cf910cce62536cf814588ca8800ffdc334eb6081d29005951dcaab80"
+    },
+    "contracts/favorites.md": {
+      "sha256": "983c2a03bafa1116262bcc357fd8c88339598575d17247ad04d85892267a3d41",
+      "revision": "10d9fe1540e03b1b55e2d05b0dd7100a9197e53a"
+    },
+    "contracts/party-remote.md": {
+      "sha256": "350661037f76806d246a1eec913f36695c11dde12e61e4e1f32be01b6201169a",
+      "revision": "1dc1b40c300f19a439a7e90ebaa4353310b5d144"
+    },
+    "contracts/assistant.md": {
+      "sha256": "8851b74293709bc2f90c3b2324f97f94b68282a2b894f190b68722b626541cf5",
+      "revision": "6c271ff100db18251d3f2bdb73ed31c4d4dfeb8a"
+    },
+    "contracts/assistant-tool-coverage.json": {
+      "sha256": "89031f769abc85c4104f580ca2098979b3079f268775ce1c33403c06ef990fba",
+      "revision": "6c271ff100db18251d3f2bdb73ed31c4d4dfeb8a"
+    },
+    "contracts/metadata/package-v5.md": {
+      "sha256": "1dd4cbac9e02df96c89b4d4df675253becc3d9e435a98550fa5df724f2aaa354",
+      "revision": "0dae233ce159be561e7476ead21938dd020147ba"
+    },
+    "contracts/metadata/package-v5.schema.json": {
+      "sha256": "2ec229f7bfc228bc109f2e03500c21c6147e6ad25dfa54ad2d8bf1d3f885632d",
+      "revision": "0dae233ce159be561e7476ead21938dd020147ba"
+    }
+  }
+}

@@ -1,0 +1,1 @@
+export { MissingFeedbackView } from './view'

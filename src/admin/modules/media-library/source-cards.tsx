@@ -1,0 +1,467 @@
+import { ArrowRight, ChevronRight, Clock, Download, FolderOpen, Settings, TriangleAlert, Upload } from 'lucide-react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { ActionsMenu } from '@/components/actions-menu'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { useVisiblePolling } from '../../use-visible-polling'
+import { media } from './api'
+import { embeddedMetadata, embeddedState, type EmbeddedSummary } from './embedded-metadata'
+import { ShareImportPanel } from './share-import-panel'
+import type { Confirm } from './source-editor'
+import { useSourceShare } from './source-share'
+import type { MediaSource, ScanResult, ScanTask } from './types'
+import { displayWebDavLocation } from './webdav-location'
+
+export interface SourceStatus {
+  summary?: EmbeddedSummary
+  ingest?: Awaited<ReturnType<typeof media.latestIngest>>
+  task?: ScanTask
+  error?: string
+}
+export const ingestActive = (value?: SourceStatus['ingest']) => ['QUEUED', 'RUNNING'].includes(value?.state ?? '')
+export const taskActive = (value?: ScanTask) => ['QUEUED', 'RUNNING'].includes(value?.status ?? '')
+
+interface SourceActions {
+  onSongs: () => void
+  onMetadata: (opener: HTMLButtonElement) => void
+  onScan: (showReceipt?: (message: string) => boolean) => void
+  onCancel: () => void
+  onEdit: (opener?: HTMLButtonElement) => void
+  onRemove: () => void
+  onRecognition: (opener?: HTMLButtonElement) => void
+  onUpdated: () => void
+  onConfigured: (value: EmbeddedSummary, showReceipt: (message: string) => boolean) => void
+}
+
+interface SourceDetails extends SourceActions {
+  source: MediaSource
+  status?: SourceStatus
+  profileName?: string
+  profilesLoading: boolean
+  scanDisabled: boolean
+  cancelling: boolean
+  result?: ScanResult
+  jobId?: string
+  confirm: Confirm
+}
+
+function Metrics({ metrics, label }: { metrics: { label: string; value: ReactNode }[]; label: string }) {
+  return <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4" aria-label={label}>
+    {metrics.map(item => <div className="rounded-md bg-muted p-2" key={item.label}>
+      <dt className="text-muted-foreground">{item.label}</dt><dd className="mt-1 wrap-anywhere font-medium">{typeof item.value === 'number' ? item.value.toLocaleString('zh-CN') : item.value}</dd>
+    </div>)}
+  </dl>
+}
+
+const menuItem = 'w-full justify-start'
+const warnings = 'text-sm text-destructive'
+const supportDate = { timeZone: 'Asia/Shanghai' }
+const formatStatusReadError = (message?: string) => message ? '状态读取失败：' + message + '，正在重试' : ''
+const webDavScanErrors = (source: MediaSource, status?: SourceStatus) =>
+  [...new Set([status?.ingest?.error, status?.task?.error, source.lastScanError].filter(Boolean))].join(' · ')
+
+export function LocalSourceCard({ source, status, profileName, profilesLoading, scanDisabled, result, onScan, onSongs, onMetadata, onEdit, onRemove, onRecognition }: SourceDetails) {
+  const { summary, ingest, error } = status ?? {}
+  const active = ingestActive(ingest)
+  const quality = summary?.quality
+  const count = (summary?.counts.RUNNING ?? 0) + (summary?.counts.QUEUED ?? 0)
+  const scanErrors = [...new Set([ingest?.error, source.lastScanError].filter(Boolean))]
+  const metrics = quality ? [
+    { label: '已入库歌曲', value: quality.songs ?? quality.total },
+    { label: '歌曲版本', value: quality.variants ?? quality.total },
+    { label: '媒体文件', value: quality.files ?? quality.total },
+    { label: '歌名和歌手齐全', value: quality.identityComplete },
+  ] : []
+  const issues = (quality ? [
+    [quality.informationMissing, '首歌曲信息不足'], [quality.pendingVerification, '个路径待核验'], [quality.mediaIssues, '项媒体待处理'],
+  ] : []).filter(([value]) => value)
+  const locationStatus = summary?.importProcessing ? '正在处理曲库资料' : active ? ingest?.state === 'QUEUED' ? '等待后台入库' : '正在后台入库'
+    : result ? '扫描完成' : '已配置 · 可扫描歌曲'
+
+  return <article aria-labelledby={'media-source-' + source.id}><Card><CardContent className="grid min-w-0 gap-4">
+    <header className="flex min-w-0 items-start gap-3">
+      <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-secondary text-primary"><FolderOpen className="size-5" aria-hidden="true" /></span>
+      <div className="grid min-w-0 gap-1">
+        <div className="flex flex-wrap items-center gap-2"><h2 id={'media-source-' + source.id} className="wrap-anywhere text-lg font-semibold">{source.name}</h2>
+          {source.useForLxDownloads && <Badge variant="outline">下载保存位置</Badge>}
+          <Badge role="status" variant="secondary">{locationStatus}</Badge>
+        </div>
+        <p className="wrap-anywhere text-sm text-muted-foreground">{source.location}</p>
+        <Button size="sm" variant="ghost" className="justify-self-start px-0 text-primary" disabled={profilesLoading} onClick={() => onRecognition()}>
+          文件名识别：{profilesLoading ? '读取中…' : profileName}<ArrowRight aria-hidden="true" />
+        </Button>
+      </div>
+    </header>
+    {quality && <Metrics label="歌曲与资料统计" metrics={metrics} />}
+    {issues.length > 0 && <div className="flex flex-wrap items-center gap-3 rounded-md border border-border p-2 text-sm">
+      {issues.map(([value, text]) => <span key={text}><strong>{value}</strong> {text}</span>)}
+      <Button size="sm" variant="ghost" onClick={event => onMetadata(event.currentTarget)}>去完善<ArrowRight aria-hidden="true" /></Button>
+    </div>}
+    {!!count && <p role="status" className="text-sm text-muted-foreground">正在完善 {count.toLocaleString('zh-CN')} 项资料</p>}
+    {active && <p role="status" className="text-sm text-muted-foreground">{ingest?.state === 'QUEUED' ? '已保存，等待后台扫描入库' : '正在后台扫描入库，可以离开页面'}</p>}
+    {scanErrors.map(message => <p key={message} role="alert" className={warnings}>{message}</p>)}
+    {error && <p role="alert" className={warnings}>状态读取失败：{error}，正在重试</p>}
+    {result && <p aria-live="polite" className="text-sm">扫描完成：{result.totalSongs} 首，{result.needsReviewSongs} 首文件名识别不完整</p>}
+    <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+      <p className="inline-flex flex-wrap items-center gap-2 text-sm text-muted-foreground"><Clock className="size-4" aria-hidden="true" />
+        {source.scanEnabled ? '自动扫描已开启' : '自动扫描未开启'}{source.nextScanAt && <span>下次：{new Date(source.nextScanAt).toLocaleString('zh-CN', supportDate)}</span>}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button onClick={onSongs}>查看歌曲</Button>
+        <Button variant="outline" onClick={event => onMetadata(event.currentTarget)}>资料管理</Button>
+        <ActionsMenu label={source.name + '的更多操作'}>
+          <Button variant="ghost" className={menuItem} disabled={scanDisabled || active} onClick={() => onScan()}>扫描歌曲</Button>
+          <Button variant="ghost" className={menuItem} onClick={() => onEdit()}>编辑</Button>
+          <Button variant="ghost" className={menuItem + ' text-destructive'} onClick={onRemove}>移除</Button>
+        </ActionsMenu>
+      </div>
+    </footer>
+  </CardContent></Card></article>
+}
+
+function exportButton(state: ReturnType<typeof useSourceShare>, total?: number, webdav = false) {
+  return <Button variant={webdav ? 'ghost' : 'default'} disabled={total === 0 || state.active || state.busy} onClick={() => { void state.start() }}>
+    <Download aria-hidden="true" />{state.job?.state === 'FAILED' ? (webdav ? '重试导出资料包' : '重试') : webdav ? '导出资料包' : '导出分享包'}
+  </Button>
+}
+
+function ExportError({ share }: { share: ReturnType<typeof useSourceShare> }) {
+  if (!share.error) return null
+  return <Alert variant="destructive"><AlertTitle>{share.error}</AlertTitle>
+    {share.readError && <AlertDescription>
+      <Button size="sm" variant="outline" onClick={() => { void share.retryRead() }}>重试读取导出任务</Button>
+    </AlertDescription>}
+  </Alert>
+}
+
+export function LocalMetadataDialog({ source, opener, ingest, onClose, onSongs, onUpdated }: {
+  opener?: HTMLButtonElement
+  source: MediaSource; ingest?: SourceStatus['ingest']; onClose: () => void; onSongs: () => void; onUpdated: (result: ScanResult) => void
+}) {
+  const share = useSourceShare(source.id)
+  const [summary, setSummary] = useState<EmbeddedSummary>()
+  const [readError, setReadError] = useState('')
+  const [scanError, setScanError] = useState('')
+  const [lastScan, setLastScan] = useState<ScanResult>()
+  const [awaitingSummary, setAwaitingSummary] = useState(false)
+  const [scanning, setScanning] = useState(false)
+  const pending = useRef(false)
+  const readVersion = useRef(0)
+  const activeIngest = ingestActive(ingest)
+  const summaryTotal = summary?.quality?.songs ?? summary?.quality?.total ?? Object.values(summary?.counts ?? {}).reduce((a, b) => a + b, 0)
+  const total = awaitingSummary && lastScan ? lastScan.totalSongs : summaryTotal
+
+  async function read(signal?: AbortSignal) {
+    const version = ++readVersion.current
+    try {
+      const value = await embeddedMetadata.summary(source.id)
+      if (!signal?.aborted && version === readVersion.current) {
+        setSummary(value)
+        setReadError('')
+        setAwaitingSummary(false)
+      }
+    } catch (cause) {
+      if (!signal?.aborted && version === readVersion.current) setReadError(cause instanceof Error ? cause.message : '读取状态失败')
+    }
+  }
+  useVisiblePolling(read, summary?.files?.pending ? 2000 : 10000, source.id)
+  async function scan() {
+    if (pending.current || activeIngest) return
+    pending.current = true
+    setScanning(true)
+    setScanError('')
+    try {
+      const result = await media.scan(source.id)
+      setLastScan(result)
+      setAwaitingSummary(true)
+      onUpdated(result)
+      await read()
+    } catch (cause) { setScanError(cause instanceof Error ? cause.message : '扫描失败') }
+    finally { pending.current = false; setScanning(false) }
+  }
+
+  return <Dialog open onOpenChange={open => { if (!open) onClose() }}>
+    <DialogContent className="sm:max-w-xl" aria-describedby={undefined} onPointerDownOutside={event => event.preventDefault()}
+      onCloseAutoFocus={event => {
+        if (!opener?.isConnected) return
+        event.preventDefault()
+        opener.focus({ preventScroll: true })
+      }}>
+      <DialogHeader><DialogTitle>{source.name} · 资料管理</DialogTitle></DialogHeader>
+      {readError && <Alert variant="destructive"><AlertTitle>{readError}</AlertTitle><AlertDescription>
+        <Button size="sm" variant="outline" onClick={() => { void read() }}>重试读取状态</Button>
+      </AlertDescription></Alert>}
+      {scanError && <Alert variant="destructive"><AlertTitle>{scanError}</AlertTitle></Alert>}
+      <ExportError share={share} />
+      <section className="grid gap-2 border-b border-border pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="font-semibold">{summary || lastScan ? '共 ' + total.toLocaleString() + ' 首歌曲' : '正在加载…'}</h3>
+          {total ? <Button variant="outline" onClick={onSongs}>查看歌曲</Button>
+            : <Button disabled={!summary || scanning || activeIngest} onClick={() => { void scan() }}>{scanning ? '正在扫描…' : '扫描歌曲'}</Button>}
+        </div>
+        {activeIngest && <p role="status" className="text-sm text-muted-foreground">{ingest?.state === 'QUEUED' ? '已保存，等待后台扫描入库' : '正在后台扫描入库'}</p>}
+        {lastScan && <p role="status" className="text-sm">扫描完成：{lastScan.totalSongs} 首，{lastScan.needsReviewSongs} 首文件名识别不完整</p>}
+        {summary?.quality && <ul className="flex flex-wrap gap-3 text-sm text-muted-foreground" aria-label="待处理事项">
+          {!!summary.quality.informationMissing && <li>{summary.quality.informationMissing} 首信息不足</li>}
+          {!!summary.quality.pendingVerification && <li>{summary.quality.pendingVerification} 个路径待核验</li>}
+          {!!summary.quality.mediaIssues && <li>{summary.quality.mediaIssues} 项媒体待处理</li>}
+        </ul>}
+      </section>
+      <section className="grid gap-3 border-b border-border pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="font-semibold">导出曲库资料</h3>
+          {!share.job || share.job.state === 'FAILED' ? exportButton(share, total)
+            : share.active ? <Button disabled>正在准备</Button> : share.download && <Button asChild><a href={share.download} download="singverse-share-set.zip">下载分享包</a></Button>}
+        </div>
+        {share.active && <progress className="w-full" max={100} value={share.job?.state === 'WAITING' ? undefined : share.progress} aria-label="导出进度" />}
+        {share.job?.state === 'FAILED' && <p role="status" className={warnings}>分享包准备失败，请重试。</p>}
+        {share.job?.state === 'SUCCEEDED' && <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          {share.download && <span>分享包已准备好</span>}<Button size="sm" variant="ghost" disabled={share.busy} onClick={() => { void share.start() }}>重新导出</Button>
+        </div>}
+      </section>
+      <details><summary>高级选项</summary>
+        <Button variant="outline" className="my-2" disabled={scanning || activeIngest} onClick={() => { void scan() }}>重新扫描歌曲</Button>
+        {summary?.files && <p className="text-sm text-muted-foreground">衍生文件：{summary.files.pending ? '等待处理 ' + summary.files.pending + ' 首' : '已完成'}
+          {!!summary.files.failed && `，${summary.files.failed} 首待重新生成`}{!!summary.files.attachments && '，封面待补齐'}。</p>}
+      </details>
+      <Button className="justify-self-end" variant="outline" onClick={onClose}>关闭</Button>
+    </DialogContent>
+  </Dialog>
+}
+
+const scanOutcomes: Partial<Record<ScanTask['status'], string>> = {
+  SUCCEEDED: '扫描完成', CANCELLED: '扫描已取消', FAILED: '扫描失败', INTERRUPTED: '扫描已中断',
+}
+
+function statusLabel(status?: SourceStatus) {
+  if (taskActive(status?.task)) return status?.task?.cancelRequested ? '正在取消扫描'
+    : status?.task?.phase === 'COMMITTING' ? '正在提交索引' : status?.task?.status === 'QUEUED' ? '扫描排队中' : '正在扫描目录'
+  if (ingestActive(status?.ingest)) return status?.ingest?.state === 'QUEUED' ? '等待后台入库' : '正在后台入库'
+  return status?.task ? scanOutcomes[status.task.status] ?? '' : ''
+}
+
+function WebDavMaintenance({ details, importing, onClose, onCloseAutoFocus }: {
+  details: SourceDetails
+  importing: boolean
+  onClose: () => void
+  onCloseAutoFocus: (event: Event) => void
+}) {
+  const { source, status, profileName, profilesLoading, scanDisabled, cancelling, confirm } = details
+  const { summary, task } = status ?? {}
+  const active = taskActive(task)
+  const text = statusLabel(status)
+  const scanError = webDavScanErrors(source, status) || formatStatusReadError(status?.error)
+  const nodeIssue = summary?.enabled && !summary.paused && !summary.remoteReady && summary.nodeStatus !== 'NOT_CHECKED' ? summary.nodeMessage : undefined
+  const disclosure = useId()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [origins, setOrigins] = useState<string>()
+  const dialog = useRef<HTMLDivElement>(null)
+  const pending = useRef(false)
+  const quality = summary?.quality
+  const extractionDisabled = importing || !summary || busy || (quality?.songs ?? quality?.total) === 0
+  const values = origins ?? summary?.privateOrigins?.join('\n') ?? ''
+  const upcoming = source.nextScanAt
+  const schedule = upcoming ? {
+    label: '下次扫描',
+    value: <time dateTime={upcoming}>{new Date(upcoming).toLocaleString('zh-CN', { ...supportDate, dateStyle: 'short', timeStyle: 'short' })}</time>,
+  } : { label: '定时扫描', value: source.scanEnabled ? '开启' : '关闭' }
+  const metrics = [
+    schedule,
+    ...(profileName && !profilesLoading ? [{ label: '解析方案', value: profileName }] : []),
+    ...(quality ? [{ label: '版本', value: quality.variants ?? quality.total }, { label: '媒体文件', value: quality.files ?? quality.total },
+      { label: '歌名和歌手齐全', value: `${quality.identityComplete} 首` }] : []),
+    ...(task ? [{ label: '已扫描目录', value: task.directories }, { label: '已扫描条目', value: task.entries },
+      { label: '已扫描歌曲', value: `${task.totalSongs} 首` }, { label: '文件名待复核', value: `${task.needsReviewSongs} 首` }] : []),
+    ...(task?.status === 'SUCCEEDED' ? [{ label: '新增', value: task.addedSongs ?? 0 }, { label: '复用', value: task.reusedSongs ?? 0 },
+      { label: '待确认删除', value: task.missingSongs ?? 0 }, { label: '下架', value: task.removedSongs ?? 0 }] : []),
+    ...(summary?.files?.pending ? [{ label: '衍生文件生成中', value: summary.files.pending }] : []),
+    ...(summary?.files?.failed ? [{ label: '衍生文件待重试', value: summary.files.failed }] : []),
+    ...(summary?.files?.attachments ? [{ label: '封面待补齐', value: summary.files.attachments }] : []),
+    ...(summary?.budget && (summary.budget.files_started || summary.budget.bytes_read) ? [
+      { label: '今日提取', value: `${summary.budget.files_started} 首` },
+      { label: '今日读取', value: `${(summary.budget.bytes_read / 1048576).toFixed(1)} MiB` },
+    ] : []),
+  ]
+
+  async function perform(action: () => Promise<void>) {
+    if (pending.current) return
+    pending.current = true
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try { await action() }
+    catch (cause) { setError(cause instanceof Error ? cause.message : '操作失败，请重试') }
+    finally { pending.current = false; setBusy(false) }
+  }
+
+  function save(toggle: boolean) {
+    if (!summary || (toggle && extractionDisabled)) return
+    void perform(async () => {
+      const input = toggle ? { enabled: true, paused: summary.enabled && !summary.paused }
+        : { enabled: summary.enabled, paused: summary.paused, privateOrigins: values.split('\n').map(item => item.trim()).filter(Boolean) }
+      details.onConfigured(await embeddedMetadata.configure(source.id, input), showReceipt)
+      if (!toggle) setOrigins(undefined)
+    })
+  }
+
+  async function confirmEmpty() {
+    if (pending.current || importing || !summary?.canConfirmEmpty) return
+    if (await confirm({ title: '确认空库同步', text: '确认下架此来源的全部歌曲？原始媒体不受影响，索引缓存保留 30 天。', accept: '全部下架' })) {
+      await perform(async () => { await embeddedMetadata.confirmEmpty(source.id); details.onUpdated() })
+    }
+  }
+
+  function showReceipt(message: string) {
+    if (!dialog.current?.isConnected) return false
+    setNotice(message)
+    return true
+  }
+
+  function startScan() {
+    setNotice('')
+    details.onScan(showReceipt)
+  }
+
+  return <Dialog open onOpenChange={open => { if (!open) onClose() }}>
+    <DialogContent ref={dialog} className="grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-[560px] sm:p-0"
+      aria-describedby={undefined} onCloseAutoFocus={onCloseAutoFocus} onPointerDownOutside={event => event.preventDefault()}>
+      <DialogHeader className="border-b border-border py-4 pr-12 pl-5 sm:pl-6">
+        <DialogTitle className="wrap-anywhere">{source.name} · 维护与设置</DialogTitle>
+      </DialogHeader>
+      <div className="grid min-h-0 min-w-0 content-start gap-4 overflow-y-auto overscroll-contain p-5 sm:p-6">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="曲库操作">
+          <Button disabled={scanDisabled || importing || active || ingestActive(status?.ingest) || busy} onClick={startScan}>重新扫描歌曲</Button>
+          <Button variant="outline" disabled={extractionDisabled} onClick={() => save(true)}>{summary?.paused ? '继续自动提取' : summary?.enabled ? '暂停自动提取' : '开始自动提取'}</Button>
+          {active && task?.phase === 'SCANNING' && <Button variant="outline" disabled={task.cancelRequested || cancelling} onClick={details.onCancel}>取消扫描</Button>}
+        </div>
+        {error && <Alert variant="destructive"><AlertTitle>{error}</AlertTitle></Alert>}
+        {scanError && <Alert variant="destructive"><AlertTitle>{scanError}</AlertTitle></Alert>}
+        {summary?.blockedReason && <Alert><TriangleAlert aria-hidden="true" /><AlertTitle>{embeddedState(summary.blockedReason)}</AlertTitle></Alert>}
+        {nodeIssue && <Alert><TriangleAlert aria-hidden="true" /><AlertTitle>{nodeIssue}</AlertTitle></Alert>}
+        <p role="status" className={notice ? 'text-sm text-muted-foreground' : 'sr-only'}>{notice}</p>
+        <details className="group rounded-lg border border-border px-3">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-md [&::-webkit-details-marker]:hidden"
+            aria-labelledby={disclosure} aria-describedby={disclosure + '-status'}>
+            <span id={disclosure} className="font-medium">运行详情</span>
+            <span id={disclosure + '-status'} role="status" className="ml-auto text-right text-sm text-muted-foreground">{text}
+              {active && task?.totalSongs ? ` · ${task.totalSongs} 首` : ''}</span>
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground group-open:rotate-90" aria-hidden="true" />
+          </summary>
+          <div className="pb-3"><Metrics metrics={metrics} label="曲库运行数据" /></div>
+        </details>
+        <Button type="button" variant="ghost" className="justify-between" disabled={profilesLoading} onClick={event => details.onRecognition(event.currentTarget)}>
+          文件名识别 <ArrowRight aria-hidden="true" />
+        </Button>
+        <details className="group rounded-lg border border-border px-3">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 rounded-md font-medium [&::-webkit-details-marker]:hidden">
+            私有下载代理
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground group-open:rotate-90" aria-hidden="true" />
+          </summary>
+          <form className="grid gap-2 pb-3" onSubmit={event => { event.preventDefault(); save(false) }}>
+            <label className="grid gap-2 text-sm">代理地址（每行一个）
+              <textarea className="rounded-md border border-border bg-background p-2" rows={2} value={values}
+                disabled={busy || !summary} onChange={event => setOrigins(event.currentTarget.value)} />
+            </label>
+            <Button type="submit" variant="outline" disabled={busy || !summary} className="justify-self-start">保存代理设置</Button>
+          </form>
+        </details>
+        <div className="flex flex-wrap gap-2 border-t border-border pt-3" role="group" aria-label="来源操作">
+          <Button variant="ghost" aria-label="编辑来源" onClick={event => details.onEdit(event.currentTarget)}>编辑</Button>
+          {summary?.canConfirmEmpty && <Button variant="outline" className="text-destructive" disabled={busy || importing} onClick={() => { void confirmEmpty() }}>确认空库同步</Button>}
+          <Button variant="ghost" className="text-destructive" aria-label="移除来源" onClick={details.onRemove}>移除</Button>
+        </div>
+      </div>
+    </DialogContent>
+  </Dialog>
+}
+
+export function WebDavSourceCard(details: SourceDetails) {
+  const { source, status, jobId, onSongs, onUpdated } = details
+  const { summary, task, ingest, error } = status ?? {}
+  const [seen, setSeen] = useState(typeof IntersectionObserver === 'undefined')
+  const [maintenance, setMaintenance] = useState(false)
+  const [importing, setImporting] = useState(false)
+  const countId = useId()
+  const row = useRef<HTMLElement>(null)
+  const menu = useRef<HTMLButtonElement>(null)
+  const maintenanceOpener = useRef<HTMLButtonElement | null>(null)
+  useEffect(() => {
+    const element = row.current
+    if (!element || seen) return
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        setSeen(true)
+        observer.disconnect()
+      }
+    }, { rootMargin: '160px' })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [seen])
+  useEffect(() => { setMaintenance(false) }, [jobId])
+  const share = useSourceShare(source.id, seen || !!jobId)
+  const count = summary?.quality?.songs
+  const scanError = webDavScanErrors(source, status)
+  const label = statusLabel(status)
+  const extraction = summary?.enabled && !summary.paused && ((summary.counts.RUNNING ?? 0) || (summary.counts.QUEUED ?? 0))
+  const activity = error ? formatStatusReadError(error)
+    : taskActive(task) || ingestActive(ingest) ? label
+      : scanError || (task?.status === 'FAILED' || task?.status === 'INTERRUPTED' ? label
+        : summary?.importProcessing ? '正在处理曲库资料' : extraction ? '正在完善歌曲信息' : summary?.files?.pending ? '正在生成曲库文件' : '')
+
+  function openMaintenance(opener = menu.current) {
+    maintenanceOpener.current = opener
+    setMaintenance(true)
+  }
+
+  function restoreMaintenanceFocus(event: Event) {
+    event.preventDefault()
+    const opener = maintenanceOpener.current
+    maintenanceOpener.current = null
+    if (opener) (opener.isConnected ? opener : menu.current)?.focus({ preventScroll: true })
+  }
+
+  return <>
+    <article ref={row} id={'webdav-source-' + source.id} tabIndex={-1} aria-labelledby={'media-source-' + source.id}
+      inert={maintenance} onFocus={() => setSeen(true)}>
+      <Card><CardContent className="grid min-w-0 gap-3">
+        <ShareImportPanel key={source.location + ':' + (jobId ?? '')} source={source} summary={summary} activity={activity}
+          loadJobs={seen || !!jobId} jobId={jobId} onUpdated={onUpdated} onActive={setImporting} onSongs={onSongs} onMaintenance={openMaintenance}
+          toolbar={({ choose, selected, disabled }) => <div className="grid min-w-0 items-start gap-3 md:grid-cols-[minmax(0,1fr)_auto]">
+            <header className="flex min-w-0 gap-3">
+              <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-secondary text-primary"><FolderOpen className="size-5" aria-hidden="true" /></span>
+              <div className="grid min-w-0 gap-1"><h2 id={'media-source-' + source.id} className="wrap-anywhere text-lg font-semibold">{source.name}</h2>
+                <p className="wrap-anywhere text-sm text-muted-foreground" role="group" aria-label="媒体目录">{displayWebDavLocation(source.location)}</p>
+              </div>
+            </header>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="ghost" aria-label="查看歌曲" aria-describedby={count != null ? countId : undefined} onClick={onSongs}>
+                查看歌曲{count != null && <Badge id={countId} variant="secondary">{count.toLocaleString('zh-CN')} 首</Badge>}<ArrowRight aria-hidden="true" />
+              </Button>
+              <Button variant={selected ? 'outline' : 'default'} disabled={disabled} onClick={event => choose(event.currentTarget)}>
+                <Upload aria-hidden="true" />{selected ? '更换资料包' : '导入资料包'}
+              </Button>
+              <ActionsMenu label={source.name + '的更多操作'} triggerRef={menu}>
+                {exportButton(share, count, true)}
+                <Button variant="ghost" className={menuItem} aria-haspopup="dialog" onClick={() => openMaintenance()}><Settings aria-hidden="true" />维护与设置</Button>
+              </ActionsMenu>
+            </div>
+          </div>} />
+        {share.active ? <div className="grid gap-2 text-sm text-muted-foreground" role="status">正在准备资料包
+          <progress className="w-full" max={100} value={share.job?.state === 'WAITING' ? undefined : share.progress} aria-label="导出进度" /></div>
+          : share.download && <Button asChild variant="outline" className="justify-self-start"><a href={share.download} download="singverse-share-set.zip"><Download aria-hidden="true" />下载资料包</a></Button>}
+        {share.job?.state === 'FAILED' && <div role="status" className={`flex flex-wrap items-center gap-2 ${warnings}`}>
+          <span>资料包导出失败</span>
+          <Button size="sm" variant="ghost" disabled={share.busy} onClick={() => { void share.start() }}>重试导出</Button>
+        </div>}
+        <ExportError share={share} />
+      </CardContent></Card>
+    </article>
+    {maintenance && <WebDavMaintenance key={source.location} details={details} importing={importing || !!summary?.importProcessing}
+      onClose={() => setMaintenance(false)} onCloseAutoFocus={restoreMaintenanceFocus} />}
+  </>
+}

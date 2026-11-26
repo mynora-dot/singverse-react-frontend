@@ -1,0 +1,64 @@
+import { Headphones } from 'lucide-react'
+import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { providerIcons } from '../music-platforms/icons'
+import { platforms } from './api'
+
+export const field = 'min-h-11 w-full rounded-md border border-input bg-card px-3 py-2 text-sm'
+export const muted = 'text-sm text-muted-foreground wrap-anywhere'
+export const group = 'flex flex-wrap items-center gap-2'
+
+export function PlatformBadge({ platform }: { platform: string }) {
+  const icon = { wy: providerIcons.NETEASE, tx: providerIcons.QQ, kg: providerIcons.KUGOU, kw: providerIcons.KUWO, mg: providerIcons.MIGU, qs: providerIcons.QISHUI }[platform]
+  return <span className="inline-flex shrink-0 items-center gap-1.5 text-xs">{icon && <img src={icon} width={18} height={18} className="rounded-sm" alt="" />}<span>{platforms[platform] || platform}</span></span>
+}
+export function TrackArtwork({ url }: { url?: string }) {
+  return <ArtworkImage key={url} url={url} />
+}
+
+function ArtworkImage({ url }: { url?: string }) {
+  const [failed, setFailed] = useState(false)
+  return <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg bg-muted text-muted-foreground">
+    {url && !failed
+      ? <img width={48} height={48} src={url} alt="" referrerPolicy="no-referrer" loading="lazy" className="size-full object-cover" onError={() => setFailed(true)} />
+      : <Headphones className="size-5" aria-hidden="true" />}
+  </span>
+}
+export function DownloadError({ error, retry }: { error: string; retry?: () => void }) {
+  return error && <Alert variant="destructive"><AlertTitle>{error}</AlertTitle>{retry && <AlertDescription><Button type="button" variant="outline" size="sm" onClick={retry}>重试</Button></AlertDescription>}</Alert>
+}
+export function ConfirmAction({ title, message, confirmLabel, cancelLabel = '返回', busy = false, error = '', onCancel, onConfirm }: {
+  title: string; message: string; confirmLabel: string; cancelLabel?: string; busy?: boolean; error?: string; onCancel: () => void; onConfirm: () => void
+}) {
+  return (
+    <Dialog open onOpenChange={open => { if (!open && !busy) onCancel() }}>
+      <DialogContent showCloseButton={!busy}>
+        <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{message}</DialogDescription></DialogHeader>
+        <DownloadError error={error} />
+        <div className="flex flex-wrap justify-end gap-2"><Button type="button" variant="outline" disabled={busy} onClick={onCancel}>{cancelLabel}</Button><Button type="button" disabled={busy} onClick={onConfirm}>{confirmLabel}</Button></div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+export function RadioGroup({ label, options, value, disabled, onChange }: {
+  label: string; options: { value: string; label: ReactNode }[]; value: string; disabled?: boolean; onChange: (value: string) => void
+}) {
+  const buttons = useRef(new Map<string, HTMLButtonElement>())
+  function onKey(event: KeyboardEvent) {
+    const direction = ['ArrowRight', 'ArrowDown'].includes(event.key) ? 1 : ['ArrowLeft', 'ArrowUp'].includes(event.key) ? -1 : 0
+    if (disabled || (!direction && event.key !== 'Home' && event.key !== 'End') || !options.length) return
+    event.preventDefault()
+    const index = event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1 : (options.findIndex(option => option.value === value) + direction + options.length) % options.length
+    const option = options[index]
+    if (!option) return
+    onChange(option.value)
+    buttons.current.get(option.value)?.focus()
+  }
+
+  return <div className={group} role="radiogroup" aria-label={label} onKeyDown={onKey}>
+    {options.map(option => <Button key={option.value} ref={node => { if (node) buttons.current.set(option.value, node); else buttons.current.delete(option.value) }} type="button" size="sm" role="radio" variant={value === option.value ? 'secondary' : 'outline'} aria-checked={value === option.value} tabIndex={value === option.value ? 0 : -1} disabled={disabled} onClick={() => onChange(option.value)}>{option.label}</Button>)}
+  </div>
+}
