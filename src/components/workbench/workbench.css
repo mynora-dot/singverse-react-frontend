@@ -1,0 +1,76 @@
+:root:is([data-entry='admin'], [data-entry='downloads']) {
+  --background: #f3f5f9;
+  --foreground: #15233d;
+  --card: #fff;
+  --primary: #234ecb;
+  --primary-foreground: #fff;
+  --secondary: #e7edfc;
+  --muted: #eff2f8;
+  --muted-foreground: #4b5b73;
+  --border: #d7dfeb;
+  --panel: var(--card);
+  --workbench-control-border: #a3b1c6;
+  --workbench-row-hover: #f3f6ff;
+}
+
+:root:is([data-entry='admin'], [data-entry='downloads'])[data-theme='dark'] {
+  --background: #111a2a;
+  --foreground: #edf3ff;
+  --card: #182438;
+  --primary: #a4baff;
+  --primary-foreground: #152547;
+  --secondary: #273964;
+  --muted: #202e46;
+  --muted-foreground: #b0bfd6;
+  --border: #384963;
+  --workbench-control-border: #627491;
+  --workbench-row-hover: #1f304e;
+}
+
+@layer components {
+  :root:is([data-entry='admin'], [data-entry='downloads']) :where(select, input[type='checkbox'], input[type='radio']) {
+    accent-color: var(--primary);
+  }
+
+  .sv-workbench-form :where(label, legend) { font-weight: 500; }
+
+  .sv-workbench-form :where(input, select, textarea) { min-inline-size: 0; max-inline-size: 100%; }
+
+  .sv-form-field .ant-form-item-row { min-inline-size: 0; }
+  .sv-form-field .ant-form-item-label > label { font-weight: 600; }
+  .sv-form-field .ant-form-item-explain-error { padding-block-start: 4px; }
+}
+
+.sv-workbench-form :is(.sv-text-input, .sv-text-area, select)[aria-invalid='true'] {
+  border-color: var(--destructive);
+}
+
+.sv-workbench-form :where(select, .sv-text-input, .sv-text-area):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.sv-workbench-form :where(select):not(:disabled):hover { border-color: var(--primary); }
+
+:root:is([data-entry='admin'], [data-entry='downloads']) [data-slot='dialog-fixed-header'] {
+  background: var(--muted);
+}
+
+:root:is([data-entry='admin'], [data-entry='downloads']) [data-slot='dialog-fixed-footer'] {
+  padding-block-end: max(12px, env(safe-area-inset-bottom));
+}
+
+@media (max-width: 767px) {
+  .sv-workbench-form .sv-workbench-fields { grid-template-columns: minmax(0, 1fr); }
+
+  .sv-workbench-form :where(.sv-text-input, select:not([multiple])) {
+    min-block-size: 44px;
+    font-size: 16px;
+  }
+
+  .sv-workbench-form .sv-text-area { font-size: 16px; }
+
+  :root:is([data-entry='admin'], [data-entry='downloads']) :is([data-slot='dialog-fixed-header'], [data-slot='dialog-fixed-footer']) {
+    padding-inline: 16px;
+  }
+}

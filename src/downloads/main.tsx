@@ -2,6 +2,7 @@ import { StrictMode, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { SiteHeader, initTheme } from '@/components/site-header'
 import { Button } from '@/components/ui/button'
+import { WorkbenchProvider } from '@/components/workbench/provider'
 import '@/styles.css'
 import { ClientDownloads } from './ClientDownloads'
 
@@ -58,4 +59,4 @@ function DownloadsApp() {
 }
 
 initTheme()
-createRoot(document.getElementById('app')!).render(<StrictMode><DownloadsApp /></StrictMode>)
+createRoot(document.getElementById('app')!).render(<StrictMode><WorkbenchProvider><DownloadsApp /></WorkbenchProvider></StrictMode>)

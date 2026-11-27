@@ -39,8 +39,12 @@ function onThemeChange(listener: () => void) {
   return () => window.removeEventListener(themeChange, listener)
 }
 
+export function useSiteTheme() {
+  return useSyncExternalStore(onThemeChange, currentTheme)
+}
+
 export function ThemeToggle({ variant = 'bar' }: { variant?: 'bar' | 'sheet' }) {
-  const theme = useSyncExternalStore(onThemeChange, currentTheme)
+  const theme = useSiteTheme()
   const dark = theme === 'dark'
   const label = dark ? '切换浅色外观' : '切换深色外观'
   function setTheme(next: Theme) {
