@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
 """Create the complete portable frontend at the version injected by Actions."""
 import gzip
-import io
 import hashlib
-import os
+import io
 import sys
-from pathlib import Path
-import re
 import tarfile
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from build_version import build_version
+
 ROOT = Path(__file__).resolve().parents[1]
 version = build_version(required=True)
 for entry in ("admin/index.html", "party/index.html", "downloads/index.html"):

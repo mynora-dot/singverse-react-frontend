@@ -24,7 +24,7 @@ export function recordingVersion(track: Track): Exclude<VersionFilter, 'all'> {
   return 'other'
 }
 function normalize(value: string) { return catalogText(value).normalize('NFKC').toLocaleLowerCase().replace(/[^\p{L}\p{N}]/gu, '') }
-export function relevance(track: Track, query: string) {
+function relevance(track: Track, query: string) {
   const tokens = query.trim().split(/\s+/).map(normalize).filter(Boolean)
   const title = normalize(track.title), artist = normalize(track.artists.join(' ')), album = normalize(track.album)
   const scores = tokens.map(token => title === token ? 8 : title.includes(token) ? 6 : artist.includes(token) ? 4 : album.includes(token) ? 1 : 0)

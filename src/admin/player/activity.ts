@@ -1,9 +1,9 @@
 import { ApiError, authRequest } from '@/lib/auth'
 
-export type ActivityState = 'PREPARING' | 'BUFFERING' | 'PLAYING' | 'PAUSED' | 'COMPLETED' | 'STOPPED' | 'SKIPPED' | 'ERROR'
-export interface PlaybackAttempt { attemptId: string; writeToken: string; eventSeq: number; leaseSeconds: number; startedAt: number; serverTime: number }
-export interface ActivityEvent { writeToken: string; eventSeq: number; state: ActivityState; actualPlayedMs: number; elapsedMs: number; occurredAt: number; lastActivityAt: number | null; durationMs?: number }
-export const adminActivity = {
+type ActivityState = 'PREPARING' | 'BUFFERING' | 'PLAYING' | 'PAUSED' | 'COMPLETED' | 'STOPPED' | 'SKIPPED' | 'ERROR'
+interface PlaybackAttempt { attemptId: string; writeToken: string; eventSeq: number; leaseSeconds: number; startedAt: number; serverTime: number }
+interface ActivityEvent { writeToken: string; eventSeq: number; state: ActivityState; actualPlayedMs: number; elapsedMs: number; occurredAt: number; lastActivityAt: number | null; durationMs?: number }
+const adminActivity = {
   create: (songId: string, startedAt: number) => authRequest<PlaybackAttempt>('/api/v1/playback-attempts', 'POST', { songId, deviceName: '管理端在线播放', startedAt }),
   event: (id: string, body: ActivityEvent) => authRequest(`/api/v1/playback-attempts/${encodeURIComponent(id)}/events`, 'POST', body),
 }

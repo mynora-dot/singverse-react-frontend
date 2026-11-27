@@ -49,7 +49,7 @@ function readCredential() {
   return null
 }
 
-export function createPartySession() {
+function createPartySession() {
   const state = externalState<SessionState>({
     credential: null, snapshot: null, preview: null,
     invitation: invitationFromUrl(), canRetryInvitation: false,

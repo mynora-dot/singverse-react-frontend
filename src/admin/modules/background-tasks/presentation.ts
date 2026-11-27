@@ -68,7 +68,7 @@ export function frameProgress(execution?: TaskExecution) {
   if (execution?.stage !== 'separate' || !progress || progress.frames <= 0) return ''
   return '当前阶段 ' + Math.floor(Math.max(0, Math.min(1, progress.completedFrames / progress.frames)) * 100) + '% · ' + progress.completedFrames.toLocaleString() + ' / ' + progress.frames.toLocaleString() + ' 帧'
 }
-export function bytes(value: number) {
+function bytes(value: number) {
   if (value >= 1024 ** 3) return (value / 1024 ** 3).toFixed(2) + ' GiB'
   if (value >= 1024 ** 2) return (value / 1024 ** 2).toFixed(1) + ' MiB'
   return Math.max(0, value).toLocaleString() + ' B'

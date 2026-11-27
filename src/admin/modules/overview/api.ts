@@ -2,19 +2,19 @@ import { authRequest } from '@/lib/auth'
 import type { MediaSong } from '../../songs-api'
 import type { BackgroundTask } from '../background-tasks/api'
 
-export interface OverviewLibrary { totalSongs: number; reviewSongs: number; formalSongs: number; formalVariants: number; formalMedia: number }
-export interface OverviewFailedSource { id: string; name: string; lastScanError: string }
-export interface OverviewSources { total: number; failedTotal: number; neverScanned: number; failed: OverviewFailedSource[] }
-export interface OverviewMetadataBatch { id: string; status: string; review: number; completed: number; total: number }
-export interface OverviewClassification { activeTasks: number; reviewItems: number; latestTaskId: string }
-export interface OverviewReview { metadataBatch: OverviewMetadataBatch | null; classification: OverviewClassification; missingFeedbackPending: number }
-export interface OverviewTasks { activeTotal: number; counts: Record<string, number>; items: BackgroundTask[]; observedAt: string }
-export interface OverviewPlayback { totalPlays: number; effectivePlays: number; playedSongs: number; playedMs: number }
-export interface OverviewCache { usageBytes: number; entryCount: number }
-export interface OverviewCompute { configured: boolean; mode: string }
-export interface OverviewAi { configured: boolean; enabledFeatures: string[] }
-export interface OverviewReadiness { compute: OverviewCompute; ai: OverviewAi }
-export interface OverviewPlaylist { id: string; name: string; count: number }
+interface OverviewLibrary { totalSongs: number; reviewSongs: number; formalSongs: number; formalVariants: number; formalMedia: number }
+interface OverviewFailedSource { id: string; name: string; lastScanError: string }
+interface OverviewSources { total: number; failedTotal: number; neverScanned: number; failed: OverviewFailedSource[] }
+interface OverviewMetadataBatch { id: string; status: string; review: number; completed: number; total: number }
+interface OverviewClassification { activeTasks: number; reviewItems: number; latestTaskId: string }
+interface OverviewReview { metadataBatch: OverviewMetadataBatch | null; classification: OverviewClassification; missingFeedbackPending: number }
+interface OverviewTasks { activeTotal: number; counts: Record<string, number>; items: BackgroundTask[]; observedAt: string }
+interface OverviewPlayback { totalPlays: number; effectivePlays: number; playedSongs: number; playedMs: number }
+interface OverviewCache { usageBytes: number; entryCount: number }
+interface OverviewCompute { configured: boolean; mode: string }
+interface OverviewAi { configured: boolean; enabledFeatures: string[] }
+interface OverviewReadiness { compute: OverviewCompute; ai: OverviewAi }
+interface OverviewPlaylist { id: string; name: string; count: number }
 
 /** 首页聚合：每块独立采集，失败块为 null 并写入 errors，绝不伪造数字。 */
 export interface AdminOverview {
@@ -37,7 +37,7 @@ function pick<T>(data: Record<string, unknown>, key: string): T | null {
 }
 
 /** 防御式归一：响应缺块或形状不符时置 null，视图按块降级而非崩溃。 */
-export function normalizeOverview(raw: unknown): AdminOverview {
+function normalizeOverview(raw: unknown): AdminOverview {
   const data = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
   const errors = data.errors && typeof data.errors === 'object' ? (data.errors as Record<string, string>) : {}
   return {

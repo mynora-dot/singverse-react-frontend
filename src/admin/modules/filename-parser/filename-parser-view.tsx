@@ -24,7 +24,7 @@ function referencedProfiles(error: unknown): ProfileReference[] {
   return value.filter((item): item is ProfileReference => item && typeof item.id === 'string' && typeof item.name === 'string')
 }
 
-export interface RuleViewProps {
+interface RuleViewProps {
   embedded?: boolean
   onProfile?: (id: string) => void
   onGuard?: (guard: boolean) => void

@@ -2,7 +2,7 @@ import { ApiError, authRequest, sessionExpiredEvent } from '@/lib/auth'
 import { requestApi } from '@/lib/http'
 import { requestId as newRequestId } from '@/lib/request-id'
 
-export interface FormalState {
+interface FormalState {
   decision: 'AUTO' | 'SET' | 'CLEAR'
   status: 'PRESENT' | 'UNREAD' | 'MISSING' | 'NOT_APPLICABLE' | 'CLEARED'
   revision: string

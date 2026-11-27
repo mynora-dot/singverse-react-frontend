@@ -31,7 +31,7 @@ function metadata(song: MediaSong) {
   return song.metadata?.stale ? null : song.metadata
 }
 
-export function isReviewed(song: MediaSong) {
+function isReviewed(song: MediaSong) {
   const value = metadata(song)
   return !!value && !isSharedIdentity(song) && !!value.fields?.includes('title') && !!value.fields?.includes('artists') &&
     !!value.track?.title?.trim() && !!value.track?.artists?.some(artist => artist.trim())

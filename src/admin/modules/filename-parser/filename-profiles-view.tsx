@@ -28,7 +28,7 @@ const profileInUse = '解析方案正被媒体来源使用，请先修改媒体�
 type MemberError = { ruleId?: unknown; ruleIndex?: unknown; message: string }
 type Preview = { result: RulePreview; name: string; stale: boolean }
 
-export interface ProfilesViewProps {
+interface ProfilesViewProps {
   embedded?: boolean
   profileId?: string
   onUseProfile?: (id: string, receipt?: string) => void

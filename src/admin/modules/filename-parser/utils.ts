@@ -3,10 +3,9 @@ import type { ParserWorkspace, ProfileEntry, RuleDefinition, RulePreview } from 
 export function expressionFor(rule: RuleDefinition | undefined, workspace: ParserWorkspace | null): string {
   return rule?.expression ?? workspace?.builtinRules.find(p => p.id === rule?.builtinId)?.expression ?? ''
 }
-export function copyValue<T>(value: T): T { return JSON.parse(JSON.stringify(value)) as T }
 export function errorMessage(error: unknown): string { return error instanceof Error ? error.message : '请求失败，请重试' }
 
-export interface FormatItem { id: string; name: string; example: string; description: string }
+interface FormatItem { id: string; name: string; example: string; description: string }
 
 export function formatItems(workspace: ParserWorkspace | null): FormatItem[] {
   if (!workspace) return []

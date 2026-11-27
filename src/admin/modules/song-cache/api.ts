@@ -1,6 +1,6 @@
 import { authRequest } from '@/lib/auth'
 
-export type CachePolicy = 'HYBRID' | 'MANUAL' | 'LRU' | 'LFU' | 'TTL' | (string & {})
+type CachePolicy = 'HYBRID' | 'MANUAL' | 'LRU' | 'LFU' | 'TTL' | (string & {})
 export interface CacheSettings {
   maxBytes: number
   policy: CachePolicy
@@ -40,7 +40,7 @@ export interface CacheEntry {
 }
 export interface CachePin { songId: string; title?: string; artist?: string; pinned: boolean; revision: number; hasCache?: boolean }
 export interface CachePins { items: CachePin[]; page: number; size: number; totalElements: number }
-export type CleanupState = 'QUEUED' | 'RUNNING' | 'CANCELLING' | 'SUCCEEDED' | 'PARTIAL' | 'BLOCKED' | 'FAILED' | 'CANCELLED' | 'INTERRUPTED'
+type CleanupState = 'QUEUED' | 'RUNNING' | 'CANCELLING' | 'SUCCEEDED' | 'PARTIAL' | 'BLOCKED' | 'FAILED' | 'CANCELLED' | 'INTERRUPTED'
 export interface CleanupJob {
   id: string
   mode?: CleanupRequest['mode']

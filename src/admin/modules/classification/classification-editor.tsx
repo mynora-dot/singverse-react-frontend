@@ -6,7 +6,7 @@ import { classification } from './api'
 import { Check, Confirm, ErrorAlert, Modal, dimensions, problem, tagNames, toggle, type Confirmation } from './controls'
 import { dimensionNames, originNames, type ClassState, type Dimension, type History, type Tag } from './types'
 
-export interface ClassificationEditorProps {
+interface ClassificationEditorProps {
   songIds: string[]
   onClose: () => void
   onChanged: (states: ClassState[]) => void

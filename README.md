@@ -25,14 +25,9 @@ npm run dev
 
 ```sh
 npm run build
-npm run test:smoke
-SINGVERSE_SMOKE_PREVIEW=1 npm run test:smoke
-make test
 ```
 
-基础和专项用例均使用本机模拟 Go 接口。浏览器使用本机 Chrome 或 Playwright Chromium，可通过 `PLAYWRIGHT_CHROMIUM_EXECUTABLE` 指定可执行文件。`make test` 包含生成 AAC 测试音频的用例，需要 FFmpeg。专项脚本在 `tests/`，可以逐个执行。
-
-安装带 libx264 的 FFmpeg 后，可执行 `SINGVERSE_SMOKE_HLS=1 SINGVERSE_SMOKE_PREVIEW=1 npm run test:smoke` 生成双音轨 HLS 素材并验证真实浏览器解码、切轨和会话释放。可通过 `SINGVERSE_FFMPEG` 指定 FFmpeg 路径。
+编码风格参照 [JavaScript Standard Style](https://standardjs.com/rules)。构建前执行 TypeScript 检查，包括未使用的局部声明和参数。
 
 构建输出包含 Go 静态托管要求的三个 HTML 入口及本地资源。指定版本后运行 `SINGVERSE_VERSION=0.1.0 make release`，在当前仓库的 `build/release/` 生成静态包与 SHA-256。前端联调、正式发布和实机验证使用各自的环境。
 

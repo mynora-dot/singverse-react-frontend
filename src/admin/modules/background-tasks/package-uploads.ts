@@ -1,6 +1,6 @@
 import { shareImports, type ImportApplyMode, type ShareImportJob } from './share-imports'
 
-export interface UploadSource { id: string; name: string; location: string }
+interface UploadSource { id: string; name: string; location: string }
 export interface PackageUpload {
   source: UploadSource
   file: File

@@ -32,7 +32,7 @@ export interface PopularSong {
 }
 export interface PlaybackSummary { totalPlays: number; effectivePlays: number; playedSongs: number; playedMs: number }
 export interface Page<T> { items: T[]; page: number; size: number; totalElements: number }
-export interface PlaybackQuery { q?: string; period?: Period; songId?: string; page?: number; size?: number }
+interface PlaybackQuery { q?: string; period?: Period; songId?: string; page?: number; size?: number }
 function query(input: PlaybackQuery) {
   const params = new URLSearchParams()
   for (const [key, value] of Object.entries(input)) if (value !== undefined && value !== '') params.set(key, String(value))

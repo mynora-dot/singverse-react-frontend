@@ -10,7 +10,7 @@ export interface Preview { platform: string; kind: 'playlist' | 'album'; name: s
 export interface Batch { id: string; name: string; sourceId: string; path: string; scriptId: string; quality: string; status: string; createdAt: string; updatedAt: string; counts: Record<string, number>; total: number }
 export interface Item { id: string; track: Track; status: string; requestedQuality: string; resolvedQuality: string | null; receivedBytes: number; totalBytes: number | null; songId: string | null; message: string }
 export interface Page<T> { items: T[]; total: number; page: number; size: number }
-export interface Created { batch: Batch; merged: number; relatedBatchIds: string[] }
+interface Created { batch: Batch; merged: number; relatedBatchIds: string[] }
 const base = '/api/v1/lx-downloads'
 export const lx = {
   status: (signal?: AbortSignal) => authRequest<Status>(base + '/status', 'GET', undefined, 10000, signal),

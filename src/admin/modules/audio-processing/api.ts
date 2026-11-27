@@ -3,7 +3,7 @@ import { requestApi } from '@/lib/http'
 
 export const base = '/api/v1/audio-processing'
 export interface AudioStream { id: string; index?: number; codec?: string; channels?: number; language?: string; title?: string }
-export interface AnalysisEvidence {
+interface AnalysisEvidence {
   method?: 'LABELS' | 'PANNS_CNN6'; vocalScores?: [number, number][]
   analysisVersion?: string; vocalRatio?: [number, number][]; informativeWindows?: number; votes?: number[]
   windows?: { start: number; seconds: number; tracks?: { level: number; activeFrames: number; totalFrames: number; vocalFrames: number }[] }[]
@@ -16,8 +16,8 @@ export interface AudioExecution {
   inference?: { modelReused?: boolean; sampledPeakRssBytes?: number; timingsMs?: Record<string, number> }
 }
 export type SeparationProfile = 'DSP_FAST' | 'AI_CLEAN' | 'LEGACY_DEMUCS'
-export type AudioBatchKind = 'SEPARATE' | 'FAST' | 'ANALYZE'
-export interface SeparationRecipe { separationProfile?: SeparationProfile; modelId?: string; outputFormat?: 'aac' | 'flac'; preview?: boolean }
+type AudioBatchKind = 'SEPARATE' | 'FAST' | 'ANALYZE'
+interface SeparationRecipe { separationProfile?: SeparationProfile; modelId?: string; outputFormat?: 'aac' | 'flac'; preview?: boolean }
 export interface AudioVersion extends SeparationRecipe { jobId: string; mediaType?: string; duration?: number; active?: boolean; createdAt?: number }
 export interface AudioJob extends AudioExecution, SeparationRecipe { id: string; kind: string; state: string; error?: string; resultState?: string; reason?: string; evidence?: AnalysisEvidence; createdAt?: number }
 /** `/api/v1/media-songs/{id}/audio-roles` 与列表行 `audio` 共用的音轨角色视图。 */

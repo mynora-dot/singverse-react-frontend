@@ -8,7 +8,7 @@ export type PreviewSource =
   | { kind: 'original' }
   | { kind: 'version'; jobId: string }
 
-export interface PreviewState {
+interface PreviewState {
   key: string
   loading: boolean
   playing: boolean

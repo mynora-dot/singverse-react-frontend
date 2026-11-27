@@ -180,7 +180,7 @@ export function selectRun(id: string) {
   if (id) subscribeRun(id, generation)
 }
 
-export function refreshConversation(fresh = false) {
+function refreshConversation(fresh = false) {
   const id = state.detail?.conversation.id
   if (!id || state.selecting) return Promise.resolve()
   const token = generation

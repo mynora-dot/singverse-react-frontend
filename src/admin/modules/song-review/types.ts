@@ -1,7 +1,7 @@
 export type MusicProvider = 'NETEASE' | 'QQ' | 'KUGOU' | 'KUWO' | 'QISHUI' | 'MIGU'
 export const metadataDefaults = { threshold: .8, minIntervalSeconds: 1, maxIntervalSeconds: 2 } as const
 export interface MetadataSettings { enabled: boolean; providers: MusicProvider[]; autoApply: boolean; threshold: number; minIntervalSeconds?: number; maxIntervalSeconds?: number }
-export interface ExternalTrack {
+interface ExternalTrack {
   provider: MusicProvider; externalId: string; title: string; artists: string[]; album: string | null
   durationMs: number | null; releaseDate: string | null; aliases: string[]; coverUrl: string | null
   availability: string; fetchedAt: string

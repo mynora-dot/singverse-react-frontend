@@ -2,7 +2,7 @@ import type { AudioExecution, AudioRoles, AudioStream, Batch, Node, SeparationCa
 import { mediaVerification } from '../background-tasks/share-imports'
 
 /** 原唱与伴奏的用户文案集中在这里，列表、单曲面板和歌曲详情共用同一套说法。 */
-export type Tone = 'success' | 'warning' | 'danger' | 'info' | 'primary'
+type Tone = 'success' | 'warning' | 'danger' | 'info' | 'primary'
 export interface RolesSummary { tag: string; title: string; hint: string; tone: Tone }
 
 const active = (state: string) => ['QUEUED', 'RUNNING'].includes(state)
@@ -142,7 +142,7 @@ export function backendName(id?: string | null) { return id ? backendNames[id] |
 export const generationProfiles = ['DSP_FAST', 'LEGACY_DEMUCS'] as const
 export type GenerationProfile = typeof generationProfiles[number]
 export const generationProfileNames: Record<GenerationProfile, string> = { DSP_FAST: '快速', LEGACY_DEMUCS: '高级' }
-export const profileNames: Record<SeparationProfile, string> = { DSP_FAST: '极速档', AI_CLEAN: '轻量 AI（历史版本）', LEGACY_DEMUCS: '高级档' }
+const profileNames: Record<SeparationProfile, string> = { DSP_FAST: '极速档', AI_CLEAN: '轻量 AI（历史版本）', LEGACY_DEMUCS: '高级档' }
 export function profileName(profile?: SeparationProfile) { return profileNames[profile || 'LEGACY_DEMUCS'] }
 export function profileReady(capabilities: SeparationCapabilities | undefined, profile: SeparationProfile, legacyReady: boolean) {
   return capabilities ? capabilities.profiles.some(item => item.id === profile && item.ready) : profile === 'LEGACY_DEMUCS' && legacyReady

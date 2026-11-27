@@ -5,7 +5,7 @@ import { reviewPlatforms } from './api'
 import { providerNames, type MetadataCandidate } from './types'
 import type { CoverSelection, ReviewField, Values } from './single-types'
 
-export const present = (value: unknown) => value !== null && value !== undefined && value !== '' && (!Array.isArray(value) || value.length > 0)
+const present = (value: unknown) => value !== null && value !== undefined && value !== '' && (!Array.isArray(value) || value.length > 0)
 export const equal = (before: unknown, after: unknown) => JSON.stringify(before ?? null) === JSON.stringify(after ?? null)
 export function fieldPresent(values: Values, field: ReviewField) {
   return field === 'lyrics' ? hasLyrics(values.lyrics) : present(values[field])

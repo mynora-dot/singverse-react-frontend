@@ -9,7 +9,7 @@ export interface EmbeddedSummary {
   counts: Record<string, number>; presence: { missing?: number; archived?: number; changed?: number }
   budget: { files_started: number; bytes_read: number; blocked_until?: string }
 }
-export interface EmbeddedDetail {
+interface EmbeddedDetail {
   state: string; generation?: number; changed?: number; missing_scans?: number
   bytes_read?: number; request_count?: number; updated_at?: string
   result?: { tags?: { title?: string; artists?: string[]; album?: string; releaseDate?: string }; evidence?: string; state: string; reason?: string; technical?: Record<string, unknown>; fields?: Record<string, string>

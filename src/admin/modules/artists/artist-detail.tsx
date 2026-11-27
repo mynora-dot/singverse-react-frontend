@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { ApiError } from '@/lib/auth'
 import { cn } from '@/lib/utils'
 import { artists, type ArtistCandidate } from './api'
-import { categories, Confirm, ErrorAlert, field, imageStates, imageUrl, Modal, Pages, problem } from './shared'
+import { categories, Confirm, ErrorAlert, field, imageStates, Modal, Pages, problem } from './shared'
 import type { Artist, ImageKind } from './types'
 import { TextInput, WorkbenchForm } from '@/components/workbench/fields'
 

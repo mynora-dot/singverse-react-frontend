@@ -17,7 +17,7 @@ export interface PlayerSong {
   relativePath?: string
 }
 
-export interface PlayerState {
+interface PlayerState {
   loading: boolean
   playing: boolean
   buffering: boolean

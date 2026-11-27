@@ -1,13 +1,5 @@
-export type RuleType = 'BUILTIN' | 'TEMPLATE' | 'REGEX'
-export interface FilenameRule {
-  id: string
-  name: string
-  type: RuleType
-  enabled: boolean
-  expression: string | null
-  builtinId: string | null
-}
-export interface BuiltinRule {
+type RuleType = 'BUILTIN' | 'TEMPLATE' | 'REGEX'
+interface BuiltinRule {
   id: string
   name: string
   type: 'TEMPLATE' | 'REGEX'
@@ -15,12 +7,6 @@ export interface BuiltinRule {
   enabledByDefault: boolean
   example: string
   description: string
-}
-export interface RuleConfiguration {
-  revision: number
-  updatedAt: string | null
-  rules: FilenameRule[]
-  builtinRules: BuiltinRule[]
 }
 export interface ProfileReference { id: string; name: string }
 export interface RuleDefinition {

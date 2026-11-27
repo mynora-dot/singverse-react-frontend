@@ -28,7 +28,7 @@ export interface FeedbackCreate {
   description: string
   submittedBy: string
 }
-export interface FeedbackUpdate {
+interface FeedbackUpdate {
   revision: number
   status: FeedbackStatus
   handlingNote: string
