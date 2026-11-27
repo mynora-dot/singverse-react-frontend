@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { AdminPage, DataPanel, DataToolbar } from '@/components/admin'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { PageHeader } from '@/components/ui/page-header'
+import { PageActions } from '@/components/ui/page-header'
 import { Switch } from '@/components/ui/switch'
 import { ApiError } from '@/lib/auth'
 import { cn } from '@/lib/utils'
@@ -17,6 +17,7 @@ import { PreviewDiagnostics, PreviewSummary } from './rule-preview'
 import type { ParserProfile, ParserWorkspace, ProfileEntry, ProfileInput, RuleDefinition, RulePreview } from './types'
 import { attemptFor, candidateEntries, errorMessage, expressionFor, formatItems } from './utils'
 import { inputClass, WorkbenchNavigationGuard, useWorkbenchConfirmation, type WorkbenchHandle } from './workbench-dialog'
+import { TextInput, WorkbenchForm } from '@/components/workbench/fields'
 
 const initialDraft: ProfileInput = { name: '', entries: [] }
 const profileField = cn(inputClass, 'min-h-9 px-2 max-sm:text-base')
@@ -437,17 +438,14 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
     <Button size="sm" disabled={savingDisabled} onClick={save}>{busy ? '保存中…' : saveLabel}</Button>
   </div>
 
-  return <AdminPage width="narrow" className={embedded ? 'max-w-none gap-3' : 'gap-1.5 sm:gap-2.5'}>
+  return <AdminPage width="narrow" className={embedded ? 'max-w-none gap-3' : undefined}>
     {!embedded && <WorkbenchNavigationGuard callback={guarded ? next => {
       if (next.path === profilesPath && profileFromSearch(next.search) === (bypass.current ?? requested)) return true
       return canLeave()
     } : undefined} />}
-    {!embedded && <PageHeader
-      breadcrumb={<><Link className="hover:text-primary" to="/library/media">歌曲来源</Link><span aria-hidden="true">/</span><span>文件名识别</span></>}
-      title="文件名识别"
-      className="items-end gap-2"
-      actions={profileActions}
-    />}
+    {!embedded && <PageActions title="文件名识别" context={<nav aria-label="面包屑导航" className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+      <Link className="hover:text-primary" to="/library/media">歌曲来源</Link><span aria-hidden="true">/</span><span aria-current="page">文件名识别</span>
+    </nav>}>{profileActions}</PageActions>}
     {notice && <p role="status" className="text-sm text-muted-foreground">{notice}</p>}
     {(error || requestedError) && <Alert variant="destructive"><AlertTitle>{error || requestedError}</AlertTitle></Alert>}
     {(error || requestedError || conflict || parseError) && <Button type="button" variant="outline" className="justify-self-start" disabled={loading || busy}
@@ -465,7 +463,7 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
             </select>
           </label>
           <label className="grid min-w-0 gap-1 text-xs font-medium sm:text-sm">方案名称
-            <input className={profileField} value={draft.name} disabled={!editable} aria-label="方案名称" maxLength={100} placeholder="未命名方案"
+            <TextInput className={profileField} value={draft.name} disabled={!editable} aria-label="方案名称" maxLength={100} placeholder="未命名方案"
               onChange={event => setDraft(value => ({ ...value, name: event.target.value }))}
               onKeyDown={event => {
                 if (event.key !== 'Enter') return
@@ -480,19 +478,19 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
               }} onBlur={() => { saveNameOnRelease.current = false }} />
           </label>
         </div>
-        <form aria-label="文件名试解析" className="grid min-w-0 gap-1.5" onSubmit={event => { event.preventDefault(); void parse() }}>
+        <WorkbenchForm aria-label="文件名试解析" className="grid min-w-0 gap-1.5" onSubmit={event => { event.preventDefault(); void parse() }}>
           <label htmlFor="parser-filename" className="sr-only text-sm font-medium md:not-sr-only">试一个文件名</label>
           <div className="flex min-w-0 items-center gap-2">
-            <input id="parser-filename" className={profileField} value={filename} maxLength={1024} aria-label="文件名"
+            <TextInput id="parser-filename" className={profileField} value={filename} maxLength={1024} aria-label="文件名"
               placeholder="例如 周杰伦-晴天.mkv" disabled={busy} onChange={event => changeFilename(event.currentTarget.value)} />
             <Button type="submit" size="sm" className="[@media(pointer:coarse)]:h-9" disabled={!editable || !filename.trim() || conflict || parsing}>{parsing ? '解析中…' : '试解析'}</Button>
           </div>
           {!!examples.length && <div className="flex min-w-0 flex-wrap items-center gap-1 pt-0.5 text-xs" aria-label="文件名示例">
             <span className="text-muted-foreground">换个示例：</span>
-            {examples.map(example => <Button variant={filename === example.filename ? 'secondary' : 'ghost'} key={example.filename}
+            {examples.map(example => <Button type="button" variant={filename === example.filename ? 'secondary' : 'ghost'} key={example.filename}
               size="sm" className="h-7 px-2 text-xs [@media(pointer:coarse)]:h-8" disabled={!editable} onClick={() => changeFilename(example.filename)}>{example.label}</Button>)}
           </div>}
-        </form>
+        </WorkbenchForm>
         </div>
         {(parseError || preview) && <section className="grid min-w-0 gap-2 border-t border-border px-3 py-2 sm:px-4" aria-label="试解析结果">
         {parseError && <Alert variant="destructive"><AlertTitle>{parseError}</AlertTitle></Alert>}
@@ -573,7 +571,7 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
           <Button onClick={() => setCatalog(undefined)}>完成</Button>
         </>}>
         <div className="relative min-w-0">
-          <input ref={catalogSearchInput} type="search" className={inputClass + ' pr-11 [&::-webkit-search-cancel-button]:hidden'} aria-label="搜索格式"
+          <TextInput ref={catalogSearchInput} type="search" className={inputClass + ' pr-11 [&::-webkit-search-cancel-button]:hidden'} aria-label="搜索格式"
             placeholder="搜索格式或文件名示例" value={catalogQuery} onChange={event => setCatalogQuery(event.currentTarget.value)} />
           {catalogQuery && <Button type="button" variant="ghost" size="icon" className="absolute top-0 right-0 size-11" aria-label="清除格式搜索"
             onClick={() => { setCatalogQuery(''); catalogSearchInput.current?.focus() }}><X aria-hidden="true" /></Button>}

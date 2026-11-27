@@ -1,6 +1,6 @@
 # SingVerse React 前端
 
-独立的 Vite、React、TypeScript 项目，使用 Tailwind CSS、shadcn/ui 和 Lucide。以现有 SingVerse 网页前端的路由和业务行为为迁移基准。接口契约快照见 [contracts/SOURCE.json](contracts/SOURCE.json)。
+独立的 Vite、React、TypeScript 项目。管理后台和下载入口使用 Ant Design 6 的表格与表单组件，布局和其他组件使用 Tailwind CSS、shadcn/ui 与 Lucide。以现有 SingVerse 网页前端的路由和业务行为为迁移基准。接口契约快照见 [contracts/SOURCE.json](contracts/SOURCE.json)。
 
 ## 本地运行
 

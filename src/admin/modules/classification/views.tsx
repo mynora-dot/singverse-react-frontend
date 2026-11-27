@@ -1,12 +1,14 @@
 import { ArrowRight, Clock3, Headphones, Tags } from 'lucide-react'
 import { DataPanel, DataToolbar, SearchToolbar, StatusDot } from '@/components/admin'
+import { WorkbenchTable } from '@/components/admin/workbench-table'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { Check, ErrorAlert, Modal, dimensionLabels, dimensions, field, tagNames } from './controls'
-import { NumberedPages } from './numbered-pages'
+import { NumberedPages } from '@/components/admin/numbered-pages'
 import { tagCoverUrl } from './tag-cover-editor'
 import { dimensionNames, originNames, statusNames, type Dimension, type Item, type Preview, type Start, type Tag, type Task } from './types'
+import { TextInput, WorkbenchForm } from '@/components/workbench/fields'
 
 const resultNames: Record<string, string> = { REVIEW: '待确认', APPLIED: '已保存', FAILED: '未成功' }
 
@@ -172,11 +174,16 @@ export function PreviewDialog({ preview, input, busy, error, onClose, onConfirm 
     <details className="rounded-lg border border-border px-3">
       <summary className="py-3 text-sm">查看专辑、年份等补充信息</summary>
       <p className="text-sm">模型：{preview.model.model}</p>
-      <div className="max-h-60 overflow-auto">
-        <table className="w-full min-w-[38rem] text-left text-sm">
-          <thead><tr>{['歌名', '专辑', '发行日期', '语种', '版本', '质量标签'].map(name => <th key={name} scope="col" className="p-2">{name}</th>)}</tr></thead>
-          <tbody>{preview.items.map(song => <tr key={song.songId} className="border-t border-border">{[song.title, song.album, song.releaseDate, song.language, song.version, song.qualityTags.join('、')].map((cell, index) => <td key={index} className="p-2 wrap-anywhere">{cell || '—'}</td>)}</tr>)}</tbody>
-        </table>
+      <div className="max-h-60 min-w-0 overflow-y-auto">
+        <WorkbenchTable compact label="待分类歌曲资料" scrollLabel="歌曲补充信息对照" minWidth={608}
+          dataSource={preview.items} rowKey="songId" columns={[
+            { key: 'title', title: '歌名', dataIndex: 'title', rowScope: 'row', render: value => value || '—' },
+            { key: 'album', title: '专辑', dataIndex: 'album', render: value => value || '—' },
+            { key: 'releaseDate', title: '发行日期', dataIndex: 'releaseDate', render: value => value || '—' },
+            { key: 'language', title: '语种', dataIndex: 'language', render: value => value || '—' },
+            { key: 'version', title: '版本', dataIndex: 'version', render: value => value || '—' },
+            { key: 'qualityTags', title: '质量标签', render: (_, song) => song.qualityTags.join('、') || '—' },
+          ]} />
       </div>
     </details>
     <ErrorAlert error={error} />
@@ -223,21 +230,21 @@ export function TagEditor({ value, busy, error, onChange, onSave, onClose }: {
   return <Modal title="维护分类标签" description="新增或编辑分类词表中的标签。" busy={busy} onClose={onClose}
     footer={<><Button type="button" variant="outline" disabled={busy} onClick={onClose}>取消</Button>
       <Button type="submit" form="classification-tag-form" disabled={busy || !value.name.trim()}>保存标签</Button></>}>
-    <form id="classification-tag-form" className="grid gap-3" onSubmit={event => { event.preventDefault(); onSave() }}>
+    <WorkbenchForm id="classification-tag-form" className="grid gap-3" onSubmit={event => { event.preventDefault(); onSave() }}>
       <label className="grid gap-2 text-sm">分类内容
         <select className={field} disabled={!!value.id || busy} value={value.dimension} onChange={event => onChange({ dimension: event.target.value as Dimension })}>
           {dimensions.map(dim => <option key={dim} value={dim}>{dimensionNames[dim]}</option>)}
         </select>
       </label>
       <label className="grid gap-2 text-sm">标签名称
-        <input className={field} maxLength={80} required disabled={busy} value={value.name} onChange={event => onChange({ name: event.target.value })} />
+        <TextInput className={field} maxLength={80} required disabled={busy} value={value.name} onChange={event => onChange({ name: event.target.value })} />
       </label>
       <label className="grid gap-2 text-sm">别名
-        <input className={field} disabled={busy} placeholder="多个别名用顿号分隔" value={value.aliases} onChange={event => onChange({ aliases: event.target.value })} />
+        <TextInput className={field} disabled={busy} placeholder="多个别名用顿号分隔" value={value.aliases} onChange={event => onChange({ aliases: event.target.value })} />
       </label>
       <Check checked={value.active} disabled={busy} onChange={event => onChange({ active: event.target.checked })}>启用这个标签</Check>
       <ErrorAlert error={error} />
-    </form>
+    </WorkbenchForm>
   </Modal>
 }
 
@@ -255,7 +262,7 @@ export function Vocabulary({ tags, search, dimension, onSearch, onDimension, onR
     <DataToolbar actions={<>
       <Button variant="outline" size="sm" onClick={onRefresh}>刷新词表</Button><Button size="sm" onClick={() => onTag()}>新增标签</Button>
     </>}>
-      <h2 className="text-sm font-semibold">分类词表</h2><span className="text-xs text-muted-foreground">共 {visible.length} 个</span>
+      <h2 className="sr-only">分类词表</h2><span className="text-xs text-muted-foreground">共 {visible.length} 个标签</span>
       <div className="hidden flex-wrap gap-0.5 md:flex" role="group" aria-label="按分类内容快速筛选">
         {['', ...dimensions].map(dim => <Button key={dim} type="button" variant={dimension === dim ? 'secondary' : 'ghost'} size="sm" className="gap-1 rounded-full px-1.5 text-xs sm:px-2 sm:text-sm" aria-pressed={dimension === dim} onClick={() => onDimension(dim)}>
           {dim ? dimensionNames[dim as Dimension] : '全部'} <span className="tabular-nums">{matches.filter(tag => !dim || tag.dimension === dim).length}</span>
@@ -287,8 +294,10 @@ export function Vocabulary({ tags, search, dimension, onSearch, onDimension, onR
 }
 
 export function TaskHeading({ task }: { task?: Task | null }) {
+  if (!task) return <h2 className="sr-only">分类记录</h2>
+
   return <div className="space-y-1">
-    <h2 className="font-semibold">{task ? '这次分类' : '分类记录'}</h2>
-    {task && <p className="text-sm text-muted-foreground">{formatDate(task.createdAt)} · {dimensionLabels(task.dimensions)}</p>}
+    <h2 className="font-semibold">这次分类</h2>
+    <p className="text-sm text-muted-foreground">{formatDate(task.createdAt)} · {dimensionLabels(task.dimensions)}</p>
   </div>
 }

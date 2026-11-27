@@ -2,12 +2,12 @@ import { ChevronLeft, ChevronRight, CircleAlert, Headphones, Plus, RefreshCw, Tr
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { useAdminNavigationBlocker } from '@/admin/navigation-blocker'
-import { NumberedPages } from '@/admin/modules/classification/numbered-pages'
+import { NumberedPages } from '@/components/admin/numbered-pages'
 import { SongCover } from '@/components/song-cover'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { AdminPage, DataPanel, DataToolbar, SearchToolbar } from '@/components/admin'
-import { PageHeader } from '@/components/ui/page-header'
+import { PageActions } from '@/components/ui/page-header'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ApiError } from '@/lib/auth'
 import { requestId } from '@/lib/request-id'
@@ -418,7 +418,7 @@ export function PlaylistsView({ searchParams = '' }: { searchParams?: string }) 
 
   return (
     <AdminPage aria-label="歌单">
-      <PageHeader title="歌单" actions={<Button ref={createButton} disabled={busy} onClick={event => { opener.current = event.currentTarget; showEditor() }}><Plus aria-hidden="true" />创建歌单</Button>} />
+      <PageActions title="歌单" />
       {readError && <Alert variant="destructive">
         <CircleAlert aria-hidden="true" />
         <AlertTitle>{readError}</AlertTitle>
@@ -429,16 +429,17 @@ export function PlaylistsView({ searchParams = '' }: { searchParams?: string }) 
       </Alert>}
       {!detail && pageActionError && <Alert variant="destructive"><CircleAlert aria-hidden="true" /><AlertTitle>{pageActionError}</AlertTitle></Alert>}
       <div className="grid min-w-0 gap-2">
-        <SearchToolbar label="搜索歌单" placeholder="歌单名称或简介" clearLabel="清除搜索" maxLength={200} submitLabel="搜索 / 刷新"
+        <SearchToolbar compact label="搜索歌单" placeholder="歌单名称或简介" clearLabel="清除搜索" maxLength={200} submitLabel="搜索 / 刷新"
           value={query} onChange={setQuery} onClear={() => { setQuery(''); setFilter({ ...filter, q: '', page: 1 }) }}
-          onSubmit={event => { event.preventDefault(); setFilter({ ...filter, q: query, page: 1 }) }} />
+          onSubmit={event => { event.preventDefault(); setFilter({ ...filter, q: query, page: 1 }) }}
+          filters={<Button ref={createButton} type="button" size="sm" disabled={busy} onClick={event => { opener.current = event.currentTarget; showEditor() }}><Plus aria-hidden="true" />创建歌单</Button>} />
         <DataToolbar actions={<>
           <select className={cn(fieldClass, 'min-h-9')} aria-label="歌单排序" value={filter.sort} onChange={event => setFilter({ q: query, page: 1, sort: event.target.value })}>
             <option value="UPDATED_DESC">最近更新</option><option value="NAME_ASC">名称排序</option><option value="SONGS_DESC">歌曲最多</option>
           </select>
           <Button variant="ghost" size="icon" className="size-9" aria-label="刷新歌单" title="刷新歌单" disabled={loading} onClick={refresh}><RefreshCw aria-hidden="true" /></Button>
         </>}>
-          <h2 className="font-semibold">歌单列表</h2><p role="status" className="text-sm text-muted-foreground">{loading ? '正在刷新歌单…' : `共 ${total} 张`}</p>
+          <p role="status" className="text-sm text-muted-foreground">{loading ? '正在刷新歌单…' : `共 ${total} 张歌单`}</p>
         </DataToolbar>
         {loading && !items.length ? <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4" role="status" aria-label="正在读取歌单">
           {Array.from({ length: 4 }, (_, index) => <div key={index} className="grid gap-2 rounded-[0.625rem] border border-border bg-card p-2.5">

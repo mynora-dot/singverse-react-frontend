@@ -7,6 +7,7 @@ import { StatusDot } from '@/components/admin'
 import { cn } from '@/lib/utils'
 import { formalArtists, formalLibrary, formalTitle, type FormalDetail, type FormalDocument, type FormalLocation } from './api'
 import { Artwork, ErrorAlert, field, FormalDialog, PageControls, problem, versionKinds, versionLabel } from './shared'
+import { TextInput, WorkbenchForm } from '@/components/workbench/fields'
 
 export type MediaAction = 'bind' | 'move' | 'replace' | 'split'
 
@@ -136,16 +137,16 @@ export function NewVersion({ draft, onChange, onSave, onClose, busy, error }: {
     <Button variant="outline" type="button" disabled={busy} onClick={onClose}>取消</Button><Button type="submit" form={formId} disabled={busy || !title.trim()}>创建版本</Button>
   </>}>
     <ErrorAlert message={error} />
-    <form id={formId} className="grid gap-3" onSubmit={event => { event.preventDefault(); if (title.trim()) onSave(title.trim(), kind) }}>
+    <WorkbenchForm id={formId} className="grid gap-3" onSubmit={event => { event.preventDefault(); if (title.trim()) onSave(title.trim(), kind) }}>
       <label className="grid gap-2 text-sm">版本名称
-        <input className={field} value={title} maxLength={500} placeholder="例如：2024 现场完整版" disabled={busy} onChange={event => onChange({ ...draft, title: event.target.value })} />
+        <TextInput className={field} value={title} maxLength={500} placeholder="例如：2024 现场完整版" disabled={busy} onChange={event => onChange({ ...draft, title: event.target.value })} />
       </label>
       <label className="grid gap-2 text-sm">版本类型
         <select className={field} aria-label="版本类型" value={kind} disabled={busy} onChange={event => onChange({ ...draft, kind: event.target.value })}>
           {Object.entries(versionKinds).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
         </select>
       </label>
-    </form>
+    </WorkbenchForm>
   </FormalDialog>
 }
 
@@ -173,16 +174,16 @@ export function BindFile({ sources, location, onSave, onClose, ...feedback }: Me
     <Button variant="outline" type="button" disabled={busy} onClick={onClose}>取消</Button><Button type="submit" form={formId} disabled={!canSave}>保存位置</Button>
   </>}>
     <MediaOperationFeedback {...feedback} />
-    <form id={formId} className="grid gap-3" onSubmit={event => { event.preventDefault(); if (canSave) onSave(source, path) }}>
+    <WorkbenchForm id={formId} className="grid gap-3" onSubmit={event => { event.preventDefault(); if (canSave) onSave(source, path) }}>
       <label className="grid gap-2 text-sm">媒体来源
         <select className={field} aria-label="新的媒体来源" value={source} disabled={busy} onChange={event => setSource(event.target.value)}>
           <option value="">选择来源</option>{sources.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select>
       </label>
       <label className="grid gap-2 text-sm">相对路径
-        <input className={field} aria-label="新的媒体相对路径" value={path} disabled={busy} maxLength={2048} placeholder="华语/歌手/歌曲.mkv" onChange={event => setPath(event.target.value)} />
+        <TextInput className={field} aria-label="新的媒体相对路径" value={path} disabled={busy} maxLength={2048} placeholder="华语/歌手/歌曲.mkv" onChange={event => setPath(event.target.value)} />
       </label>
-    </form>
+    </WorkbenchForm>
   </FormalDialog>
 }
 
@@ -269,9 +270,9 @@ export function MoveFile({ onSave, onClose, ...feedback }: MediaOperationFeedbac
     <Button variant="outline" type="button" disabled={busy} onClick={onClose}>取消</Button><Button type="submit" form={formId} disabled={!canSave}>保存关联</Button>
   </>}>
     <MediaOperationFeedback {...feedback} />
-    <form id={formId} className="grid gap-3" onSubmit={event => { event.preventDefault(); if (canSave) onSave(variantId) }}>
+    <WorkbenchForm id={formId} className="grid gap-3" onSubmit={event => { event.preventDefault(); if (canSave) onSave(variantId) }}>
       <label className="grid gap-2 text-sm">搜索目标歌曲
-        <input className={field} value={keyword} maxLength={200} disabled={busy}
+        <TextInput className={field} value={keyword} maxLength={200} disabled={busy}
           onChange={event => changeSearch(event.currentTarget.value)}
           onCompositionStart={() => { composingSearch.current = true }}
           onCompositionEnd={event => {
@@ -298,7 +299,7 @@ export function MoveFile({ onSave, onClose, ...feedback }: MediaOperationFeedbac
       <ErrorAlert message={variantError} />
       {variantError && <Button type="button" variant="outline" className="justify-self-start" onClick={() => setVariantAttempt(value => value + 1)}>重试读取目标版本</Button>}
       {variantTotal > 20 && <PageControls label="目标版本分页" page={variantPage + 1} total={variantTotal} loading={busy || variantLoading} onPage={changeVariantPage} />}
-    </form>
+    </WorkbenchForm>
   </FormalDialog>
 }
 

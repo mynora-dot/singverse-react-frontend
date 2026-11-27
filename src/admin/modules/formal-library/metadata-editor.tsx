@@ -5,6 +5,7 @@ import { requestId } from '@/lib/request-id'
 import { cn } from '@/lib/utils'
 import { formalArtists, formalLibrary, formalStateLabel, formalTitle, isFormalRevisionConflict, type FieldOperation, type FormalDocument } from './api'
 import { assetId, assetUrl, ErrorAlert, field, FormalDialog, problem } from './shared'
+import { TextArea, TextInput } from '@/components/workbench/fields'
 
 const labels = {
   title: '名称', artists: '演唱署名', aliases: '别名', album: '发行名称', releaseDate: '发行日期',
@@ -146,7 +147,7 @@ export function FormalMetadataEditor({ document, onClose, onReloaded, onSaved }:
       <Button variant="outline" disabled={busy} onClick={onClose}>取消</Button>
       <Button disabled={busy || conflict || !changed.length} onClick={() => void save()}>{activity === 'save' ? '正在保存…' : version ? '保存版本资料' : '保存正式资料'}</Button>
     </>}>
-    <div className="grid gap-4 divide-y divide-border">
+    <div className="sv-workbench-form grid gap-4 divide-y divide-border">
       {groups.map(group => (
         <section key={group.title} className="grid gap-2 pb-4 last:pb-0" aria-label={group.title}>
           <h3 className="font-semibold">{group.title}</h3>
@@ -155,7 +156,7 @@ export function FormalMetadataEditor({ document, onClose, onReloaded, onSaved }:
             const disabled = busy || choice === 'CLEAR' || choice === 'RESET'
             const label = labels[name]
             const savedValue = reloaded && choice !== 'KEEP' ? initialValue(document, name) : ''
-            return <div key={name} className="grid min-w-0 items-start gap-2 border-t border-border pt-3 sm:grid-cols-[minmax(9rem,0.75fr)_minmax(0,1.4fr)_minmax(9rem,0.75fr)]">
+            return <div key={name} className="grid min-w-0 items-start gap-2 border-t border-border pt-3 md:grid-cols-[minmax(9rem,0.75fr)_minmax(0,1.4fr)_minmax(9rem,0.75fr)]">
               <div className="grid gap-0.5 text-sm">
                 {name !== 'cover' ? <label htmlFor={`formal-${name}`}>{label}</label> : <span>{version ? '版本封面' : '歌曲封面'}</span>}
                 <small id={`formal-source-${name}`} className="text-muted-foreground">{formalStateLabel(document.states[name])}</small>
@@ -172,9 +173,9 @@ export function FormalMetadataEditor({ document, onClose, onReloaded, onSaved }:
                   <small id="formal-cover-help" className="text-muted-foreground">JPEG / PNG，最大 32 MiB</small>
                 </div>
               </div>
-                : name === 'lyrics' ? <textarea className={cn(field, 'w-full py-2 font-mono')} id={`formal-${name}`} aria-describedby={`formal-source-${name}`} disabled={disabled} rows={5}
+                : name === 'lyrics' ? <TextArea className={cn(field, 'w-full py-2 font-mono')} id={`formal-${name}`} aria-describedby={`formal-source-${name}`} disabled={disabled} rows={5}
                   value={values[name] ?? ''} onChange={event => type(name, event.target.value)} />
-                  : <input className={cn(field, 'w-full')} id={`formal-${name}`} aria-describedby={`formal-source-${name}`} disabled={disabled}
+                  : <TextInput className={cn(field, 'w-full')} id={`formal-${name}`} aria-describedby={`formal-source-${name}`} disabled={disabled}
                     inputMode={name.endsWith('Ms') ? 'numeric' : undefined} value={values[name] ?? ''} onChange={event => type(name, event.target.value)} />}
               <select className={cn(field, 'w-full', choice !== 'KEEP' && 'border-primary')} aria-label={label + '保存方式'} disabled={busy}
                 value={choice} onChange={event => setChoices(current => ({ ...current, [name]: event.target.value as Choice }))}>
@@ -183,7 +184,7 @@ export function FormalMetadataEditor({ document, onClose, onReloaded, onSaved }:
                 <option value="CLEAR">明确清空并保护</option>
                 <option value="RESET">恢复自动采用</option>
               </select>
-              {reloaded && choice !== 'KEEP' && <p className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground sm:col-span-3">
+              {reloaded && choice !== 'KEEP' && <p className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground md:col-span-3">
                 <span className="shrink-0">当前保存值</span>
                 {name === 'cover' && savedValue ? <img className="size-10 rounded-md object-cover" alt="当前保存的封面" src={assetUrl(savedValue)} />
                   : <span className="whitespace-pre-wrap wrap-anywhere">{savedValue || '空'}</span>}

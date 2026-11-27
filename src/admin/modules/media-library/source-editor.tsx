@@ -15,6 +15,7 @@ import { media } from './api'
 import { LocalFolderPicker } from './local-folder-picker'
 import type { MediaSource, SourceType } from './types'
 import { displayWebDavLocation } from './webdav-location'
+import { TextInput, WorkbenchForm } from '@/components/workbench/fields'
 
 interface Draft {
   type: SourceType
@@ -290,7 +291,7 @@ export function SourceEditor({ options, sources, profiles, profileLoading, profi
           {panel === 'profiles' ? <FilenameProfilesView embedded profileId={profileId} ref={workbench} onGuard={setWorkbenchGuard}
             onUseProfile={useProfile} onRules={id => { setProfileId(id); setPanel('rules'); requestAnimationFrame(() => returnButton.current?.focus()) }} />
             : <FilenameParserView embedded ref={workbench} onGuard={setWorkbenchGuard} onProfile={id => { void back(id) }} />}
-        </div> : <form id="source-editor-form" className="grid min-w-0 gap-4" onSubmit={event => {
+        </div> : <WorkbenchForm id="source-editor-form" className="grid min-w-0 gap-4" onSubmit={event => {
             event.preventDefault()
             if (!editing && step < 3) next()
             else void save(!editing && !importing)
@@ -313,12 +314,12 @@ export function SourceEditor({ options, sources, profiles, profileLoading, profi
                   <Button ref={folderTrigger} id="source-folder" type="button" variant="outline" disabled={saving} onClick={() => setPicker(true)}><FolderOpen aria-hidden="true" />选择文件夹</Button>
                 </div>
               </div> : <>
-                <Field label="WebDAV 目录地址" htmlFor="source-location"><input id="source-location" className={field} value={draft.location} maxLength={2048} disabled={saving}
+                <Field label="WebDAV 目录地址" htmlFor="source-location"><TextInput id="source-location" className={field} value={draft.location} maxLength={2048} disabled={saving}
                   placeholder="https://nas.example/dav/歌曲目录/" onChange={event => patch({ location: event.currentTarget.value })} /></Field>
-                <Field label="用户名（可选）"><input id="source-username" className={field} value={draft.username} autoComplete="off" maxLength={256} disabled={saving}
+                <Field label="用户名（可选）"><TextInput id="source-username" className={field} value={draft.username} autoComplete="off" maxLength={256} disabled={saving}
                   onChange={event => patch({ username: event.currentTarget.value })} /></Field>
                 <Field label={editing?.passwordConfigured ? '密码 / 应用密码（留空保留）' : '密码 / 应用密码（可选）'}>
-                  <input id="source-password" className={field} value={draft.password} type={passwordVisible ? 'text' : 'password'} autoComplete="new-password" maxLength={1024}
+                  <TextInput id="source-password" className={field} value={draft.password} type={passwordVisible ? 'text' : 'password'} autoComplete="new-password" maxLength={1024}
                     disabled={saving || draft.clearPassword} onChange={event => {
                       const value = event.currentTarget.value
                       patch({ password: value })
@@ -333,7 +334,7 @@ export function SourceEditor({ options, sources, profiles, profileLoading, profi
                 }}>清除已保存密码</Check>}
                 {editing && <p className="text-sm text-muted-foreground">修改地址或账号时，需重新填写密码或明确清除。</p>}
               </>}
-              <Field label="名称（可选）"><input className={field} value={draft.name} maxLength={100} disabled={saving}
+              <Field label="名称（可选）"><TextInput className={field} value={draft.name} maxLength={100} disabled={saving}
                 placeholder={draft.type === 'LOCAL' ? '留空使用文件夹名称' : '留空使用 WebDAV 歌曲'} onChange={event => patch({ name: event.currentTarget.value })} /></Field>
             </section>}
             {(editing || step === 2) && <section className={`grid min-w-0 gap-3 ${editing ? 'border-t border-border pt-4' : ''}`} data-source-step="2">
@@ -379,7 +380,7 @@ export function SourceEditor({ options, sources, profiles, profileLoading, profi
                 <Check checked={draft.scanEnabled} disabled={saving || importing} onChange={checked => patch({ scanEnabled: checked })}>启用定时扫描</Check>
                 {importing && <p className="text-sm text-muted-foreground">导入资料时关闭定时扫描。导入完成后，可在编辑歌曲来源时开启。</p>}
                 {draft.scanEnabled && <>
-                  <Field label="Cron 表达式"><input id="source-cron" className={field} value={draft.scanCron} aria-label="扫描 Cron 表达式"
+                  <Field label="Cron 表达式"><TextInput id="source-cron" className={field} value={draft.scanCron} aria-label="扫描 Cron 表达式"
                     maxLength={120} placeholder="0 3 * * *" disabled={saving} onChange={event => patch({ scanCron: event.currentTarget.value })} /></Field>
                   <p className="mt-2 text-sm text-muted-foreground">标准五段：分 时 日 月 周。例：0 3 * * * 每天 03:00，*/30 * * * * 每半小时。时区 Asia/Shanghai。</p>
                 </>}
@@ -401,7 +402,7 @@ export function SourceEditor({ options, sources, profiles, profileLoading, profi
               <Button type="button" variant="outline" size="sm" disabled={profileLoading || saving} onClick={onReloadProfiles}>重新加载解析方案</Button>
             </AlertDescription></Alert>}
             {error && <Alert variant="destructive"><AlertTitle>{error}</AlertTitle></Alert>}
-          </form>}
+          </WorkbenchForm>}
       </DialogContent>
     </Dialog>
     {picker && <LocalFolderPicker initialPath={draft.location} sources={sources} download={draft.useForLxDownloads} onClose={() => setPicker(false)} onCloseAutoFocus={event => {

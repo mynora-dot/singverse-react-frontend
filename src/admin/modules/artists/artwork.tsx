@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils'
 import { artists } from './api'
 import { ErrorAlert, Modal, Pages, problem } from './shared'
 import { artworkItemStates, artworkPlatforms, type ArtistFilter, type ArtworkBatch, type ArtworkPlatform } from './types'
+import { WorkbenchForm } from '@/components/workbench/fields'
 
 const limit = 1000
 const radioBox = 'flex min-h-11 items-start gap-2 rounded-lg border border-border px-3 py-2.5 text-sm has-[:checked]:border-primary has-[:checked]:bg-secondary has-[:disabled]:opacity-60'
@@ -79,10 +80,10 @@ export function ArtworkDialog({ open, selectedIds, single, filter, total, onClos
         <Button type="button" variant="outline" disabled={busy} onClick={onClose}>取消</Button>
         <Button type="submit" form="artist-artwork-form" disabled={!canStart}>{busy ? '正在提交…' : `开始获取 · ${count} 位`}</Button>
       </>}>
-    <form id="artist-artwork-form" className="grid min-w-0 gap-3" onSubmit={event => { event.preventDefault(); void start() }}>
+    <WorkbenchForm id="artist-artwork-form" className="grid min-w-0 gap-3" onSubmit={event => { event.preventDefault(); void start() }}>
       <div className="grid min-w-0 gap-3">
         {single ? <p className="text-sm">为 <strong>{single}</strong> 查找封面</p> : (
-          <fieldset className="grid gap-2 sm:grid-cols-2">
+          <fieldset className="grid gap-2 md:grid-cols-2">
             <legend className="mb-2 text-sm font-semibold">获取哪些歌手的封面</legend>
             <label className={radioBox}><input className="mt-0.5 size-4 accent-primary" type="radio" name="artwork-scope" value="SELECTED" checked={scope === 'SELECTED'} disabled={busy || !selectedIds.length} onChange={() => setScope('SELECTED')} />
               <strong>已选 {selectedIds.length} 位歌手</strong>
@@ -107,7 +108,7 @@ export function ArtworkDialog({ open, selectedIds, single, filter, total, onClos
         </Link>
         <ErrorAlert error={count > limit ? '每批最多 1000 位歌手，请缩小筛选范围或分批选择。' : error} />
       </div>
-    </form>
+    </WorkbenchForm>
   </Modal>
 }
 

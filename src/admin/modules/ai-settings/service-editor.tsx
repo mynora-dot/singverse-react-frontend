@@ -4,8 +4,8 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Switch } from '@/components/ui/switch'
+import { FormField, TextInput, WorkbenchForm } from '@/components/workbench/fields'
 import { ApiError } from '@/lib/auth'
-import { fieldClass } from '../../password-recovery'
 import { ai } from './api'
 import { modelBaseAddress, modelEndpoint } from './model-endpoint'
 import { SettingNumberInput } from './setting-number-input'
@@ -70,7 +70,7 @@ function ModelChoices({ items, selected, disabled, onPick }: {
 
   return <div className="grid gap-3">
     <label className="grid gap-1.5">搜索模型
-      <input ref={search} type="text" className={fieldClass} placeholder="按模型 ID 或名称搜索" value={query}
+      <TextInput ref={search} size="large" placeholder="按模型 ID 或名称搜索" value={query}
         role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls={list}
         aria-activedescendant={activeId} autoComplete="off" disabled={disabled}
         onChange={event => { setQuery(event.target.value); setHighlight(-1) }} onKeyDown={onKeyDown} />
@@ -99,6 +99,7 @@ export function ServiceEditor({ service, kind, trigger, providers, draft, update
   const [discovery, setDiscovery] = useState<ModelDiscoveryResult | null>(null)
   const [reloadNotice, setReloadNotice] = useState('')
   const [browsing, setBrowsing] = useState(false)
+  const [submitted, setSubmitted] = useState(false)
   const inFlight = useRef<AbortController>(null)
   const browseButton = useRef<HTMLButtonElement>(null)
   const browseOpener = useRef<HTMLInputElement | HTMLButtonElement>(null)
@@ -106,6 +107,9 @@ export function ServiceEditor({ service, kind, trigger, providers, draft, update
   const model = kind === 'MODEL'
   const hasModels = !!discovery?.items.length
   const endpoint = model ? modelEndpoint(draft.protocol, draft.endpoint) : ''
+  const invalidName = submitted && !draft.name.trim()
+  const invalidEndpoint = submitted && !draft.endpoint.trim()
+  const invalidModel = submitted && model && !draft.model.trim()
 
   useEffect(() => { latest.current = draft }, [draft])
   useEffect(() => () => inFlight.current?.abort(), [])
@@ -162,7 +166,12 @@ export function ServiceEditor({ service, kind, trigger, providers, draft, update
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!busy && !revisionConflict) onSubmit()
+    if (busy || revisionConflict) return
+    setSubmitted(true)
+    const missing = !draft.name.trim() ? 'ai-service-name' : !draft.endpoint.trim() ? 'ai-service-address'
+      : model && !draft.model.trim() ? 'ai-model-id' : undefined
+    if (missing) document.getElementById(missing)?.focus()
+    onSubmit()
   }
 
   async function reload() {
@@ -207,37 +216,45 @@ export function ServiceEditor({ service, kind, trigger, providers, draft, update
           <Button type="button" variant="outline" disabled={busy} onClick={onClose}>取消</Button>
           <Button type="submit" form="ai-service-editor" disabled={busy || revisionConflict}>{busy && !revisionConflict ? '保存中…' : '保存服务'}</Button>
         </>}>
-        <form id="ai-service-editor" className="grid min-w-0 gap-3" onSubmit={submit} aria-busy={busy}>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="grid gap-1.5 text-sm">配置名称<input className={fieldClass} maxLength={100} value={draft.name} disabled={busy} aria-required="true" onChange={event => edit({ name: event.target.value })} /></label>
-            <label className="grid gap-1.5 text-sm">服务厂商<select className={fieldClass} value={draft.provider} disabled={busy} onChange={event => changeProvider(event.target.value)}>
+        <WorkbenchForm id="ai-service-editor" className="grid min-w-0 gap-4" onSubmit={submit} aria-busy={busy}>
+          <div className="sv-workbench-fields grid gap-4 md:grid-cols-2">
+            <FormField label="配置名称" htmlFor="ai-service-name" error={invalidName ? '请输入配置名称' : undefined}>
+              <TextInput id="ai-service-name" size="large" maxLength={100} value={draft.name} disabled={busy} aria-required="true" aria-invalid={invalidName}
+                aria-describedby={invalidName ? 'ai-service-name-error' : undefined} onChange={event => edit({ name: event.target.value })} />
+            </FormField>
+            <FormField label="服务厂商" htmlFor="ai-service-provider">
+              <select id="ai-service-provider" className="min-h-11 w-full rounded-md border border-border bg-card px-3 text-sm" value={draft.provider} disabled={busy} onChange={event => changeProvider(event.target.value)}>
               {providers.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}
-            </select></label>
+              </select>
+            </FormField>
           </div>
-          {model && <label className="grid gap-1.5 text-sm">接口协议<select className={fieldClass} value={draft.protocol} disabled={busy} onChange={event => {
-            const protocol = event.target.value
-            edit({ protocol, endpoint: modelBaseAddress(draft.endpoint), ...(protocol === 'ANTHROPIC' ? { outputMode: 'JSON_SCHEMA' } : {}) }, true)
-          }}>{protocols.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>}
-          <label className="grid gap-1.5 text-sm">{model ? 'API 基础地址或完整接口地址' : '完整服务接口地址'}
-            <input aria-label="服务地址" className={fieldClass} maxLength={2048} value={draft.endpoint} disabled={busy} aria-required="true"
+          {model && <FormField label="接口协议" htmlFor="ai-service-protocol">
+            <select id="ai-service-protocol" className="min-h-11 w-full rounded-md border border-border bg-card px-3 text-sm" value={draft.protocol} disabled={busy} onChange={event => {
+              const protocol = event.target.value
+              edit({ protocol, endpoint: modelBaseAddress(draft.endpoint), ...(protocol === 'ANTHROPIC' ? { outputMode: 'JSON_SCHEMA' } : {}) }, true)
+            }}>{protocols.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+          </FormField>}
+          <FormField label={model ? 'API 基础地址或完整接口地址' : '完整服务接口地址'} htmlFor="ai-service-address"
+            error={invalidEndpoint ? '请输入服务地址' : undefined} extra={endpoint && <span className="block wrap-anywhere">{draft.protocol === 'GEMINI' ? '请求基础地址' : '实际请求地址'} <code>{endpoint}</code></span>}>
+            <TextInput id="ai-service-address" aria-label="服务地址" size="large" maxLength={2048} value={draft.endpoint} disabled={busy} aria-required="true"
+              aria-invalid={invalidEndpoint} aria-describedby={invalidEndpoint ? 'ai-service-address-error' : undefined}
               placeholder="https://服务地址/接口路径" onChange={event => edit({ endpoint: event.target.value }, true)} />
-          </label>
-          {endpoint && <p className="text-sm text-muted-foreground wrap-anywhere">{draft.protocol === 'GEMINI' ? '请求基础地址' : '实际请求地址'} <code>{endpoint}</code></p>}
-          <div className="grid gap-1.5 text-sm">
-            <label htmlFor="ai-api-key">{service?.hasKey ? 'API 密钥（留空保留）' : 'API 密钥（本地无鉴权服务可留空）'}</label>
+          </FormField>
+          <FormField label={service?.hasKey ? 'API 密钥（留空保留）' : 'API 密钥（本地无鉴权服务可留空）'} htmlFor="ai-api-key">
             <div className="relative">
-              <input id="ai-api-key" className={fieldClass + ' pr-12'} maxLength={4096} type={showKey ? 'text' : 'password'}
+              <TextInput id="ai-api-key" className="pr-12" size="large" maxLength={4096} type={showKey ? 'text' : 'password'}
                 value={draft.apiKey} autoComplete="new-password" disabled={busy || draft.clearKey} onChange={event => edit({ apiKey: event.target.value }, true)} />
               <Button type="button" variant="ghost" size="icon" className="absolute top-0 right-0" disabled={busy || draft.clearKey}
                 aria-label={showKey ? '隐藏密钥' : '显示密钥'} aria-pressed={showKey} onClick={() => setShowKey(!showKey)}>{showKey ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}</Button>
             </div>
-          </div>
+          </FormField>
           {(service?.hasKey || draft.clearKey) && <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={draft.clearKey} disabled={busy} onChange={event => edit({ clearKey: event.target.checked, apiKey: '' }, true)} />清除已保存密钥</label>}
           <p className="text-sm text-muted-foreground">更换厂商、协议或地址时，需重填或清除密钥。</p>
-          {model && <div className="grid gap-1.5 text-sm"><label htmlFor="ai-model-id">模型 ID</label>
+          {model && <FormField label="模型 ID" htmlFor="ai-model-id" error={invalidModel ? '请输入或选择模型 ID' : undefined}>
             <div className="flex flex-wrap gap-2">
-              <input id="ai-model-id" className={fieldClass + ' min-w-32 flex-1 basis-48'} placeholder="选择或输入模型 ID" value={draft.model}
+              <TextInput id="ai-model-id" size="large" className="min-w-32 flex-1 basis-48" placeholder="选择或输入模型 ID" value={draft.model}
                 aria-keyshortcuts={hasModels ? 'ArrowDown ArrowUp' : undefined}
+                aria-invalid={invalidModel} aria-describedby={invalidModel ? 'ai-model-id-error' : undefined}
                 onChange={event => edit({ model: event.target.value })} onKeyDown={modelKeydown} aria-required="true" disabled={busy} />
               <Button type="button" variant="outline" disabled={busy || discovering || revisionConflict || !draft.endpoint.trim()} onClick={() => void discover()}><RefreshCw aria-hidden="true" className={discovering ? 'motion-safe:animate-spin' : ''} />获取模型列表</Button>
             </div>
@@ -248,15 +265,17 @@ export function ServiceEditor({ service, kind, trigger, providers, draft, update
               }} onPick={id => { edit({ model: id }); closeBrowser() }} />}
             {discoveryError && <p role="alert" className="text-destructive">{discoveryError}{!revisionConflict && '。也可手动输入模型 ID。'}</p>}
             {discovery && <p role="status" className="text-muted-foreground">{discovery.items.length ? `已获取 ${discovery.items.length} 个模型，可搜索选择。` : '服务未返回可选模型，可手动输入模型 ID。'}{discovery.truncated && '列表尚有其他模型，也可手动输入。'}</p>}
-          </div>}
+          </FormField>}
           <details className="border-y border-border" onInvalid={event => { event.currentTarget.open = true }}>
             <summary className="py-2.5 text-sm font-medium">更多设置</summary>
-            <div className="grid gap-2 pb-3 sm:grid-cols-2">
+            <div className="sv-workbench-fields grid gap-3 pb-3 md:grid-cols-2">
               <SettingNumberInput label="请求超时（秒）" min={5} max={180} value={draft.timeoutSeconds} disabled={busy}
                 onChange={timeoutSeconds => edit({ timeoutSeconds }, true)} />
-              {model ? <label className="grid gap-1.5 text-sm">分类结构化输出模式<select className={fieldClass} value={draft.outputMode} disabled={busy || draft.protocol === 'ANTHROPIC'} onChange={event => edit({ outputMode: event.target.value })}>
-                <option value="JSON_SCHEMA">JSON Schema</option><option value="JSON_OBJECT">JSON 模式 + 本地校验</option>
-              </select></label> : <SettingNumberInput label="最多返回结果" min={1} max={10} value={draft.maxResults} disabled={busy}
+              {model ? <FormField label="分类结构化输出模式" htmlFor="ai-service-output-mode">
+                <select id="ai-service-output-mode" className="min-h-11 w-full rounded-md border border-border bg-card px-3 text-sm" value={draft.outputMode} disabled={busy || draft.protocol === 'ANTHROPIC'} onChange={event => edit({ outputMode: event.target.value })}>
+                  <option value="JSON_SCHEMA">JSON Schema</option><option value="JSON_OBJECT">JSON 模式 + 本地校验</option>
+                </select>
+              </FormField> : <SettingNumberInput label="最多返回结果" min={1} max={10} value={draft.maxResults} disabled={busy}
                 onChange={maxResults => edit({ maxResults })} />}
             </div>
           </details>
@@ -265,7 +284,7 @@ export function ServiceEditor({ service, kind, trigger, providers, draft, update
           {revisionConflict && <Button type="button" variant="outline" className="justify-self-start" disabled={busy}
             onClick={() => void reload()}>{busy ? '正在读取最新服务配置…' : '加载最新服务配置，保留草稿'}</Button>}
           {reloadNotice && <p role="status" className="text-muted-foreground">{reloadNotice}</p>}
-        </form>
+        </WorkbenchForm>
       </DialogContent>
     </Dialog>
   )

@@ -6,7 +6,7 @@ import {
 } from 'react-router'
 import { AdminPage } from '@/components/admin'
 import { Button } from '@/components/ui/button'
-import { PageHeader } from '@/components/ui/page-header'
+import { PageActions } from '@/components/ui/page-header'
 import { ClientDownloads } from '@/downloads/ClientDownloads'
 import { readAccount, sessionExpiredEvent, type Account } from '@/lib/auth'
 import { readLoginPreferences, safeLoginRedirect } from '@/lib/login-preferences'
@@ -14,8 +14,9 @@ import { AdminShell } from './admin-shell'
 import { bookmarkRoute, createAdminHashRouter } from './hash-history'
 import { clearPackageUploads } from './modules/background-tasks/package-uploads'
 import { HomeView } from './modules/home/home-view'
-import { SongLibrary } from './song-library'
+import { bookmarkValue, songLibraryLens } from './song-library-query'
 
+const SongLibrary = lazy(async () => ({ default: (await import('./song-library')).SongLibrary }))
 const FormalSongsView = lazy(async () => ({ default: (await import('./modules/formal-library')).FormalSongsView }))
 
 interface BrowserNavigationEvent extends Event {
@@ -132,11 +133,8 @@ function LegacyRedirect({ path, overrides }: { path: string; overrides?: Record<
 function SongsRoute() {
   const { search, hash } = useLocation()
   const query = new URLSearchParams(search)
-  const lenses = query.getAll('lens')
-  const lens = lenses.length === 1 ? lenses[0] : undefined
-  if (lens !== 'songs' && lens !== 'formal' &&
-    !['q', 'status', 'tagIds', 'unclassified', 'size', 'sort', 'detailSongId', 'reviewSongId'].some(key => query.has(key)) &&
-    ['search', 'sourceId', 'page'].some(key => query.has(key))) {
+  const lens = songLibraryLens(query)
+  if (lens === 'formal' && bookmarkValue(query, 'lens') !== 'formal') {
     query.set('lens', 'formal')
     return <Navigate replace to={{ pathname: '/library/songs', search: query.toString(), hash }} />
   }
@@ -146,9 +144,9 @@ function SongsRoute() {
 function DownloadsView() {
   return (
     <AdminPage width="narrow" className="gap-3 sm:gap-3">
-      <PageHeader title="客户端下载" actions={<Button asChild variant="outline" size="sm">
-        <a href="/downloads/" target="_blank" rel="noopener"><Download aria-hidden="true" />打开免登录下载页</a>
-      </Button>} />
+      <PageActions title="客户端下载">
+        <Button asChild variant="outline" size="sm"><a href="/downloads/" target="_blank" rel="noopener"><Download aria-hidden="true" />打开免登录下载页</a></Button>
+      </PageActions>
       <ClientDownloads />
     </AdminPage>
   )

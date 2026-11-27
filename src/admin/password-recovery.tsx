@@ -2,12 +2,12 @@ import { Clipboard, TriangleAlert } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { fieldClass, FormField, TextInput, WorkbenchForm } from '@/components/workbench/fields'
 import { authRequest } from '@/lib/auth'
 import { disableAutomaticLogin } from '@/lib/login-preferences'
 
-export const fieldClass = 'min-h-11 w-full rounded-md border border-border bg-background px-3 text-base'
-
 type Deployment = 'local' | 'docker' | 'native'
+type ResetField = 'reset-username' | 'reset-token' | 'reset-password' | 'reset-confirmation'
 
 function deploymentCommands(deployment: Deployment) {
   if (deployment === 'native') return 'bin/singverse --issue-password-reset'
@@ -28,6 +28,7 @@ export function PasswordRecovery({ initialUsername, onBack }: { initialUsername:
   const [confirmation, setConfirmation] = useState('')
   const [deployment, setDeployment] = useState<Deployment>('local')
   const [error, setError] = useState('')
+  const [invalid, setInvalid] = useState<{ field: ResetField; message: string }>()
   const [copyMessage, setCopyMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const container = useRef<HTMLElement>(null)
@@ -67,15 +68,22 @@ export function PasswordRecovery({ initialUsername, onBack }: { initialUsername:
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (pending.current) return
+    setError('')
     const token = resetToken.trim()
-    if (!username.trim() || !/^[A-Za-z0-9_-]{43}$/.test(token)) { setError('请输入账号和完整的 43 位重置码'); return }
-    if (Array.from(password).length < 15 || Array.from(password).length > 128) { setError('新密码需要 15～128 个字符'); return }
-    if (password !== confirmation) { setError('两次输入的新密码不一致'); return }
+    const length = Array.from(password).length
+    function reject(field: ResetField, message: string) {
+      setInvalid({ field, message })
+      document.getElementById(field)?.focus()
+    }
+    if (!username.trim()) return reject('reset-username', '请输入账号')
+    if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return reject('reset-token', '请输入完整的 43 位重置码')
+    if (length < 15 || length > 128) return reject('reset-password', '新密码需要 15～128 个字符')
+    if (password !== confirmation) return reject('reset-confirmation', '两次输入的新密码不一致')
 
     const controller = new AbortController()
     pending.current = controller
     setBusy(true)
-    setError('')
+    setInvalid(undefined)
     try {
       await authRequest('/api/v1/auth/password/reset', 'POST', { username, resetToken: token, newPassword: password }, 10000, controller.signal)
       controller.signal.throwIfAborted()
@@ -87,6 +95,15 @@ export function PasswordRecovery({ initialUsername, onBack }: { initialUsername:
       if (pending.current === controller) pending.current = null
       if (!controller.signal.aborted) setBusy(false)
     }
+  }
+
+  function fieldState(id: ResetField) {
+    const invalidField = invalid?.field === id
+    return { id, 'aria-invalid': invalidField, 'aria-describedby': invalidField ? `${id}-error` : undefined }
+  }
+
+  function clearFieldError(field: ResetField) {
+    if (invalid?.field === field || field === 'reset-password' && invalid?.field === 'reset-confirmation') setInvalid(undefined)
   }
 
   return (
@@ -113,26 +130,22 @@ export function PasswordRecovery({ initialUsername, onBack }: { initialUsername:
         </div>
       </details>
       {error && <Alert variant="destructive"><TriangleAlert aria-hidden="true" /><AlertDescription>{error}</AlertDescription></Alert>}
-      <form className="grid gap-3" aria-busy={busy} onSubmit={submit}>
-        <div className="grid gap-1.5 text-sm font-medium">
-          <label htmlFor="reset-username">账号</label>
-          <input id="reset-username" ref={initial} className={fieldClass} name="username" value={username} onChange={event => setUsername(event.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={32} disabled={busy} required />
-        </div>
-        <div className="grid gap-1.5 text-sm font-medium">
-          <label htmlFor="reset-token">一次性重置码</label>
-          <input id="reset-token" className={fieldClass} name="resetToken" type="password" value={resetToken} onChange={event => setResetToken(event.target.value)} autoComplete="one-time-code" maxLength={43} placeholder="粘贴部署主机生成的重置码" disabled={busy} required />
-        </div>
-        <div className="grid gap-1.5 text-sm font-medium">
-          <label htmlFor="reset-password">新密码</label>
-          <input id="reset-password" className={fieldClass} name="newPassword" type="password" value={password} onChange={event => setPassword(event.target.value)} autoComplete="new-password" maxLength={256} placeholder="15～128 个字符，支持空格" disabled={busy} required />
-        </div>
-        <div className="grid gap-1.5 text-sm font-medium">
-          <label htmlFor="reset-confirmation">确认新密码</label>
-          <input id="reset-confirmation" className={fieldClass} name="confirmPassword" type="password" value={confirmation} onChange={event => setConfirmation(event.target.value)} autoComplete="new-password" maxLength={256} placeholder="再次输入新密码" disabled={busy} required />
-        </div>
+      <WorkbenchForm className="grid gap-4" aria-busy={busy} onSubmit={submit}>
+        <FormField label="账号" htmlFor="reset-username" error={invalid?.field === 'reset-username' ? invalid.message : undefined}>
+          <TextInput {...fieldState('reset-username')} ref={initial} size="large" name="username" value={username} onChange={event => { setUsername(event.target.value); clearFieldError('reset-username') }} autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={32} disabled={busy} required />
+        </FormField>
+        <FormField label="一次性重置码" htmlFor="reset-token" error={invalid?.field === 'reset-token' ? invalid.message : undefined}>
+          <TextInput {...fieldState('reset-token')} size="large" name="resetToken" type="password" value={resetToken} onChange={event => { setResetToken(event.target.value); clearFieldError('reset-token') }} autoComplete="one-time-code" maxLength={43} placeholder="粘贴部署主机生成的重置码" disabled={busy} required />
+        </FormField>
+        <FormField label="新密码" htmlFor="reset-password" error={invalid?.field === 'reset-password' ? invalid.message : undefined}>
+          <TextInput {...fieldState('reset-password')} size="large" name="newPassword" type="password" value={password} onChange={event => { setPassword(event.target.value); clearFieldError('reset-password') }} autoComplete="new-password" maxLength={256} placeholder="15～128 个字符，支持空格" disabled={busy} required />
+        </FormField>
+        <FormField label="确认新密码" htmlFor="reset-confirmation" error={invalid?.field === 'reset-confirmation' ? invalid.message : undefined}>
+          <TextInput {...fieldState('reset-confirmation')} size="large" name="confirmPassword" type="password" value={confirmation} onChange={event => { setConfirmation(event.target.value); clearFieldError('reset-confirmation') }} autoComplete="new-password" maxLength={256} placeholder="再次输入新密码" disabled={busy} required />
+        </FormField>
         <Button type="submit" disabled={busy || !username.trim() || !resetToken.trim() || !password || !confirmation}>{busy ? '正在重置…' : '重置密码'}</Button>
         <Button type="button" variant="ghost" disabled={busy} onClick={() => onBack()}>返回登录</Button>
-      </form>
+      </WorkbenchForm>
     </section>
   )
 }

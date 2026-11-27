@@ -18,5 +18,199 @@
   color: var(--primary-foreground);
 }
 
+.sv-song-tag-count {
+  min-inline-size: 1.35em;
+  padding-inline: .35em;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 13%, transparent);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.sv-song-card[data-selected] { outline: 2px solid var(--primary); outline-offset: 4px; }
+
+.sv-song-card-cover::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(150deg, transparent 55%, rgb(0 0 0 / 28%));
+  pointer-events: none;
+  opacity: 0;
+  content: '';
+}
+
+.sv-song-card-duration { translate: -3.25rem 0; }
+
+@media (hover: hover) and (pointer: fine) {
+  .sv-song-card-duration { translate: none; }
+  .sv-song-card-play { pointer-events: none; opacity: 0; translate: 0 4px; }
+
+  .sv-song-card:is(:hover, :focus-within) .sv-song-card-cover::after { opacity: 1; }
+  .sv-song-card:is(:hover, :focus-within) .sv-song-card-duration { translate: -3.25rem 0; }
+  .sv-song-card:is(:hover, :focus-within) .sv-song-card-play { pointer-events: auto; opacity: 1; translate: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sv-song-card-cover::after { transition: opacity 180ms ease-out; }
+  .sv-song-card-artwork { transition: transform 240ms ease-out; }
+  .sv-song-card-duration { transition: translate 180ms ease-out; }
+  .sv-song-card-play { transition: opacity 180ms ease-out, translate 180ms ease-out, background-color 180ms ease-out; }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .sv-song-card:hover .sv-song-card-artwork { transform: scale(1.035); }
+}
+
+.sv-song-filter-trigger { position: relative; }
+.sv-song-filter-trigger[aria-expanded='true'] { background: var(--secondary); color: var(--primary); }
+
+.sv-song-filter-badge {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: -2px;
+  min-inline-size: 16px;
+  padding-inline: 4px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 10px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.sv-song-filter-disclosure { display: grid; grid-template-rows: 0fr; }
+.sv-song-filter-disclosure[data-open='true'] { grid-template-rows: 1fr; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .sv-song-filter-disclosure { transition: grid-template-rows 180ms ease; }
+}
+
+.sv-song-filter-panel {
+  display: grid;
+  gap: 10px;
+  margin-block-start: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: light-dark(#f8fafc, var(--muted));
+}
+
+.sv-song-filter-fields { display: grid; align-items: end; grid-template-columns: repeat(2, minmax(0, 16rem)) auto; gap: 10px; }
+.sv-song-filter-actions { display: flex; justify-content: flex-end; align-items: center; gap: 4px; }
+
+.sv-song-toolbar {
+  --song-tool-height: 36px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  min-inline-size: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+
+.sv-song-toolbar-result { overflow: hidden; color: var(--muted-foreground); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.sv-song-toolbar-result strong { color: var(--foreground); }
+
+.sv-song-toolbar-start,
+.sv-song-toolbar-controls,
+.sv-song-batch-end { display: flex; align-items: center; gap: 6px; }
+.sv-song-toolbar-start { min-inline-size: 0; }
+.sv-song-toolbar-controls { margin-inline-start: auto; }
+
+.sv-song-toolbar :where(button, select, summary) { block-size: var(--song-tool-height); font-size: 13px; }
+.sv-song-toolbar-start > button,
+.sv-song-batch-actions > button,
+.sv-song-batch-exit,
+.sv-song-toolbar .sv-song-filter-trigger { gap: 6px; padding-inline: 8px; }
+.sv-song-toolbar :where(button, select, summary):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.sv-song-toolbar-sort {
+  padding-inline-start: 8px;
+  border-radius: 6px;
+  background-color: transparent;
+  color: var(--foreground);
+}
+
+.sv-song-toolbar-sort:enabled:hover,
+.sv-song-columns summary:hover { background-color: var(--accent); }
+.sv-song-toolbar-sort:disabled { opacity: .6; }
+
+.sv-song-toolbar-views {
+  display: flex;
+  gap: 2px;
+}
+
+.sv-song-toolbar-views > button,
+.sv-song-columns summary { inline-size: var(--song-tool-height); color: var(--muted-foreground); }
+.sv-song-toolbar-views > button[aria-pressed='true'],
+.sv-song-columns[open] summary { background: var(--secondary); color: var(--primary); }
+.sv-song-columns { position: relative; }
+.sv-song-columns summary { display: grid; place-items: center; border-radius: 6px; }
+
+.sv-song-toolbar[data-batch] {
+  padding-inline: 6px;
+  border-color: light-dark(#bfdbfe, #3b5a8d);
+  background: light-dark(#eff6ff, #1b2e4c);
+}
+
+.sv-song-batch-selection,
+.sv-song-batch-selection label { display: flex; align-items: center; gap: 8px; font-size: 13px; white-space: nowrap; }
+.sv-song-batch-selection label { min-block-size: var(--song-tool-height); cursor: pointer; }
+.sv-song-batch-selection span { color: var(--muted-foreground); }
+.sv-song-batch-selection strong { color: var(--foreground); }
+.sv-song-batch-actions { display: flex; min-inline-size: 0; gap: 6px; }
+.sv-song-batch-actions button { border-color: light-dark(#bfdbfe, #4d6fa6); color: light-dark(#1d4ed8, #c8daff); }
+.sv-song-batch-actions button:disabled { border-color: var(--border); background: var(--muted); color: var(--muted-foreground); opacity: .7; }
+.sv-song-batch-exit { color: var(--primary); }
+
 .sv-song-status[data-state="ready"] { color: light-dark(#246447, #a7d5b7); }
 .sv-song-status[data-state="review"] { color: light-dark(#8a471b, #f5c48f); }
+
+.sv-song-table .ant-table-tbody :is(.sv-song-cell--actions, .sv-song-cell--select),
+.sv-song-table .ant-table-thead .sv-song-cell--select { padding: 0 4px; }
+.sv-song-table .ant-table-thead > tr > th:not(.sv-song-cell--select) { padding-block: 6px; }
+
+@media (width < 740px) {
+  .sv-song-toolbar[data-batch] { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .sv-song-batch-end { grid-area: 1 / 2; }
+  .sv-song-batch-actions { grid-column: 1 / -1; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+  .sv-song-batch-actions button:focus-visible { outline-offset: -3px; box-shadow: none; }
+}
+
+@media (width < 480px) {
+  .sv-song-toolbar-start { flex-basis: 100%; }
+  .sv-song-toolbar-sort { padding-inline: 6px 20px; background-size: 12px; background-position: right 4px center; }
+  .sv-song-batch-end { gap: 2px; }
+}
+
+@media (width < 640px) {
+  .sv-song-filter-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sv-song-filter-actions { grid-column: 1 / -1; }
+}
+
+@media (pointer: coarse) {
+  .sv-song-toolbar { --song-tool-height: 44px; }
+}
+
+@media (min-width: 768px) {
+  .sv-song-table :is(.sv-song-cell--select, .sv-song-cell--identity, .sv-song-cell--actions) { position: sticky; z-index: 1; }
+  .sv-song-table :is(.sv-song-cell--select, .sv-song-cell--identity) { inset-inline-start: 0; }
+  .sv-song-table--selectable .sv-song-cell--identity { inset-inline-start: 48px; }
+  .sv-song-table .sv-song-cell--identity { border-inline-end: 1px solid var(--border); }
+  .sv-song-table .sv-song-cell--actions { inset-inline-end: 0; border-inline-start: 1px solid var(--border); }
+  .sv-song-table .ant-table-tbody :is(.sv-song-cell--select, .sv-song-cell--identity, .sv-song-cell--actions) { background: var(--card); }
+  .sv-song-table .ant-table-tbody > tr > .ant-table-cell-row-hover { background: var(--workbench-row-hover); }
+  .sv-song-table .ant-table-tbody > .sv-row-selected > td { background: var(--secondary); }
+}
+
+@media (max-width: 767px) {
+  .sv-song-table .ant-table-tbody > tr { position: relative; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 4px; padding: 8px 10px; }
+  .sv-song-table .ant-table-tbody .sv-song-cell--identity { grid-area: 1 / 1; }
+  .sv-song-table--selectable .ant-table-tbody .sv-song-cell--identity { padding-inline-start: 34px; }
+  .sv-song-table .ant-table-tbody .sv-song-cell--select { position: absolute; inset-block-start: 8px; inset-inline-start: 1px; padding: 0; }
+  .sv-song-table .ant-table-tbody .sv-song-cell--actions { grid-area: 1 / 2; align-self: start; padding: 0; }
+  .sv-song-table .ant-table-tbody .sv-song-cell--extra { grid-column: 1 / -1; }
+  .sv-song-table .ant-table-tbody .sv-song-cell--desktop-only { display: none; }
+}

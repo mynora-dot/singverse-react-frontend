@@ -217,6 +217,42 @@ async function mock(route) {
   }
 }
 
+async function checkArtistLayout(page) {
+  const list = page.getByRole('region', { name: '歌手列表', exact: true })
+  const viewport = page.viewportSize()
+  for (const width of [1440, 1024]) {
+    await page.setViewportSize({ width, height: 900 })
+    const layout = await list.evaluate(element => {
+      const rect = node => node.getBoundingClientRect().toJSON()
+      const [first, second, , , fifth] = Array.from(element.children, rect)
+      const section = element.closest('[data-slot="admin-page"]')
+      const header = document.querySelector('.sv-admin-header')
+      const tab = document.querySelector('.sv-admin-subnav-link')
+      const [search, cover, count, pill, action, sort] = [
+        '.sv-artist-search form', '.sv-artist-cover-filter', '.sv-artist-count-limit',
+        '.sv-artist-pill', '.sv-artist-primary', '.sv-artist-sort',
+      ].map(selector => rect(section.querySelector(selector)))
+      return {
+        first, second, fifth, search, cover, count, pill, action, sort, tab: rect(tab), clientWidth: document.documentElement.clientWidth,
+        header: rect(header), subnav: rect(tab.closest('.sv-admin-subnav')), globalSearch: rect(header.querySelector('.sv-admin-global-search')),
+      }
+    })
+    const { first, second, fifth, search, cover, count, pill, action, sort, tab, header, subnav, globalSearch, clientWidth } = layout
+    const gutter = (clientWidth - Math.min(clientWidth, 1360)) / 2 + 24
+    for (const left of [first.left, search.left, pill.left, tab.left]) assert.ok(Math.abs(left - gutter) < 0.1)
+    for (const right of [fifth.right, count.right, action.right, sort.right]) assert.ok(Math.abs(right - (clientWidth - gutter)) < 0.1)
+    assert.equal(first.top, fifth.top)
+    assert.equal(second.left - first.right, 18)
+    assert.deepEqual([header.height, subnav.height, globalSearch.height], [56, 44, 34])
+    if (width === 1440) assert.equal(globalSearch.width, 280)
+    assert.deepEqual([search.height, cover.height, count.height], [38, 38, 38])
+    assert.equal(search.top, cover.top)
+    assert.equal(search.top, count.top)
+    assert.equal(pill.top + pill.height / 2, sort.top + sort.height / 2)
+  }
+  await page.setViewportSize(viewport)
+}
+
 const vite = await createServer({ root, server: { port: 0, hmr: false, watch: null } })
 let browser
 try {
@@ -231,14 +267,19 @@ try {
   page.on('pageerror', error => errors.push(error.message))
   await page.route('**/api/v1/**', mock)
   await page.goto(`http://127.0.0.1:${port}/admin/#/library/artists`)
-  await page.getByRole('heading', { name: '歌手', exact: true }).waitFor()
+  const heading = page.getByRole('heading', { name: '歌手', exact: true })
+  assert.ok(await heading.evaluate(element => element.getBoundingClientRect().height <= 1))
+  await page.locator('[data-slot="data-toolbar"]').getByRole('status').filter({ hasText: /共 \d+ 位 · 第 \d+–\d+ 位/ }).waitFor()
   await page.getByRole('checkbox', { name: '选择歌手 主歌手' }).check()
   const listCount = lists.length
   const artistSearch = page.getByRole('searchbox', { name: '搜索歌手库' })
   await artistSearch.fill('别名')
   await page.getByRole('button', { name: '筛选', exact: true }).click()
   assert.equal(lists.length, listCount)
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
+  }
   const listLoaded = search => page.waitForResponse(response => {
     const url = new URL(response.url())
     return url.pathname === api && search(url.searchParams)
@@ -535,6 +576,7 @@ try {
     await categoryPage.route('**/api/v1/**', mock)
     categoryPage.on('pageerror', error => errors.push(error.message))
     await categoryPage.goto(`http://127.0.0.1:${port}/admin/#/library/artists`)
+    await checkArtistLayout(categoryPage)
     const unclassified = categoryPage.getByRole('group', { name: '按歌手类型筛选' }).getByRole('button', { name: '待分类', exact: true })
     await unclassified.click()
     await categoryPage.getByRole('button', { name: '第 2 页', exact: true }).click()
@@ -571,14 +613,14 @@ try {
     const originalProfile = reassignmentPage.getByRole('dialog', { name: '主歌手', exact: true })
     await originalProfile.getByRole('button', { name: '订正歌曲' }).click()
     const review = reassignmentPage.getByRole('dialog', { name: '核对歌曲信息' })
-    await review.getByRole('button', { name: '编辑歌曲资料', exact: true }).click()
-    const editor = reassignmentPage.getByRole('dialog', { name: '预览与编辑歌曲资料' })
-    await editor.getByLabel('编辑歌手', { exact: true }).fill(additional.name)
-    await editor.getByRole('button', { name: '保存编辑到草稿' }).click()
+    await review.getByRole('button', { name: '编辑歌手', exact: true }).click()
+    const artistInput = review.getByRole('textbox', { name: '编辑歌手', exact: true })
+    await artistInput.fill(additional.name)
+    await artistInput.press('Enter')
     deferPrimaryProfile = holdReconciliation.promise
     const [reconciliation] = await Promise.all([
       reassignmentPage.waitForRequest(request => new URL(request.url()).pathname === api + '/a-1'),
-      review.getByRole('button', { name: '确认应用（1 项）' }).click(),
+      review.getByRole('button', { name: '应用更新 (1)', exact: true }).click(),
     ])
     await review.waitFor({ state: 'hidden' })
     assert.deepEqual(songReviewWrites.map(write => ({ fields: write.fields, edits: write.edits })), [{ fields: ['artists'], edits: { artists: [additional.name] } }])

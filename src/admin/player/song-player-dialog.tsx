@@ -14,8 +14,10 @@ const roleOptions = [
 const qualityOptions: Quality[] = ['1080p', '720p', '480p']
 const selectStyle = 'min-h-11 min-w-0 rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50'
 
-export function SongPlayerDialog({ song, sound, onClose }: { song: PlayerSong; sound: RefObject<PlayerVolume | undefined>; onClose: () => void }) {
-  const opener = useRef<HTMLElement>(null)
+export function SongPlayerDialog({ song, sound, opener, onClose }: {
+  song: PlayerSong; sound: RefObject<PlayerVolume | undefined>; opener?: HTMLElement; onClose: () => void
+}) {
+  const previousFocus = useRef<HTMLElement>(null)
   return (
     <Dialog open onOpenChange={open => { if (!open) onClose() }}>
       <DialogContent
@@ -28,12 +30,14 @@ export function SongPlayerDialog({ song, sound, onClose }: { song: PlayerSong; s
         onPointerDownOutside={event => event.preventDefault()}
         onOpenAutoFocus={() => {
           const active = document.activeElement
-          if (active instanceof HTMLElement && active !== document.body) opener.current = active
+          if (active instanceof HTMLElement && active !== document.body) previousFocus.current = active
         }}
         onCloseAutoFocus={event => {
-          if (!opener.current?.isConnected) return
+          const target = opener ?? previousFocus.current
+          if (!target?.isConnected) return
           event.preventDefault()
-          opener.current.focus({ preventScroll: true })
+          // A player opened over a detail drawer must wait for the drawer's focus trap to resume.
+          requestAnimationFrame(() => { if (target.isConnected) target.focus({ preventScroll: true }) })
         }}
       >
         <Player key={song.id} song={song} sound={sound} />

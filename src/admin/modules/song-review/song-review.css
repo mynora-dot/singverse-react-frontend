@@ -1,0 +1,261 @@
+.sv-song-review {
+  --review-gutter: 24px;
+  --review-panel-border: light-dark(rgb(226 232 240 / 80%), var(--border));
+  --review-row-border: light-dark(#e9eef4, color-mix(in srgb, var(--border) 62%, var(--card)));
+  --review-soft-surface: light-dark(#f8fafc, color-mix(in srgb, var(--muted) 65%, var(--card)));
+  --review-rail-surface: light-dark(#fafbfc, color-mix(in srgb, var(--muted) 32%, var(--card)));
+}
+
+:root .sv-song-review[data-slot='dialog-content'] > [data-slot='dialog-fixed-header'] {
+  padding: 10px var(--review-gutter);
+  border-block-end-color: var(--review-panel-border);
+  background: var(--review-soft-surface);
+}
+
+.sv-review-file-pill {
+  border: 1px solid var(--review-panel-border);
+  background: light-dark(#f1f5f9, var(--muted));
+}
+
+.sv-review-media-values > span { white-space: nowrap; }
+
+.sv-review-media-values > span + span::before {
+  content: '·';
+  margin-inline: .3rem;
+}
+
+.sv-review-file-divider { margin-inline: .35rem .15rem; }
+
+.sv-review-search-bar {
+  grid-template-columns: minmax(0, 1fr) min(64%, 39rem);
+}
+
+.sv-song-review .sv-review-search-form :is(.sv-text-input, button[data-slot='button']) {
+  block-size: 36px;
+  min-block-size: 36px;
+  border-radius: 10px;
+}
+
+.sv-review-platform-pill {
+  border-color: transparent;
+  background: light-dark(#edf1f5, var(--muted));
+  color: var(--muted-foreground);
+}
+
+.sv-review-platform-pill img { filter: grayscale(1); }
+
+.sv-review-platform-pill[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--primary) 54%, var(--border));
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 1px 3px rgb(15 23 42 / 8%);
+}
+
+.sv-review-platform-pill[aria-pressed='true'] img { filter: none; }
+
+.sv-review-platform-pill:not(:disabled):hover { border-color: var(--primary); }
+.sv-review-platform-pill:disabled { opacity: .55; }
+
+.sv-review-pane-heading { display: flex; }
+
+.sv-review-candidate-pane { background: var(--review-rail-surface); }
+
+.sv-review-candidate:hover { background: var(--muted); }
+
+.sv-review-candidate[aria-pressed='true'] {
+  border-color: light-dark(#c6d8fa, color-mix(in srgb, var(--primary) 48%, var(--border)));
+  background: light-dark(#edf4ff, var(--secondary));
+}
+
+.sv-review-candidate-score {
+  background: light-dark(#edf0f5, var(--muted));
+  color: var(--muted-foreground);
+}
+
+.sv-review-candidate[aria-pressed='true'] .sv-review-candidate-score {
+  background: light-dark(#e2ecfc, var(--card));
+  color: var(--primary);
+}
+
+.sv-review-field-pane { container: review-fields / inline-size; }
+
+.sv-review-field-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  border-color: var(--review-panel-border);
+  background: var(--card);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 4%);
+}
+
+.sv-review-status-badge {
+  border-color: light-dark(rgb(191 219 254 / 80%), #294b7a);
+  background: light-dark(#eff6ff, #152b46);
+  color: light-dark(#1d4ed8, #bfdbfe);
+}
+
+.sv-review-status-badge[data-added='true'] {
+  border-color: light-dark(rgb(167 243 208 / 80%), #235743);
+  background: light-dark(#ecfdf5, #112d24);
+  color: light-dark(#047857, #a7f3d0);
+}
+
+.sv-review-card-heading,
+.sv-review-card-aside { grid-column: 1 / -1; }
+
+.sv-review-card-current { grid-column: 1; }
+.sv-review-card-draft { grid-column: 3; }
+.sv-review-change-arrow { grid-column: 2; color: light-dark(#94a3b8, #7889a2); }
+
+.sv-review-cover-value { grid-template-columns: 56px minmax(0, 1fr); }
+
+.sv-review-cover-origin {
+  background: var(--review-soft-surface);
+  color: var(--muted-foreground);
+}
+
+.sv-review-lyrics-aside {
+  display: grid;
+  justify-items: start;
+}
+
+.sv-review-lyrics-excerpt > p + p {
+  opacity: .74;
+  mask-image: linear-gradient(to right, black 75%, transparent);
+}
+
+.sv-review-card-detail {
+  grid-column: 1 / -1;
+  padding-block-start: 4px;
+}
+
+.sv-review-ordinary-fields {
+  display: block;
+  border-color: var(--review-panel-border);
+  background: var(--review-soft-surface);
+}
+
+.sv-review-ordinary-fields > :is(thead, tbody) { display: block; }
+
+.sv-review-ordinary-row {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding-inline: 14px;
+}
+
+.sv-review-ordinary-row[data-field] { border-block-start: 1px solid var(--review-row-border); }
+
+.sv-review-ordinary-row .sv-review-cover-picker-button {
+  max-inline-size: 100%;
+  min-block-size: 32px;
+  block-size: auto;
+  padding-inline: .375rem;
+  white-space: normal;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sv-review-ordinary-row .sv-review-edit-label { opacity: 0; }
+  .sv-review-ordinary-row:hover .sv-review-edit-label,
+  .sv-review-ordinary-row :focus-visible > .sv-review-edit-label { opacity: 1; }
+  .sv-review-cover-trigger:hover .sv-review-cover-magnifier { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sv-review-edit-label { transition: opacity 150ms ease-out; }
+}
+
+@container review-fields (max-width: 32rem) {
+  .sv-review-ordinary-row {
+    grid-template-columns: clamp(60px, 19cqi, 104px) minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+    padding-inline: 10px;
+  }
+}
+
+@container review-fields (max-width: 28rem) {
+  .sv-review-cover-value {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    text-align: center;
+  }
+
+  .sv-review-lyrics-aside {
+    grid-template-columns: minmax(0, 1fr) auto;
+    justify-items: stretch;
+  }
+}
+
+@container review-fields (min-width: 29rem) {
+  .sv-review-field-card { grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr) minmax(0, 36%); }
+  .sv-review-card-aside { grid-column: 4; }
+  .sv-review-card-draft-wide { grid-column: 3 / -1; }
+}
+
+@container review-fields (min-width: 39rem) {
+  .sv-review-field-card {
+    grid-template-columns: clamp(124px, 15cqi, 150px) clamp(90px, calc(55cqi - 242px), 180px) 32px minmax(0, 1fr) clamp(184px, 26cqi, 280px);
+    gap: 8px;
+  }
+
+  .sv-review-card-heading { grid-column: 1; }
+  .sv-review-card-current { grid-column: 2; }
+  .sv-review-change-arrow { grid-column: 3; }
+  .sv-review-card-draft { grid-column: 4; }
+  .sv-review-card-draft-wide { grid-column: 4 / -1; }
+  .sv-review-card-aside { grid-column: 5; }
+  .sv-review-card-aside:not(.sv-review-lyrics-summary) { justify-items: end; }
+  .sv-review-cover-actions { justify-content: flex-end; }
+  .sv-review-lyrics-aside {
+    grid-template-columns: minmax(0, 1fr) auto;
+    justify-items: stretch;
+  }
+}
+
+@container review-fields (min-width: 49rem) {
+  .sv-review-field-card { gap: 12px; }
+}
+
+@container review-fields (39rem <= width <= 46rem) {
+  .sv-review-cover-value {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: 4px;
+    text-align: center;
+  }
+
+  .sv-review-cover-value > span { inline-size: 44px; block-size: 44px; }
+  .sv-review-cover-caption { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+}
+
+:root .sv-song-review[data-slot='dialog-content'] > [data-slot='dialog-fixed-footer'] {
+  block-size: 60px;
+  flex-wrap: nowrap;
+  align-items: center;
+  padding: 0 var(--review-gutter);
+  background: var(--card);
+}
+
+.sv-song-review > [data-slot='dialog-fixed-footer'] [data-slot='button'] {
+  block-size: 36px;
+}
+
+@media (max-width: 36rem) {
+  .sv-song-review { --review-gutter: 16px; }
+  .sv-review-search-bar { grid-template-columns: minmax(0, 1fr); }
+  .sv-review-file-divider { display: none; }
+  .sv-review-file-pill {
+    justify-content: center;
+    padding-inline: .45rem;
+  }
+  .sv-review-media-values { justify-content: center; }
+}
+
+@media (min-width: 48rem) and (max-height: 52rem) {
+  .sv-song-review--workspace {
+    block-size: calc(100dvh - 1rem);
+    max-block-size: calc(100dvh - 1rem);
+  }
+}

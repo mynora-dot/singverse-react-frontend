@@ -1,10 +1,9 @@
-import { ArrowUpRight, ChevronDown, Clock3, KeyRound, LogOut, Menu, MessageSquare, Search, Settings } from 'lucide-react'
-import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { Link, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router'
+import { ArrowUpRight, ChevronDown, Clock3, FileText, KeyRound, LogOut, Menu, MessageSquare, Plus, Search, Settings } from 'lucide-react'
+import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { Link, Outlet, useLocation, useNavigate, useNavigation, useOutletContext } from 'react-router'
 import { ThemeToggle } from '@/components/site-header'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogTrigger } from '@/components/ui/dialog'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { authRequest, type Account } from '@/lib/auth'
 import { disableAutomaticLogin } from '@/lib/login-preferences'
@@ -13,12 +12,15 @@ import { updateAssistantSettings } from './modules/ai-settings/assistant-setting
 import { resetAssistant } from './modules/assistant/state'
 import { clearPackageUploads, getPackageUploads, subscribePackageUploads } from './modules/background-tasks/package-uploads'
 import { navigationContext, navigationGroups, overviewEntry, taskEntry } from './navigation'
+import { bookmarkValue, pendingSongListFilters, songLibraryLens, songListFilters } from './song-library-query'
+import { songPageIndex } from './songs-api'
 import { useVisiblePolling } from './use-visible-polling'
+import { TextInput } from '@/components/workbench/fields'
+import './admin-shell.css'
 
 const primaryGroups = navigationGroups.filter(group => group.id !== 'settings')
 const settings = navigationGroups.find(group => group.id === 'settings')!
 const navItem = 'inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md px-3 text-sm font-medium hover:bg-accent [&>svg]:size-4'
-const toolItem = cn(navItem, 'whitespace-nowrap max-[761px]:min-h-9 max-[761px]:justify-center max-[761px]:gap-1.5 max-[761px]:px-2 max-[761px]:text-xs')
 const selected = 'bg-secondary text-primary'
 const AssistantWidget = lazy(async () => ({ default: (await import('./modules/assistant/widget')).AssistantWidget }))
 
@@ -36,7 +38,7 @@ export function useAdminAccount() {
 }
 
 function LinkTab({ path, current, children, className, onClick }: { path: string; current: boolean; children: ReactNode; className?: string; onClick?: () => void }) {
-  return <Link to={path} aria-current={current ? 'page' : undefined} className={cn(navItem, current && selected, className)} onClick={onClick}>{children}</Link>
+  return <Link to={path} aria-current={current ? 'page' : undefined} className={className ?? cn(navItem, current && selected)} onClick={onClick}>{children}</Link>
 }
 
 function AccountMenu({ account, onLogout, disabled }: { account: Account; onLogout: () => void; disabled: boolean }) {
@@ -107,10 +109,10 @@ function AccountMenu({ account, onLogout, disabled }: { account: Account; onLogo
 
   return (
     <details className="relative" ref={menu} onKeyDown={keyboard}>
-      <summary ref={trigger} className="flex min-h-11 items-center gap-1 rounded-md px-1.5 marker:content-none hover:bg-accent" aria-label="账号菜单">
-        <span className="relative grid size-8 place-items-center rounded-full bg-secondary font-semibold text-primary">
+      <summary ref={trigger} className="sv-admin-account-trigger marker:content-none" aria-label="账号菜单">
+        <span className="sv-admin-avatar">
           {account.username.slice(0, 1).toUpperCase()}
-          {account.defaultPassword && <span className="absolute -top-0.5 right-0 size-2.5 rounded-full bg-destructive" aria-label="安全提醒" />}
+          {account.defaultPassword && <span className="sv-admin-avatar-badge" aria-label="安全提醒" />}
         </span>
         <ChevronDown className="size-4" aria-hidden="true" />
       </summary>
@@ -146,7 +148,7 @@ function MobileNavigation({ groupPath, taskLabel, taskCount }: { groupPath: stri
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button type="button" variant="ghost" size="icon" className="min-[901px]:hidden" aria-label="打开导航菜单"><Menu aria-hidden="true" /></Button>
+        <Button type="button" variant="ghost" size="icon" className="sv-admin-mobile-menu size-9 rounded-lg min-[901px]:hidden" aria-label="打开导航菜单"><Menu aria-hidden="true" /></Button>
       </SheetTrigger>
       <SheetContent size="sm" scrollBody={{ className: 'px-3 py-2' }}
         header={<SheetHeader>
@@ -183,6 +185,7 @@ function MobileNavigation({ groupPath, taskLabel, taskCount }: { groupPath: stri
 export function AdminShell({ account }: { account: Account }) {
   const location = useLocation()
   const navigate = useNavigate()
+  const { location: nextLocation } = useNavigation()
   const { group, activePath } = navigationContext(location.pathname)
   const main = useRef<HTMLElement>(null)
   const [serverTaskCount, setTaskCount] = useState(0)
@@ -192,12 +195,33 @@ export function AdminShell({ account }: { account: Account }) {
   const [sessionChecksSuspended, suspendSessionChecks] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   const [error, setError] = useState('')
-  const searchValues = new URLSearchParams(location.search).getAll('search')
-  const locationSearch = location.pathname === '/library/songs' && searchValues.length === 1 ? searchValues[0] ?? '' : ''
+  const songQuery = location.pathname === '/library/songs' ? new URLSearchParams(location.search) : null
+  const browsingSongs = songQuery !== null && songLibraryLens(songQuery) === 'songs'
+  const listFilters = browsingSongs ? songListFilters(songQuery) : null
+  const filters = browsingSongs ? pendingSongListFilters(nextLocation) ?? listFilters : null
+  const identitySearch = songQuery ? bookmarkValue(songQuery, 'search') ?? '' : ''
+  const pathSearch = listFilters?.get('q') ?? ''
+  const locationSearch = identitySearch || pathSearch
+  const locationScope = !identitySearch && pathSearch ? 'path' : 'identity'
   const [search, setSearch] = useState(locationSearch)
+  const [searchScope, setSearchScope] = useState<'identity' | 'path'>(locationScope)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const searchByPath = browsingSongs && searchScope === 'path'
+  const searchLabel = searchByPath ? '搜索文件路径' : '在曲库中搜索歌曲或歌手'
+  const searchPlaceholder = searchByPath ? '文件名或路径' : browsingSongs ? '搜索歌曲或歌手' : searchLabel
+  const searchId = useId()
+  const searchInput = useRef<HTMLInputElement>(null)
+  const searchToggle = useRef<HTMLButtonElement>(null)
   const taskLabel = taskCount ? `任务中心，${taskCount} 个进行中` : '任务中心'
 
-  useEffect(() => setSearch(locationSearch), [location.key, locationSearch])
+  useEffect(() => {
+    setSearch(locationSearch)
+    setSearchScope(locationScope)
+    setSearchOpen(false)
+  }, [location.key, locationSearch, locationScope])
+  useLayoutEffect(() => {
+    if (searchOpen) searchInput.current?.focus({ preventScroll: true })
+  }, [searchOpen])
   useEffect(() => {
     if (lastAccount.current !== account.username) clearPackageUploads()
     lastAccount.current = account.username
@@ -212,11 +236,29 @@ export function AdminShell({ account }: { account: Account }) {
     if (!signal.aborted) setTaskCount(page.totalElements ?? 0)
   }, 30_000, sessionChecksSuspended ? undefined : `${account.username}:${uploads.receipt?.job.id ?? ''}`)
 
+  const formal = new URLSearchParams({ lens: 'formal' })
+  const sourceId = filters?.get('sourceId')
+  const bookmarkedPage = songPageIndex(listFilters?.get('page') ?? null)
+  const keyword = search.trim()
+  if (browsingSongs && !searchByPath && keyword) formal.set('search', keyword)
+  if (sourceId) formal.set('sourceId', sourceId)
+  if (bookmarkedPage > 0) formal.set('page', String(bookmarkedPage + 1))
+
+  function closeSearch() {
+    setSearchOpen(false)
+    searchToggle.current?.focus({ preventScroll: true })
+  }
+
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const params = new URLSearchParams({ lens: 'songs' })
-    if (search.trim()) params.set('search', search.trim())
-    void navigate({ pathname: '/library/songs', search: params.toString() })
+    const params = new URLSearchParams(filters ?? undefined)
+    params.delete('page')
+    params.delete('search')
+    params.delete('q')
+    if (keyword) params.set(searchByPath ? 'q' : 'search', keyword)
+    params.set('lens', 'songs')
+    if (searchOpen) closeSearch()
+    void navigate({ pathname: '/library/songs', search: params.toString(), hash: browsingSongs ? location.hash : '' }, { replace: browsingSongs })
   }
 
   async function logout() {
@@ -236,59 +278,97 @@ export function AdminShell({ account }: { account: Account }) {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className={cn('flex min-h-dvh flex-col', activePath === '/library/artists' && 'sv-admin-shell--artists')}>
       <a className="sr-only z-50 rounded-md bg-card p-3 focus:not-sr-only focus:fixed focus:top-3 focus:left-3" href="#main-content" onClick={event => {
         event.preventDefault()
         main.current?.focus()
       }}>跳转到主要内容</a>
-      <header className="sticky top-0 z-20 border-b border-border bg-card [@media(max-height:500px)]:relative">
-        <div className="mx-auto flex min-h-16 max-w-[83rem] items-center justify-between gap-2 px-3 sm:px-6 max-[761px]:grid max-[761px]:grid-cols-[minmax(0,1fr)_auto] max-[761px]:grid-rows-[3rem_auto] max-[761px]:gap-y-0 max-[761px]:pb-1">
+      <header className="sv-admin-header sticky top-0 z-20 bg-card [@media(max-height:500px)]:relative">
+        <div className="sv-admin-header-main sv-admin-container">
           <Link to={overviewEntry.path} className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md font-bold tracking-tight sm:text-xl" aria-label="SingVerse 家庭音乐中心首页">
             <img src="/assets/brand/logo-mark.svg" width="34" height="34" alt="" className="size-8 rounded-lg" />
             <span>SingVerse<span className="text-primary">.</span></span>
           </Link>
-          <nav className="hidden items-center gap-0.5 min-[901px]:flex" aria-label="主导航">
-            <LinkTab path={overviewEntry.path} current={activePath === overviewEntry.path}>{overviewEntry.label}</LinkTab>
-            {primaryGroups.map(item => <LinkTab key={item.id} path={item.path} current={group?.id === item.id}>{item.label}</LinkTab>)}
+          <nav className="hidden shrink-0 items-center gap-0.5 min-[901px]:flex" aria-label="主导航">
+            <LinkTab path={overviewEntry.path} current={activePath === overviewEntry.path} className="sv-admin-primary-link">{overviewEntry.label}</LinkTab>
+            {primaryGroups.map(item => <LinkTab key={item.id} path={item.path} current={group?.id === item.id} className="sv-admin-primary-link">{item.label}</LinkTab>)}
           </nav>
           {location.pathname !== overviewEntry.path && (
-            <form role="search" className="relative hidden min-w-0 max-w-[200px] grow min-[1101px]:block xl:max-w-72" onSubmit={submitSearch}>
-              <Search className="pointer-events-none absolute top-3.5 left-3 size-4 text-muted-foreground" aria-hidden="true" />
-              <input type="search" value={search} onChange={event => setSearch(event.target.value)} className="min-h-11 w-full rounded-lg border border-border bg-background pr-3 pl-9 text-sm"
-                aria-label="在曲库中搜索歌曲或歌手" placeholder="在曲库中搜索歌曲或歌手" />
-            </form>
-          )}
-          <div className="ml-auto flex min-w-0 items-center gap-0.5 max-[761px]:contents">
-            <div className="flex items-center gap-0.5">
-              <ThemeToggle />
-              <AccountMenu account={account} disabled={signingOut} onLogout={() => void logout()} />
-              <MobileNavigation groupPath={activePath} taskLabel={taskLabel} taskCount={taskCount} />
+            <div className={cn('sv-admin-search', browsingSongs && 'sv-admin-search--library')}
+              onKeyDown={event => {
+                if (!searchOpen || event.key !== 'Escape') return
+                event.preventDefault()
+                event.stopPropagation()
+                closeSearch()
+              }}
+              onBlur={event => {
+                if (searchOpen && !event.currentTarget.contains(event.relatedTarget)) setSearchOpen(false)
+              }}>
+              {browsingSongs && <Button ref={searchToggle} type="button" variant="ghost" size="icon" className="sv-admin-search-toggle"
+                aria-label="打开曲库搜索" title="曲库搜索" aria-expanded={searchOpen} aria-controls={searchId}
+                onClick={() => setSearchOpen(open => !open)}><Search aria-hidden="true" /></Button>}
+              <form id={searchId} role="search" aria-label="曲库搜索" className="sv-admin-search-form" data-open={searchOpen || undefined} onSubmit={submitSearch}>
+                <div className="relative min-w-0 flex-1">
+                  {browsingSongs
+                    ? <Button type="submit" variant="ghost" size="icon" className="sv-admin-search-submit" aria-label="搜索曲库" title="搜索曲库"><Search aria-hidden="true" /></Button>
+                    : <Search className="pointer-events-none absolute top-1/2 left-3 z-1 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />}
+                  <TextInput ref={searchInput} type="search" variant="borderless" value={search} onChange={event => setSearch(event.target.value)}
+                    className="sv-admin-global-search" maxLength={browsingSongs ? 200 : undefined}
+                    aria-label={searchLabel} placeholder={searchPlaceholder} />
+                </div>
+                {browsingSongs && <select className="sv-admin-search-scope" aria-label="歌曲搜索范围" value={searchScope}
+                  onChange={event => setSearchScope(event.target.value === 'path' ? 'path' : 'identity')}>
+                  <option value="identity">全部</option>
+                  <option value="path">路径</option>
+                </select>}
+              </form>
             </div>
-            <nav className="flex items-center max-[761px]:col-span-2 max-[761px]:grid max-[761px]:grid-cols-3 max-[761px]:gap-2" aria-label="主要功能">
-              <Link to={taskEntry.path} aria-label={taskLabel} aria-current={activePath === taskEntry.path ? 'page' : undefined} className={cn(toolItem, activePath === taskEntry.path && selected)}>
+          )}
+          <MobileNavigation groupPath={activePath} taskLabel={taskLabel} taskCount={taskCount} />
+          <div className="sv-admin-utilities">
+            <nav className="sv-admin-tools" aria-label="主要功能">
+              <Link to={taskEntry.path} aria-label={taskLabel} aria-current={activePath === taskEntry.path ? 'page' : undefined} className="sv-admin-tool">
                 <Clock3 aria-hidden="true" /><span>任务</span>
                 <TaskCountBadge count={taskCount} />
               </Link>
-              <Link to="/system/assistant" aria-label="管理助手" aria-current={activePath === '/system/assistant' ? 'page' : undefined} className={cn(toolItem, activePath === '/system/assistant' && selected)}><MessageSquare aria-hidden="true" /><span>助手</span></Link>
-              <Link to={settings.path} aria-label="设置" aria-current={group?.id === settings.id ? 'page' : undefined} className={cn(toolItem, group?.id === settings.id && selected)}><Settings aria-hidden="true" /><span>设置</span></Link>
+              <Link to="/system/assistant" aria-label="管理助手" aria-current={activePath === '/system/assistant' ? 'page' : undefined} className="sv-admin-tool"><MessageSquare aria-hidden="true" /><span>助手</span></Link>
+              <Link to={settings.path} aria-label="设置" aria-current={group?.id === settings.id ? 'page' : undefined} className="sv-admin-tool"><Settings aria-hidden="true" /><span>设置</span></Link>
             </nav>
+            <div className="sv-admin-personal">
+              <ThemeToggle />
+              <AccountMenu account={account} disabled={signingOut} onLogout={() => void logout()} />
+            </div>
           </div>
         </div>
       </header>
       {group && (
-        <div className="border-b border-border bg-card">
-          <nav aria-label={`${group.label}分区`} className={cn('mx-auto flex min-w-0 max-w-[83rem] flex-wrap gap-1 px-3 py-0.5 sm:px-6',
-            group.children.length > 4 && 'max-sm:grid max-sm:grid-cols-5 max-sm:gap-0')}>
-            {group.children.map(item => <LinkTab key={item.path} path={item.path} current={activePath === item.path}
-              className={cn('min-h-10 px-2 sm:px-3 max-sm:min-h-9 max-sm:justify-center max-sm:text-xs', group.children.length > 4 && 'max-sm:px-0.5 max-sm:text-[11px]')}>{item.label}</LinkTab>)}
-          </nav>
+        <div className="sv-admin-subnav bg-card">
+          <div className="sv-admin-container flex min-w-0 items-center gap-2">
+            <nav aria-label={`${group.label}分区`} className={cn('flex min-w-0 flex-1 gap-2 sm:gap-4',
+              browsingSongs && 'max-[479px]:gap-1', group.children.length > 4 && 'max-sm:grid max-sm:grid-cols-5 max-sm:gap-0')}>
+              {group.children.map(item => <LinkTab key={item.path} path={item.path} current={activePath === item.path}
+                className={cn('sv-admin-subnav-link', group.children.length > 4 && 'sv-admin-subnav-link--compact')}>{item.label}</LinkTab>)}
+            </nav>
+            {browsingSongs && <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+              <Button asChild variant="outline" size="sm" className="max-[479px]:min-w-9 max-[479px]:px-0 [@media(pointer:coarse)]:min-w-11">
+                <Link replace to={`/library/songs?${formal}`} aria-label="资料管理" title="资料管理">
+                  <FileText className="min-[480px]:hidden" aria-hidden="true" /><span className="hidden min-[480px]:inline">资料管理</span>
+                </Link>
+              </Button>
+              <Button asChild size="sm" className="max-[379px]:min-w-9 max-[379px]:px-0 [@media(pointer:coarse)]:min-w-11">
+                <Link to="/library/media" aria-label="添加来源" title="添加来源">
+                  <Plus aria-hidden="true" /><span className="hidden min-[380px]:inline">添加来源</span>
+                </Link>
+              </Button>
+            </div>}
+          </div>
         </div>
       )}
-      <main id="main-content" ref={main} tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[83rem] grow px-3 py-3 outline-none sm:px-6 sm:py-4">
+      <main id="main-content" ref={main} tabIndex={-1} className="sv-admin-main sv-admin-container min-w-0 grow py-3 outline-none sm:py-4">
         {error && <Alert variant="destructive" className="mx-auto mb-4 max-w-7xl"><AlertDescription>{error}</AlertDescription></Alert>}
         <Outlet context={{ account, suspendSessionChecks } satisfies AdminSession} />
       </main>
-      <footer className="mx-auto flex w-full min-w-0 max-w-[83rem] items-center justify-between gap-3 px-3 pt-3 pb-20 text-sm text-muted-foreground sm:px-6 sm:pb-16">
+      <footer className="sv-admin-container flex min-w-0 items-center justify-between gap-3 pt-3 pb-20 text-sm text-muted-foreground sm:pb-16">
         <span>SingVerse</span>
         <a className="inline-flex min-h-11 items-center gap-2 hover:text-primary" href="/party/" target="_blank" rel="noopener">打开亲友点歌页 <ArrowUpRight className="size-4" aria-hidden="true" /></a>
       </footer>

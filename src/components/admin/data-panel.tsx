@@ -12,7 +12,7 @@ type DataPanelProps = ComponentProps<'div'> & {
 export function DataPanel({ className, children, loading, loadingLabel = '正在读取…', empty, bulkActions, pagination, ...props }: DataPanelProps) {
   return <div data-slot="data-panel" className={cn('min-w-0 rounded-[0.625rem] border border-border bg-card shadow-none',
     bulkActions ? 'overflow-clip' : 'overflow-hidden', className)} aria-busy={loading} {...props}>
-    {bulkActions && <div className="sticky top-16 z-10 border-b border-border bg-card max-[761px]:top-[5.625rem] [@media(max-height:500px)]:top-0">
+    {bulkActions && <div className="sticky top-[var(--admin-header-height,64px)] z-10 border-b border-border bg-card [@media(max-height:500px)]:top-0">
       <div className="bg-muted/70 px-3 py-1.5 sm:px-4">{bulkActions}</div>
     </div>}
     {loading ? <div role="status" aria-label={loadingLabel} className="grid divide-y divide-border">

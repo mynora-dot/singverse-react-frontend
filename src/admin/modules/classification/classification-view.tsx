@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { AdminPage, DataToolbar, StatusDot, StatusStrip } from '@/components/admin'
 import { Button } from '@/components/ui/button'
-import { PageHeader } from '@/components/ui/page-header'
+import { PageActions } from '@/components/ui/page-header'
 import { ApiError } from '@/lib/auth'
 import { requestId } from '@/lib/request-id'
 import { classification } from './api'
@@ -400,21 +400,20 @@ export function ClassificationView() {
   }
 
   return (
-    <AdminPage aria-label="歌曲分类" className="gap-2.5 sm:gap-3">
-      <PageHeader title="歌曲分类" actions={<>
+    <AdminPage aria-label="歌曲分类">
+      <PageActions title="歌曲分类" className="border-b border-border" context={<nav className="flex min-w-0 flex-wrap gap-x-3 sm:gap-x-4" aria-label="歌曲分类分区">
+        {tabs.map(entry => <Button key={entry.id} variant="ghost" size="sm" className="rounded-none border-b-2 border-transparent px-1 aria-current:border-primary aria-current:text-primary"
+          aria-current={tab === entry.id ? 'page' : undefined} onClick={() => setTab(entry.id)}>{entry.label}</Button>)}
+      </nav>}>
         <Button variant="ghost" size="sm" asChild><Link to="/library/songs">返回曲库</Link></Button>
         <Button variant="outline" size="sm" asChild><Link to="/system/ai/features"><Settings2 aria-hidden="true" />模型设置</Link></Button>
-      </>} />
+      </PageActions>
       {tab === 'start' && <StatusStrip aria-label="当前分类模型">
         <StatusDot tone={enabled ? 'success' : settings ? 'warning' : 'neutral'}>{!settings ? '正在检查分类服务…' : enabled ? '分类服务已启用' : '分类服务未启用'}</StatusDot>
         <span className="text-muted-foreground wrap-anywhere">{settings?.serviceName && settings.serviceName !== settings.model ? `${settings.serviceName} · ` : ''}{settings ? settings.model || '尚未配置' : '检查中…'}</span>
         {enabled && <span className="text-muted-foreground">间隔 {settings?.intervalSeconds} 秒</span>}
       </StatusStrip>}
       <div className="grid min-w-0 gap-1.5">
-        <nav className="flex flex-wrap gap-3 border-b border-border sm:gap-4" aria-label="歌曲分类分区">
-          {tabs.map(entry => <Button key={entry.id} variant="ghost" size="sm" className="rounded-none border-b-2 border-transparent px-1 aria-current:border-primary aria-current:text-primary"
-            aria-current={tab === entry.id ? 'page' : undefined} onClick={() => setTab(entry.id)}>{entry.label}</Button>)}
-        </nav>
         {!(preview || reviewing || tagEdit) && <ErrorAlert error={error || readError}>
           <Button variant="outline" size="sm" disabled={busy} onClick={reload}>重新加载</Button>
         </ErrorAlert>}

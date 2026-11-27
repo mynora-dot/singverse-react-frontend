@@ -3,12 +3,13 @@ import { useBlocker, useLocation, useNavigate } from 'react-router'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { AdminPage, DataPanel } from '@/components/admin'
 import { Button } from '@/components/ui/button'
-import { PageHeader } from '@/components/ui/page-header'
+import { PageActions } from '@/components/ui/page-header'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Switch } from '@/components/ui/switch'
 import { ApiError } from '@/lib/auth'
 import { metadataDefaults, musicPlatformSettings, providerNames, type MetadataSettings, type MusicProvider } from './api'
 import { providerIcons } from './icons'
+import { TextInput, WorkbenchForm } from '@/components/workbench/fields'
 
 const platforms = Object.keys(providerNames) as MusicProvider[]
 type Draft = Omit<MetadataSettings, 'minIntervalSeconds' | 'maxIntervalSeconds'> & {
@@ -177,12 +178,14 @@ export function MusicPlatformsView() {
 
   return (
     <AdminPage width="narrow">
-      <PageHeader title="音乐平台" actions={<Button ref={returnButton} type="button" variant="outline" size="sm" disabled={busy} onClick={() => void navigate(returnTo)}>{returnPaths.length ? '返回原页面' : '查看歌曲信息'}</Button>} />
+      <PageActions title="音乐平台">
+        <Button ref={returnButton} type="button" variant="outline" size="sm" disabled={busy} onClick={() => void navigate(returnTo)}>{returnPaths.length ? '返回原页面' : '查看歌曲信息'}</Button>
+      </PageActions>
       {loading && <DataPanel loading loadingLabel="正在读取音乐平台设置" />}
       {!draft && error && <Alert variant="destructive"><AlertTitle>{error}</AlertTitle><AlertDescription><Button type="button" variant="outline" size="sm" onClick={() => setAttempt(value => value + 1)}>重新读取</Button></AlertDescription></Alert>}
       {notice && <p role="status" className="text-sm text-muted-foreground">{notice}</p>}
       {draft && (
-        <form className="grid min-w-0 overflow-hidden rounded-[0.625rem] border border-border bg-card" aria-label="音乐平台设置" aria-busy={busy} onSubmit={event => { event.preventDefault(); void save() }}>
+        <WorkbenchForm className="grid min-w-0 overflow-hidden rounded-[0.625rem] border border-border bg-card" aria-label="音乐平台设置" aria-busy={busy} onSubmit={event => { event.preventDefault(); void save() }}>
           <fieldset className="grid min-w-0 md:grid-cols-2" disabled={busy || loading}>
             <section className="grid content-start gap-3 px-3 py-3 sm:px-4 sm:py-4" aria-labelledby="platform-query-title">
               <div className="flex items-center justify-between gap-2"><h2 id="platform-query-title" className="text-lg font-semibold"><label htmlFor="platform-query">平台查询</label></h2><Switch id="platform-query" name="enabled" checked={draft.enabled} onChange={event => change({ enabled: event.target.checked })} /></div>
@@ -199,15 +202,18 @@ export function MusicPlatformsView() {
             </section>
             <section className="grid content-start gap-3 border-t border-border px-3 py-3 sm:px-4 sm:py-4 md:border-t-0 md:border-l" aria-labelledby="platform-batch-title">
               <h2 id="platform-batch-title" className="text-lg font-semibold">批量匹配</h2>
-              <div className="flex items-center justify-between gap-3"><label htmlFor="platform-auto-apply">自动应用高相似度候选</label><Switch id="platform-auto-apply" name="autoApply" checked={draft.autoApply} onChange={event => change({ autoApply: event.target.checked })} /></div>
-              <div className="flex flex-wrap items-center justify-between gap-2"><label htmlFor="platform-threshold">匹配阈值<span className="sr-only">（百分比）</span></label><div className="flex items-center gap-2"><input id="platform-threshold" name="threshold" className={input} type="number" min={80} max={100} step="any" required inputMode="decimal" aria-invalid={invalidThreshold} aria-describedby={invalidThreshold ? 'platform-threshold-error' : undefined} value={draft.thresholdPercent ?? displayPercent(draft.threshold)} onChange={event => change({ thresholdPercent: event.target.value })} /><span aria-hidden="true">%</span></div>
+              <div className="grid gap-1">
+                <div className="flex items-center justify-between gap-3"><label htmlFor="platform-auto-apply">自动应用高相似度候选</label><Switch id="platform-auto-apply" name="autoApply" aria-describedby="platform-auto-apply-help" checked={draft.autoApply} onChange={event => change({ autoApply: event.target.checked })} /></div>
+                <p id="platform-auto-apply-help" className="text-sm text-muted-foreground">未单独设置自动应用的批次使用此选项。歌曲信息页可为本次匹配单独设置。</p>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2"><label htmlFor="platform-threshold">匹配阈值<span className="sr-only">（百分比）</span></label><div className="flex items-center gap-2"><TextInput id="platform-threshold" name="threshold" className={input} type="number" min={80} max={100} step="any" required inputMode="decimal" aria-invalid={invalidThreshold} aria-describedby={invalidThreshold ? 'platform-threshold-error' : undefined} value={draft.thresholdPercent ?? displayPercent(draft.threshold)} onChange={event => change({ thresholdPercent: event.target.value })} /><span aria-hidden="true">%</span></div>
                 {invalidThreshold && <p id="platform-threshold-error" className={errorClass + ' w-full'} role="alert">阈值需要在 80%～100% 之间。</p>}
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2" role="group" aria-labelledby="platform-interval-label">
                 <span id="platform-interval-label">每首歌后等待</span><div className="flex flex-wrap items-center gap-2">
-                  <input className={input} name="minIntervalSeconds" aria-label="最短请求间隔（秒）" type="number" inputMode="numeric" min={0} max={300} step={1} required aria-invalid={invalidInterval} aria-describedby={invalidInterval ? 'platform-interval-error' : undefined} value={draft.minIntervalSeconds} onChange={event => change({ minIntervalSeconds: event.target.value })} />
+                  <TextInput className={input} name="minIntervalSeconds" aria-label="最短请求间隔（秒）" type="number" inputMode="numeric" min={0} max={300} step={1} required aria-invalid={invalidInterval} aria-describedby={invalidInterval ? 'platform-interval-error' : undefined} value={draft.minIntervalSeconds} onChange={event => change({ minIntervalSeconds: event.target.value })} />
                   <span aria-hidden="true">至</span>
-                  <input className={input} name="maxIntervalSeconds" aria-label="最长请求间隔（秒）" type="number" inputMode="numeric" min={0} max={300} step={1} required aria-invalid={invalidInterval} aria-describedby={invalidInterval ? 'platform-interval-error' : undefined} value={draft.maxIntervalSeconds} onChange={event => change({ maxIntervalSeconds: event.target.value })} /><span aria-hidden="true">秒</span>
+                  <TextInput className={input} name="maxIntervalSeconds" aria-label="最长请求间隔（秒）" type="number" inputMode="numeric" min={0} max={300} step={1} required aria-invalid={invalidInterval} aria-describedby={invalidInterval ? 'platform-interval-error' : undefined} value={draft.maxIntervalSeconds} onChange={event => change({ maxIntervalSeconds: event.target.value })} /><span aria-hidden="true">秒</span>
                 </div>
                 {invalidInterval && <p id="platform-interval-error" className={errorClass + ' w-full'} role="alert">请求间隔需要在 0～300 秒之间，最大值不能小于最小值。</p>}
                 <p className="w-full text-sm text-muted-foreground">此间隔用于批量匹配。单曲和批量匹配查询同一平台时，共用该平台的限速。</p>
@@ -215,7 +221,7 @@ export function MusicPlatformsView() {
             </section>
           </fieldset>
           <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-border bg-muted/30 px-3 py-3 sm:px-4"><Button ref={saveButton} type="submit" disabled={busy || loading || !dirty || invalid}>{busy ? '正在保存…' : '保存设置'}</Button>{error && <p className={errorClass + ' order-first mr-auto'} role="alert">{error}</p>}</footer>
-        </form>
+        </WorkbenchForm>
       )}
       <Dialog open={!!confirmation} onOpenChange={open => { if (!open) finishConfirmation(false) }}>
         <DialogContent onCloseAutoFocus={event => {

@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { lx, message, platforms, qualities, type LxSource } from './api'
 import { ConfirmAction, DownloadError, field, group, muted } from './ui'
+import { TextInput, WorkbenchForm } from '@/components/workbench/fields'
 
 const capabilityLabels = (source: LxSource) => Object.entries(source.capabilities).map(([code, formats]) => `${platforms[code] || code}：${formats.map(format => qualities[format] || format).join('、')}`).join('；')
 export function SourcesDialog({ open, close, restoreFocus, onChanged }: {
@@ -140,13 +141,13 @@ export function SourcesDialog({ open, close, restoreFocus, onChanged }: {
       </section>
       <h3 className="font-semibold">添加音源</h3>
       <div className={group}><Button type="button" variant={mode === 'file' ? 'secondary' : 'outline'} disabled={!!busy} onClick={() => setMode('file')}>上传 .js 文件</Button><Button type="button" variant={mode === 'url' ? 'secondary' : 'outline'} disabled={!!busy} onClick={() => setMode('url')}>HTTPS 链接</Button></div>
-      <form id="add-download-source" className="grid min-w-0 gap-3" onSubmit={event => { event.preventDefault(); void add() }}>
+      <WorkbenchForm id="add-download-source" className="grid min-w-0 gap-3" onSubmit={event => { event.preventDefault(); void add() }}>
         {mode === 'file' ? (
           <label className="grid gap-2 text-sm">LX 2.0 音源文件（.js，UTF-8，≤9 MB）<input key={fileKey} type="file" className={field + ' py-1.5 file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-primary hover:file:bg-secondary/80'} accept=".js" disabled={!!busy} onChange={event => void readFile(event)} />{filename && <span className={muted}>{filename}</span>}</label>
-        ) : <label className="grid gap-2 text-sm">音源公网 HTTPS 地址<input type="url" className={field} autoComplete="off" placeholder="https://example.com/source.js" maxLength={4096} disabled={!!busy} value={url} onChange={event => setUrl(event.target.value)} /></label>}
-        <label className="grid gap-2 text-sm">名称（可选）<input className={field} maxLength={100} placeholder="留空使用脚本名称" disabled={!!busy} value={name} onChange={event => setName(event.target.value)} /></label>
+        ) : <label className="grid gap-2 text-sm">音源公网 HTTPS 地址<TextInput type="url" className={field} autoComplete="off" placeholder="https://example.com/source.js" maxLength={4096} disabled={!!busy} value={url} onChange={event => setUrl(event.target.value)} /></label>}
+        <label className="grid gap-2 text-sm">名称（可选）<TextInput className={field} maxLength={100} placeholder="留空使用脚本名称" disabled={!!busy} value={name} onChange={event => setName(event.target.value)} /></label>
         <details open={compatibilityOpen} onToggle={event => setCompatibilityOpen(event.currentTarget.open)}><summary className="py-2 text-sm">兼容性设置</summary><label className="grid gap-2 text-sm">运行模式<select className={field} aria-label="音源兼容模式" disabled={!!busy} value={environment} onChange={event => setEnvironment(event.target.value as 'mobile' | 'desktop')}><option value="mobile">Mobile（默认）</option><option value="desktop">Desktop</option></select></label></details>
-      </form>
+      </WorkbenchForm>
       {removing && <ConfirmAction title="移除音源" message={`移除“${removing.name}”？下载记录会保留。`} confirmLabel="移除" cancelLabel="保留" onCancel={() => setRemoving(undefined)}
         onConfirm={() => { const id = removing.id; setRemoving(undefined); void execute(id, () => lx.remove(id)) }} />}
     </DialogContent>

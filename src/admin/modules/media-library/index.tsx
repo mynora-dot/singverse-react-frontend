@@ -5,7 +5,7 @@ import { ActionsMenu } from '@/components/actions-menu'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { AdminPage, DataPanel } from '@/components/admin'
-import { PageHeader } from '@/components/ui/page-header'
+import { PageActions } from '@/components/ui/page-header'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useVisiblePolling } from '../../use-visible-polling'
 import { parserProfiles } from '../filename-parser/api'
@@ -335,15 +335,14 @@ export function MediaLibraryView() {
   }
 
   return <AdminPage>
-    <PageHeader title="歌曲来源" badge={sources.length > 1 && <span className="text-sm text-muted-foreground" aria-label={`已读取 ${sources.length} 个歌曲来源${more ? '，可继续读取' : ''}`}>{sources.length} 个来源</span>}
-      actions={<>
-        <Button onClick={() => open({ type: 'LOCAL' })}><Plus aria-hidden="true" />添加来源</Button>
-        <ActionsMenu label="歌曲来源的更多操作">
-          <Button variant="ghost" className="justify-start" disabled={loading} onClick={() => { void load(); refreshProfiles() }}><RefreshCw aria-hidden="true" />刷新</Button>
-          <Button variant="ghost" className="justify-start" onClick={() => open({ type: 'WEBDAV', forImport: true })}><Upload aria-hidden="true" />导入资料包</Button>
-          <Button asChild variant="ghost" className="justify-start"><Link to={recognition}><WandSparkles aria-hidden="true" />文件名识别</Link></Button>
-        </ActionsMenu>
-      </>} />
+    <PageActions title="歌曲来源" context={sources.length > 1 && <span className="text-sm text-muted-foreground" aria-label={`已读取 ${sources.length} 个歌曲来源${more ? '，可继续读取' : ''}`}>{sources.length} 个来源</span>}>
+      <Button type="button" size="sm" onClick={() => open({ type: 'LOCAL' })}><Plus aria-hidden="true" />添加来源</Button>
+      <ActionsMenu label="歌曲来源的更多操作" triggerClassName="size-9">
+        <Button variant="ghost" className="justify-start" disabled={loading} onClick={() => { void load(); refreshProfiles() }}><RefreshCw aria-hidden="true" />刷新</Button>
+        <Button variant="ghost" className="justify-start" onClick={() => open({ type: 'WEBDAV', forImport: true })}><Upload aria-hidden="true" />导入资料包</Button>
+        <Button asChild variant="ghost" className="justify-start"><Link to={recognition}><WandSparkles aria-hidden="true" />文件名识别</Link></Button>
+      </ActionsMenu>
+    </PageActions>
     {notice && <Alert role="status"><AlertTitle>{notice}</AlertTitle><AlertDescription>
       <Button size="sm" variant="ghost" onClick={() => setNotice('')}>关闭提示</Button>
     </AlertDescription></Alert>}

@@ -1,7 +1,7 @@
 import { Minus, Plus } from 'lucide-react'
 import { useCallback, useEffect, useId, useRef, type PointerEvent } from 'react'
 import { Button } from '@/components/ui/button'
-import { fieldClass } from '../../password-recovery'
+import { fieldClass, TextInput } from '@/components/workbench/fields'
 
 export function SettingNumberInput({ label, min, max, value, disabled, onChange }: {
   label: string; min: number; max: number; value: number; disabled: boolean; onChange: (value: number) => void
@@ -62,7 +62,7 @@ export function SettingNumberInput({ label, min, max, value, disabled, onChange 
         onPointerUp={stopStepping} onPointerCancel={stopStepping} onPointerLeave={stopStepping}
         onLostPointerCapture={stopStepping} onPointerMove={stopOutside} onBlur={stopStepping}
         onClick={event => { if (!event.detail) step(-1) }}><Minus aria-hidden="true" /></Button>
-      <input ref={input} id={id} type="number" min={min} max={max} value={Number.isNaN(value) ? '' : value}
+      <TextInput ref={input} id={id} type="number" min={min} max={max} value={Number.isNaN(value) ? '' : value}
         className={fieldClass + ' min-w-0 text-center tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none'}
         disabled={disabled} required onChange={event => onChange(event.currentTarget.valueAsNumber)} onBlur={event => {
           const current = event.currentTarget.valueAsNumber

@@ -2,15 +2,16 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { AdminPage, DataPanel, DataToolbar, SearchToolbar } from '@/components/admin'
-import { PageHeader } from '@/components/ui/page-header'
+import { AdminPage, DataPanel, SearchToolbar } from '@/components/admin'
+import { PageActions } from '@/components/ui/page-header'
 import { cn } from '@/lib/utils'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { requestId } from '@/lib/request-id'
 import { Plus } from 'lucide-react'
 import { listSongs, songArtists, songTitle, type MediaSong, type SongPage } from '../../songs-api'
-import { NumberedPages } from '../classification/numbered-pages'
+import { NumberedPages } from '@/components/admin/numbered-pages'
 import { missingFeedback, type FeedbackCreate, type FeedbackPage, type FeedbackStatus, type MissingFeedback } from './api'
+import { TextArea, TextInput, WorkbenchForm } from '@/components/workbench/fields'
 
 const row = 'grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-x-2 px-3 sm:grid-cols-[minmax(0,1fr)_minmax(8rem,0.45fr)_8rem] sm:gap-x-3 sm:px-4'
 const statusNames: Record<FeedbackStatus, string> = { PENDING: '待处理', PROCESSING: '处理中', RESOLVED: '已补齐', CLOSED: '已关闭' }
@@ -253,7 +254,9 @@ export function MissingFeedbackView() {
 
   return (
     <AdminPage className="gap-3 sm:gap-3">
-      <PageHeader title="缺歌心愿" actions={<Button type="button" disabled={busy || opening} onClick={event => openCreate(event.currentTarget)}><Plus aria-hidden="true" />登记缺歌</Button>} />
+      <PageActions title="缺歌心愿">
+        <Button type="button" size="sm" disabled={busy || opening} onClick={event => openCreate(event.currentTarget)}><Plus aria-hidden="true" />登记缺歌</Button>
+      </PageActions>
       <section className="grid min-w-0 gap-1.5" aria-label="缺歌清单">
         <SearchToolbar label="搜索缺歌反馈" placeholder="歌名、歌手或版本" clearLabel="清除缺歌搜索" submitLabel="搜索 / 刷新" maxLength={200}
           clearVisible={!!(keyword || filter.q)} value={keyword} onChange={setKeyword} submitDisabled={loading}
@@ -264,7 +267,7 @@ export function MissingFeedbackView() {
         {notice && <p role="status">{notice}</p>}
         {error && <RequestError error={error.message} retry={reloadList} />}
         {opening && !detail && <p role="status" className="text-sm text-muted-foreground">正在读取反馈详情…</p>}
-        <DataToolbar><h2 className="font-semibold">缺歌清单</h2>{!loading && !error && result && <span className="text-sm text-muted-foreground">共 {result.totalElements} 条</span>}</DataToolbar>
+        {!loading && !error && result && <p role="status" className="text-sm text-muted-foreground">共 {result.totalElements} 条</p>}
         <DataPanel aria-busy={loading} loading={loading && !result?.items.length} loadingLabel="正在读取缺歌反馈…"
           empty={!loading && !error && result?.items.length === 0 && <>
             <h3 className="font-semibold">{filter.q || filter.status !== 'ALL' ? '没有找到符合条件的反馈' : '还没有缺歌反馈'}</h3>
@@ -292,15 +295,15 @@ export function MissingFeedbackView() {
           footer={<><Button type="button" variant="outline" disabled={busy} onClick={() => setCreation(undefined)}>取消</Button><Button type="submit" form="missing-feedback-create" disabled={busy || !creation?.title.trim()}>保存登记</Button></>}>
           {dialogError && <RequestError error={dialogError} />}
           {creation && (
-            <form id="missing-feedback-create" className="grid gap-3" onSubmit={event => { event.preventDefault(); void submit() }}>
-              <label className="grid gap-2 text-sm">歌曲名称 <input required className={field} maxLength={200} aria-label="缺歌名称" value={creation.title} disabled={busy} onChange={event => setCreation({ ...creation, title: event.target.value })} /></label>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <label className="grid gap-2 text-sm">歌手<input className={field} maxLength={200} aria-label="缺歌歌手" value={creation.artist} disabled={busy} onChange={event => setCreation({ ...creation, artist: event.target.value })} /></label>
-                <label className="grid gap-2 text-sm">想要的版本<input className={field} maxLength={120} placeholder="例如：原版 MV、现场版" aria-label="缺歌版本" value={creation.versionLabel} disabled={busy} onChange={event => setCreation({ ...creation, versionLabel: event.target.value })} /></label>
+            <WorkbenchForm id="missing-feedback-create" className="grid gap-3" onSubmit={event => { event.preventDefault(); void submit() }}>
+              <label className="grid gap-2 text-sm">歌曲名称 <TextInput required className={field} maxLength={200} aria-label="缺歌名称" value={creation.title} disabled={busy} onChange={event => setCreation({ ...creation, title: event.target.value })} /></label>
+              <div className="grid gap-4 md:grid-cols-2">
+                <label className="grid gap-2 text-sm">歌手<TextInput className={field} maxLength={200} aria-label="缺歌歌手" value={creation.artist} disabled={busy} onChange={event => setCreation({ ...creation, artist: event.target.value })} /></label>
+                <label className="grid gap-2 text-sm">想要的版本<TextInput className={field} maxLength={120} placeholder="例如：原版 MV、现场版" aria-label="缺歌版本" value={creation.versionLabel} disabled={busy} onChange={event => setCreation({ ...creation, versionLabel: event.target.value })} /></label>
               </div>
-              <label className="grid gap-2 text-sm">补充说明<textarea className={field} rows={3} maxLength={2000} aria-label="缺歌补充说明" value={creation.description} disabled={busy} onChange={event => setCreation({ ...creation, description: event.target.value })} /></label>
-              <label className="grid gap-2 text-sm">登记人<input className={field} maxLength={80} placeholder="可留空" aria-label="缺歌登记人" value={creation.submittedBy} disabled={busy} onChange={event => setCreation({ ...creation, submittedBy: event.target.value })} /></label>
-            </form>
+              <label className="grid gap-2 text-sm">补充说明<TextArea className={field} rows={3} maxLength={2000} aria-label="缺歌补充说明" value={creation.description} disabled={busy} onChange={event => setCreation({ ...creation, description: event.target.value })} /></label>
+              <label className="grid gap-2 text-sm">登记人<TextInput className={field} maxLength={80} placeholder="可留空" aria-label="缺歌登记人" value={creation.submittedBy} disabled={busy} onChange={event => setCreation({ ...creation, submittedBy: event.target.value })} /></label>
+            </WorkbenchForm>
           )}
         </DialogContent>
       </Dialog>
@@ -313,7 +316,7 @@ export function MissingFeedbackView() {
             <>
               {dialogError && <RequestError error={dialogError} label="重新读取反馈" retry={busy || opening ? undefined : () => void openDetail(detail.item.id)} />}
               <div className="space-y-1 rounded-md bg-muted/60 p-3 wrap-anywhere"><h3 className="font-semibold">{detail.item.title}</h3><p className="text-sm">{detail.item.artist || '歌手未填写'}{detail.item.versionLabel && ' · ' + detail.item.versionLabel}</p>{detail.item.description && <p className="text-sm whitespace-pre-wrap">{detail.item.description}</p>}<small className="text-muted-foreground">{detail.item.submittedBy || '管理员'} · {sourceName(detail.item)} · {date(detail.item.createdAt)}</small></div>
-              <form id="missing-feedback-handle" className="grid gap-3" onSubmit={event => { event.preventDefault(); void submit() }}>
+              <WorkbenchForm id="missing-feedback-handle" className="grid gap-3" onSubmit={event => { event.preventDefault(); void submit() }}>
                 <label className="grid gap-2 text-sm">处理状态<select className={field} aria-label="设置缺歌处理状态" value={assignment.status} disabled={busy || opening} onChange={event => updateHandling({ status: event.target.value as FeedbackStatus })}><StatusOptions /></select></label>
                 {assignment.status === 'RESOLVED' && (
                   <div className="grid gap-2 border-y border-border py-2.5 text-sm"><p>关联曲库歌曲 <span className="text-muted-foreground">必选</span></p>
@@ -321,9 +324,9 @@ export function MissingFeedbackView() {
                     <Button ref={pickerTrigger} type="button" variant="outline" className="justify-self-start" disabled={busy || opening} onClick={() => setPickerOpen(true)}>{assignment.resolvedSongId ? '重新关联歌曲' : '选择已补齐的歌曲'}</Button>
                   </div>
                 )}
-                <label className="grid gap-2 text-sm">处理备注<textarea className={field} rows={4} maxLength={2000} aria-label="缺歌处理备注" placeholder="记录查找进度、补齐版本或关闭原因" value={assignment.handlingNote} disabled={busy || opening} onChange={event => updateHandling({ handlingNote: event.target.value })} /></label>
+                <label className="grid gap-2 text-sm">处理备注<TextArea className={field} rows={4} maxLength={2000} aria-label="缺歌处理备注" placeholder="记录查找进度、补齐版本或关闭原因" value={assignment.handlingNote} disabled={busy || opening} onChange={event => updateHandling({ handlingNote: event.target.value })} /></label>
                 <p className="text-xs text-muted-foreground">最近更新：{date(detail.item.updatedAt)}{detail.item.resolvedAt && ' · 补齐时间：' + date(detail.item.resolvedAt)}</p>
-              </form>
+              </WorkbenchForm>
             </>
           )}
         </DialogContent>

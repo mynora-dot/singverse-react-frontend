@@ -1,6 +1,6 @@
 import { CircleAlert } from 'lucide-react'
 import { useRef, type ReactNode } from 'react'
-import { NumberedPages } from '@/admin/modules/classification/numbered-pages'
+import { NumberedPages } from '@/components/admin/numbered-pages'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'

@@ -9,11 +9,11 @@ import { LoginForm } from '../../login-form'
 import './home.css'
 
 const entries = [
-  { title: '歌曲', description: '搜索曲目，管理歌曲文件', path: '/library/songs', icon: Headphones, tone: 'blue' },
-  { title: '歌曲来源', description: '连接本地目录和 WebDAV 曲库', path: '/library/media', icon: FolderOpen, tone: 'amber' },
-  { title: '歌单', description: '创建歌单，编排歌曲顺序', path: '/library/playlists', icon: LibraryBig, tone: 'green' },
-  { title: '歌曲信息', description: '整理歌名、歌手与专辑封面', path: '/library/songs/metadata', icon: WandSparkles, tone: 'purple' },
-  { title: '设置', description: '配置音乐平台和歌曲信息来源', path: '/system/music-platforms', icon: Settings, tone: 'slate' },
+  { title: '歌曲', path: '/library/songs', icon: Headphones, tone: 'blue' },
+  { title: '歌曲来源', path: '/library/media', icon: FolderOpen, tone: 'amber' },
+  { title: '歌单', path: '/library/playlists', icon: LibraryBig, tone: 'green' },
+  { title: '歌曲信息', path: '/library/songs/metadata', icon: WandSparkles, tone: 'purple' },
+  { title: '设置', path: '/system/music-platforms', icon: Settings, tone: 'slate' },
 ]
 
 export function HomeView() {
@@ -68,7 +68,6 @@ export function HomeView() {
         <div className="sv-home-hero">
           <div className="sv-home-heading">
             <h1>管理中心</h1>
-            <p>整理家庭曲库，查看播放记录。</p>
             <Button ref={primary} className="sv-home-primary" type="button" onClick={event => { opener.current = event.currentTarget; setLogin({}) }}>
               管理员登录 <ArrowRight aria-hidden="true" />
             </Button>
@@ -76,12 +75,12 @@ export function HomeView() {
         </div>
         <h2 id="home-shortcuts" className="sv-home-section-title">快捷入口</h2>
         <nav className="sv-home-entries" aria-labelledby="home-shortcuts">
-          {entries.map(({ title, description, path, icon: Icon, tone }) => (
-            <button key={path} type="button" data-tone={tone} aria-label={`登录后打开${title}`} aria-description={description}
+          {entries.map(({ title, path, icon: Icon, tone }) => (
+            <button key={path} type="button" data-tone={tone} aria-label={`登录后打开${title}`}
               onClick={event => { opener.current = event.currentTarget; setLogin({ destination: path }) }}>
               <span className="sv-home-entry-icon"><Icon aria-hidden="true" /></span>
+              <strong className="sv-home-entry-title">{title}</strong>
               <ArrowRight className="sv-home-entry-arrow" aria-hidden="true" />
-              <span className="sv-home-entry-copy"><strong>{title}</strong><span>{description}</span></span>
             </button>
           ))}
         </nav>
@@ -90,14 +89,13 @@ export function HomeView() {
         <DialogContent className="max-w-md" showCloseButton={false} aria-describedby={undefined} onCloseAutoFocus={event => {
           event.preventDefault()
           ;(opener.current ?? primary.current)?.focus({ preventScroll: true })
-        }}>
-          <DialogHeader>
+        }} header={<DialogHeader>
             <DialogTitle asChild className="sr-only"><span>登录管理中心</span></DialogTitle>
             <div className="flex items-center gap-2 text-lg font-semibold" aria-hidden="true">
               <img src="/assets/brand/logo-mark.svg" width="33" height="33" alt="" />
               <span>SingVerse<span className="text-primary">.</span></span>
             </div>
-          </DialogHeader>
+          </DialogHeader>}>
           <LoginForm initialError={sessionError} onDismiss={close} onAuthenticated={() => {
             setLogin(null)
             void navigate(safeLoginRedirect(latestDestination.current), { replace: true })

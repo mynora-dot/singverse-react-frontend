@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, CircleAlert, Search } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { NumberedPages } from '@/admin/modules/classification/numbered-pages'
+import { NumberedPages } from '@/components/admin/numbered-pages'
 import { SongCover } from '@/components/song-cover'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'

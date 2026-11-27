@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { WorkbenchTable } from '@/components/admin/workbench-table'
 import { Alert, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -135,18 +136,16 @@ export function HardwareSettings({ hideFallback, onBusy, onChanged }: {
       <details className="border-t border-border pt-3" aria-label="节点编码能力"><summary className="min-h-9">编码能力详情</summary>
         <div className="grid gap-4">
           <Button variant="outline" className="justify-self-start" disabled={busy} onClick={inspect}>检测当前硬件</Button>
-          {available && (available.length ? <div className="overflow-x-auto">
-            <table className="w-full min-w-[30rem] text-left text-sm">
-              <thead><tr className="bg-muted">{['加速方式','编码测试通过','素材验证'].map(title => <th key={title} scope="col" className="p-2 font-medium">{title}</th>)}</tr></thead>
-              <tbody>{available.map(item => <tr key={item.backend} className="border-b border-border">
-                <th scope="row" className="p-2 text-left align-top"><span>{videoBackendName(item.backend)}</span>
-                  {item.backend === settings.effectiveBackend && <Badge variant="outline">当前使用</Badge>}
-                  <p className="text-xs font-normal text-muted-foreground">{codecs(item).length ? '可用' : item.installed ? '已安装 · 测试未通过' : '已检测到设备 · 编码器未安装'}</p></th>
-                <td className="p-2 align-top">{codecs(item).length ? codecs(item).join('、') : '暂无通过的编码'}</td>
-                <td className="p-2 align-top">{item.backend === 'software' ? 'CPU 软件处理' : tests(item).map(stage => <p key={stage.label}>{stage.label} · {stage.verified ? '已验证' : '待验证'}</p>)}</td>
-              </tr>)}</tbody>
-            </table>
-          </div> : <p className="text-sm text-muted-foreground">当前节点没有通过安装检查的编码方式，请检查媒体工具与驱动。</p>)}
+          {available && (available.length ? <WorkbenchTable compact label="硬件编码能力" scrollLabel="编码能力对照" minWidth={480}
+            className="sv-table--comparison" tableLayout="fixed" dataSource={available} rowKey="backend" columns={[
+              { key: 'backend', title: '加速方式', rowScope: 'row', render: (_, item) => <>
+                <span>{videoBackendName(item.backend)}</span> {item.backend === settings.effectiveBackend && <Badge variant="outline">当前使用</Badge>}
+                <p className="text-xs font-normal text-muted-foreground">{codecs(item).length ? '可用' : item.installed ? '已安装 · 测试未通过' : '已检测到设备 · 编码器未安装'}</p>
+              </> },
+              { key: 'codecs', title: '编码测试通过', render: (_, item) => codecs(item).join('、') || '暂无通过的编码' },
+              { key: 'tests', title: '素材验证', render: (_, item) => item.backend === 'software' ? 'CPU 软件处理'
+                : tests(item).map(stage => <p key={stage.label}>{stage.label} · {stage.verified ? '已验证' : '待验证'}</p>) },
+            ]} /> : <p className="text-sm text-muted-foreground">当前节点没有通过安装检查的编码方式，请检查媒体工具与驱动。</p>)}
         </div>
       </details>
     </>}

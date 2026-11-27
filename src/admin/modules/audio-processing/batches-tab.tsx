@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { DataPanel, DataToolbar } from '@/components/admin'
+import { DataPanel } from '@/components/admin'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import type { Batch, BatchItem } from './api'
 import { audioFailureMessage, backendName, batchProgress, batchStates, batchTones, executionStage, failure, isRecognition, itemStates, itemTones, profileName, recognitionName, time } from './presentation'
@@ -155,7 +155,8 @@ export function BatchesTab({ result, batchPage, focus, visible, recognizing = fa
 
   return <section hidden={!visible} className="grid min-w-0 gap-1.5" aria-label={recognizing ? '识别任务' : '生成任务'}>
     {!selectionOpen && <ErrorNotice error={actionError} />}
-    <DataToolbar><h2 className="font-semibold">{recognizing ? '识别任务' : '生成任务'}</h2>{result && <span className="text-sm text-muted-foreground">共 {result.totalElements} 批</span>}</DataToolbar>
+    <h2 className="sr-only">{recognizing ? '识别任务' : '生成任务'}</h2>
+    {result && <p role="status" className="text-sm text-muted-foreground">共 {result.totalElements} 批</p>}
     <DataPanel loading={!result} loadingLabel="正在读取批量任务…" empty={result && !list.length && <><p>{recognizing ? '还没有批量识别任务' : '还没有生成过伴奏'}</p><Button type="button" onClick={onSongs}>去选择歌曲</Button></>}
       pagination={result && result.totalElements > 20 && <PageNav label="批量任务分页" page={batchPage} total={result.totalElements} size={20} pagerCount={7} onSelect={onPage} />}>
       <ul className="divide-y divide-border" aria-label={recognizing ? '识别任务' : '生成任务'}>{list.map(batch => (

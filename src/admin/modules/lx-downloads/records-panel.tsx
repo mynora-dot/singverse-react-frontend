@@ -263,7 +263,7 @@ export function RecordsPanel({ visible, status, batchId, revision, receipt, onCr
   const displayed = batches.filter(batch => matches(batch, filter))
   return <section aria-label="下载记录" hidden={!visible} className="min-w-0 space-y-3">
     <DataToolbar actions={<Button type="button" variant="ghost" size="icon" className="size-9" aria-label="刷新记录" title="刷新记录" disabled={loading} onClick={() => setAttempt(value => value + 1)}><RefreshCw aria-hidden="true" /></Button>}>
-      <h2 className="sr-only md:not-sr-only md:font-semibold">下载记录</h2>
+      <h2 className="sr-only">下载记录</h2>
       <RadioGroup label="下载记录筛选" options={filters.map(option => ({ ...option, label: option.label + ' ' + batches.filter(batch => matches(batch, option.value)).length }))} value={filter} onChange={setFilter} />
     </DataToolbar>
     <DownloadError error={error} retry={() => setAttempt(value => value + 1)} />

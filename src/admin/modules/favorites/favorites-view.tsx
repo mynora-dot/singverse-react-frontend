@@ -1,8 +1,8 @@
 import { CircleAlert, ChevronLeft, ChevronRight, Plus, RefreshCw, Star, Trash2 } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState, type ComponentProps, type FormEvent } from 'react'
-import { NumberedPages } from '@/admin/modules/classification/numbered-pages'
+import { NumberedPages } from '@/components/admin/numbered-pages'
 import { AdminPage, DataPanel, DataToolbar, SearchToolbar } from '@/components/admin'
-import { PageHeader } from '@/components/ui/page-header'
+import { PageActions } from '@/components/ui/page-header'
 import { SongCover } from '@/components/song-cover'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -215,7 +215,9 @@ export function FavoritesView() {
 
   return (
     <AdminPage aria-label="收藏管理" className="gap-3 sm:gap-3">
-      <PageHeader title="收藏管理" actions={<Button onClick={event => openAdd(event.currentTarget)} disabled={busy}><Plus aria-hidden="true" />添加歌曲</Button>} />
+      <PageActions title="收藏管理">
+        <Button type="button" size="sm" onClick={event => openAdd(event.currentTarget)} disabled={busy}><Plus aria-hidden="true" />添加歌曲</Button>
+      </PageActions>
       {readError && (
         <Alert variant="destructive">
           <CircleAlert aria-hidden="true" />
@@ -255,7 +257,7 @@ export function FavoritesView() {
           </div>}
           empty={!items.length && !loading && <>
             <Star className="size-8 text-muted-foreground" aria-hidden="true" />
-            <h2 className="text-base font-semibold text-foreground">{readError ? '暂时无法读取收藏' : filtered ? '没有找到匹配的收藏' : '把想唱的歌留在一起'}</h2>
+            <h2 className="text-base font-semibold text-foreground">{readError ? '暂时无法读取收藏' : filtered ? '没有找到匹配的收藏' : '暂无收藏'}</h2>
             {!readError && (filtered
               ? <Button variant="outline" onClick={() => { setQuery(''); changeFilter({ q: '', availability: 'ALL' }) }}>查看全部收藏</Button>
               : <Button variant="outline" onClick={event => openAdd(event.currentTarget)}><Plus aria-hidden="true" />添加第一首歌</Button>)}

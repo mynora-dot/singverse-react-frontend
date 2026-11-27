@@ -6,8 +6,9 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { classification } from './api'
 import { Check, ErrorAlert, Modal, dimensions, field, problem, toggle } from './controls'
-import { NumberedPages } from './numbered-pages'
+import { NumberedPages } from '@/components/admin/numbered-pages'
 import { dimensionNames, type Tag } from './types'
+import { TextInput } from '@/components/workbench/fields'
 
 const maximum = 5000
 const size = 20
@@ -134,7 +135,7 @@ export function ClassificationSongPicker({ selectedIds, onClose, onConfirm }: { 
         {(!options.unclassified || filtered) && <Button type="button" variant="ghost" onClick={reset}>重置筛选</Button>}
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <input className={cn(field, 'w-36')} type="search" aria-label="搜索媒体库" placeholder="搜索媒体库" value={sourceKeyword}
+        <TextInput className={cn(field, 'w-36')} type="search" aria-label="搜索媒体库" placeholder="搜索媒体库" value={sourceKeyword}
           disabled={sourcesLoading || !!sourcesError} onChange={event => setSourceKeyword(event.target.value)} />
         <select className={cn(field, 'max-w-full')} aria-label="媒体库" value={options.sourceId} disabled={sourcesLoading || !!sourcesError} onChange={event => {
           setSourceKeyword('')
@@ -149,7 +150,7 @@ export function ClassificationSongPicker({ selectedIds, onClose, onConfirm }: { 
       </div>
     </div>
     <form className="flex gap-2" onSubmit={event => { event.preventDefault(); search() }}>
-      <input ref={input} className={cn(field, 'flex-1')} type="search" maxLength={200} aria-label="搜索歌名或歌手" placeholder="搜索歌名、歌手或文件名" value={keyword}
+      <TextInput ref={input} className={cn(field, 'flex-1')} type="search" maxLength={200} aria-label="搜索歌名或歌手" placeholder="搜索歌名、歌手或文件名" value={keyword}
         onChange={event => { setKeyword(event.target.value); if (!event.target.value && options.search) search({ search: '' }) }} />
       <Button type="submit" variant="outline"><Search aria-hidden="true" />搜索</Button>
     </form>
@@ -157,7 +158,7 @@ export function ClassificationSongPicker({ selectedIds, onClose, onConfirm }: { 
       {!options.unclassified && <details className="rounded-lg bg-muted px-3">
         <summary className="py-3 text-sm font-medium">已有分类标签{options.tagIds.length ? `（${options.tagIds.length}）` : ''}</summary>
         <div className="mb-2 flex flex-wrap items-center gap-2">
-          <input ref={tagInput} className={cn(field, 'flex-1')} type="search" aria-label="搜索已有分类标签" placeholder="搜索已有分类标签" value={tagKeyword}
+          <TextInput ref={tagInput} className={cn(field, 'flex-1')} type="search" aria-label="搜索已有分类标签" placeholder="搜索已有分类标签" value={tagKeyword}
             disabled={tagsLoading || !!tagsError} onChange={event => setTagKeyword(event.target.value)} />
           {options.tagIds.length > 0 && <Button variant="ghost" size="sm" onClick={() => { setTagKeyword(''); search({ tagIds: [] }) }}>清空标签筛选</Button>}
         </div>

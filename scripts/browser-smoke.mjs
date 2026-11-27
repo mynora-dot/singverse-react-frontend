@@ -133,7 +133,7 @@ async function startFixture(hlsDirectory) {
   const candidate = { id: 'review-candidate', score: .98, track: { ...reviewValues, album: '验收专辑', provider: 'NETEASE', coverUrl: null } }
   const coverUrl = 'https://p1.music.126.net/smoke-cover.jpg'
   const illustrated = { ...candidate, track: { ...candidate.track, coverUrl } }
-  const alternate = { id: 'review-alternate', score: .86, track: { ...candidate.track, title: '另一个录音', provider: 'QQ' } }
+  const alternate = { id: 'review-alternate', score: .86, track: { ...candidate.track, title: '另一个录音', provider: 'QQ', releaseDate: '2004-11-01', durationMs: 222000 } }
   const hlsSong = { ...song, id: 'fixture-hls-song', relativePath: 'HLS.mp4', metadata: null, result: { title: 'HLS 双音轨验收', artists: ['验收歌手'] } }
   const hlsRoles = { state: 'CONFIRMED', originalId: 'stream:1', backingId: 'stream:2', streams: [{}, {}], jobs: [] }
   const hlsResource = {
@@ -307,7 +307,7 @@ async function startFixture(hlsDirectory) {
           Object.assign(values, { album, releaseDate, cover: coverUrl })
         } else if (state.reviewSearchMode) {
           values.title = state.reviewServerTitle ?? songTitle + ' (Live)'
-          if (state.reviewSearchMode === 'same-cover') values.cover = coverUrl
+          if (state.reviewSearchMode === 'same-cover') values.cover = 'asset:same-review-cover'
         }
         return json(response, 200, { song: detailSong(), fingerprint: 'fixture-fingerprint', version: state.reviewVersion ?? 'fixture-revision', values })
       }
@@ -323,7 +323,7 @@ async function startFixture(hlsDirectory) {
       }
       case '/api/v1/metadata/candidates/review-candidate/cover':
         state.reviewCoverCalls = [...(state.reviewCoverCalls ?? []), Object.fromEntries(url.searchParams)]
-        if (!url.searchParams.has('retry')) return json(response, 404, { detail: '封面暂不可用' })
+        if (state.reviewSearchMode !== 'same-cover' && !url.searchParams.has('retry')) return json(response, 404, { detail: '封面暂不可用' })
         return response.writeHead(200, { 'Content-Type': 'image/png' }).end(qrFixture)
       case '/api/v1/metadata/cover-assets/page-old':
         return json(response, 404, { detail: '旧封面暂不可读' })
@@ -430,7 +430,7 @@ async function eventually(label, condition, timeout = 7500) {
 }
 
 async function checkResponsive(page) {
-  for (const width of [390, 1440]) {
+  for (const width of [375, 1440]) {
     await page.setViewportSize({ width, height: 900 })
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
     assert.equal(overflow, false, `Document should fit within ${width}px`)
@@ -700,6 +700,11 @@ async function checkDownloadsWithoutNativeTimeout(browser, origin, state) {
   }
 }
 
+async function openSongReview(page) {
+  await page.getByRole('button', { name: `更多操作 ${songTitle}`, exact: true }).press('ArrowDown')
+  await page.getByRole('link', { name: `编辑 ${songTitle}`, exact: true }).and(page.locator(':focus')).press('Enter')
+}
+
 async function checkPlayer(page, origin, state) {
   const songHash = '#/library/songs?lens=songs#sample-anchor'
   const priorVerifications = state.verificationAttempts ?? 0
@@ -747,10 +752,19 @@ async function checkPlayer(page, origin, state) {
   assert.equal(state.autoLogin, true)
   await page.reload()
   await page.getByText(songTitle, { exact: true }).waitFor()
-  await page.getByLabel('搜索歌曲', { exact: true }).fill('验收')
-  await page.getByRole('button', { name: '搜索', exact: true }).click()
+  await page.getByRole('searchbox', { name: '在曲库中搜索歌曲或歌手', exact: true }).fill('验收')
+  await page.getByRole('button', { name: '搜索曲库', exact: true }).click()
   await eventually('Search should reach the same-origin song-list endpoint', () => state.searches.includes('验收'))
   await checkResponsive(page)
+  await page.getByRole('button', { name: '列表整理' }).click()
+  const versionHeader = page.getByRole('table', { name: '歌曲明细' }).getByRole('columnheader', { name: '版本', exact: true })
+  const headerColor = () => versionHeader.evaluate(element => getComputedStyle(element).backgroundColor)
+  const wasDark = await page.locator('html').getAttribute('data-theme') === 'dark'
+  for (const useDark of [!wasDark, wasDark]) {
+    await page.getByRole('button', { name: useDark ? '切换深色外观' : '切换浅色外观', exact: true }).click()
+    const expected = useDark ? 'rgb(32, 46, 70)' : 'rgb(239, 242, 248)'
+    await eventually('The table should follow the selected theme', async () => await headerColor() === expected)
+  }
   const previewTrigger = page.getByRole('button', { name: `播放 ${songTitle}` })
   await previewTrigger.click()
   const dialog = page.getByRole('dialog')
@@ -845,40 +859,63 @@ async function checkPlayer(page, origin, state) {
   await page.getByRole('button', { name: '移除筛选 测试标签', exact: true }).click()
   await eventually('Removing a tag must keep the selected source and other tags', () =>
     state.songFilter?.get('sourceId') === 'smoke-source' && state.songFilter?.getAll('tagIds').join(',') === 'test-language')
-  await page.getByRole('button', { name: '批量操作' }).click()
-  await page.getByRole('button', { name: '全选本页' }).click()
-  await page.getByText('已选 1 首 · 本页', { exact: true }).waitFor()
+  assert.equal(await filterTrigger.getAttribute('aria-label'), '来源与分类筛选 · 已选 2 项')
+  await filterTrigger.click()
+  await filterPanel.getByRole('button', { name: '重置面板筛选' }).click()
+  await eventually('Resetting the panel should leave the search term in place', () =>
+    state.songFilter?.get('search') === '验收' && !state.songFilter.has('sourceId') && !state.songFilter.has('tagIds'))
+  await filterPanel.getByRole('button', { name: '收起', exact: true }).click()
+  await filterTrigger.and(page.locator(':focus')).waitFor()
   await page.getByRole('button', { name: '封面浏览' }).click()
+  await page.getByRole('button', { name: '批量操作' }).click()
+  await page.getByRole('checkbox', { name: `选择 ${songTitle}`, exact: true }).check()
+  await page.getByText('已选 1 项', { exact: true }).waitFor()
+  await page.getByRole('button', { name: '退出批量' }).click()
   await page.getByRole('button', { name: '列表整理' }).click()
   await page.getByRole('table', { name: '歌曲明细' }).waitFor()
-  await page.getByRole('checkbox', { name: `选择 ${songTitle}` }).waitFor()
+  await page.getByRole('button', { name: '批量操作' }).click()
+  await page.getByRole('checkbox', { name: '全选本页', exact: true }).check()
   assert.equal(await page.getByRole('checkbox', { name: `选择 ${songTitle}` }).isChecked(), true)
   await page.getByRole('button', { name: '读取文件标签', exact: true }).click()
   await page.getByText('已提交 1 首文件标签读取任务', { exact: true }).waitFor()
   assert.deepEqual(state.extraction, { songIds: [songId], deep: false })
-  await page.getByRole('link', { name: `编辑 ${songTitle}` }).click()
+  await openSongReview(page)
   const review = page.getByRole('dialog', { name: '核对歌曲信息' })
-  await review.getByText('选中候选与应用预览').waitFor()
+  await review.getByRole('heading', { name: '字段核对与预览' }).waitFor()
+  await review.getByRole('heading', { name: '核对歌曲信息', exact: true }).and(page.locator(':focus')).waitFor()
   assert.deepEqual(new Set(state.reviewProviders), new Set(['NETEASE', 'QQ']))
   const reviewField = field => review.locator(`[data-field="${field}"]`)
-  await reviewField('artists').getByText('无变化', { exact: true }).waitFor()
-  await reviewField('releaseDate').getByText('无候选值', { exact: true }).waitFor()
-  await reviewField('album').getByText('待补全', { exact: true }).waitFor()
-  await review.getByText('将应用专辑', { exact: true }).waitFor()
+  const lyrics = reviewField('lyrics').getByRole('checkbox', { name: '更新歌词' })
+  await lyrics.and(page.locator(':checked')).waitFor()
+  await reviewField('artists').getByRole('rowheader').waitFor()
+  assert.equal(await reviewField('artists').getByRole('checkbox').count(), 0)
+  assert.equal(await reviewField('releaseDate').getByRole('checkbox').count(), 0)
+  assert.doesNotMatch(await review.getByRole('table', { name: '其他字段' }).innerText(), /无变化|无候选值/)
+  await reviewField('lyrics').getByRole('group', { name: '草稿值' }).getByText('LRC 滚动歌词', { exact: true }).waitFor()
+  await reviewField('album').getByText('新增', { exact: true }).waitFor()
+  assert.deepEqual(await review.locator('[data-field]').evaluateAll(rows => rows.slice(0, 2).map(row => row.dataset.field)), ['lyrics', 'album'])
+  await review.getByText('将更新：同步歌词、专辑', { exact: true }).waitFor()
+  const onlyChanges = review.getByRole('switch', { name: '仅看有变更项' })
+  await onlyChanges.press('Space')
+  assert.equal(await review.locator('[data-field]').count(), 2)
+  await onlyChanges.press('Space')
+  await lyrics.uncheck()
   const album = reviewField('album').getByRole('checkbox', { name: '更新专辑' })
   await album.uncheck()
-  await reviewField('album').getByText('不应用', { exact: true }).waitFor()
-  await review.getByText('将应用专辑', { exact: true }).waitFor({ state: 'hidden' })
+  assert.equal(await album.isChecked(), false)
+  await reviewField('album').getByText('新增', { exact: true }).waitFor()
+  assert.equal(await review.getByRole('button', { name: '应用更新 (0)', exact: true }).isDisabled(), true)
+  assert.equal(await review.locator('[data-slot="dialog-fixed-footer"]').getByRole('status').textContent(), '')
   await album.check()
-  await review.getByRole('button', { name: '编辑歌曲资料' }).click()
-  const editor = page.getByRole('dialog', { name: '预览与编辑歌曲资料' })
-  await editor.getByLabel('编辑歌名', { exact: true }).fill('验收新歌名')
-  await editor.getByRole('button', { name: '保存编辑到草稿' }).click()
-  await editor.waitFor({ state: 'hidden' })
-  await reviewField('title').getByText('将修改', { exact: true }).waitFor()
-  await review.getByText('将应用歌名、专辑', { exact: true }).waitFor()
+  await reviewField('title').getByRole('button', { name: '编辑歌名', exact: true }).click()
+  const titleInput = reviewField('title').getByRole('textbox', { name: '编辑歌名', exact: true })
+  await titleInput.fill('验收新歌名')
+  await titleInput.press('Enter')
+  await titleInput.waitFor({ state: 'hidden' })
+  await reviewField('title').getByText('修改', { exact: true }).waitFor()
+  await review.getByText('将更新：歌名、专辑', { exact: true }).waitFor()
   assert.equal(state.reviewAttempts, undefined)
-  const apply = review.getByRole('button', { name: '确认应用（2 项）' })
+  const apply = review.getByRole('button', { name: '应用更新 (2)', exact: true })
   await apply.click()
   await review.getByText('审核服务暂不可用', { exact: true }).waitFor()
   await apply.click()
@@ -894,46 +931,42 @@ async function checkPlayer(page, origin, state) {
 
 async function checkReviewEdgeCases(page, state) {
   state.reviewSearchMode = 'failure'
-  await page.getByRole('link', { name: `编辑 ${songTitle}` }).click()
+  await openSongReview(page)
   const review = page.getByRole('dialog', { name: '核对歌曲信息' })
   await review.getByText('平台请求失败', { exact: true }).waitFor()
   assert.equal(await review.getByText('未找到匹配结果', { exact: true }).count(), 0)
-  const editor = page.getByRole('dialog', { name: '预览与编辑歌曲资料' })
-  const title = editor.getByLabel('编辑歌名', { exact: true })
+  const title = review.getByRole('textbox', { name: '编辑歌名', exact: true })
+  const editTitle = review.getByRole('button', { name: '编辑歌名', exact: true })
   const discard = page.getByRole('dialog', { name: '有尚未应用的修改' })
   await review.getByRole('button', { name: '手工编辑', exact: true }).click()
   await title.fill('平台失败后的手工草稿')
-  await editor.getByRole('button', { name: '保存编辑到草稿' }).click()
-  await editor.waitFor({ state: 'hidden' })
   const retrySearch = review.getByRole('button', { name: '重试搜索' })
   const keyword = review.getByRole('searchbox', { name: '单曲搜索关键词' })
   const previousKeyword = await keyword.inputValue()
-  const earlierPlatforms = state.reviewProviders.length
   await keyword.fill('  ')
+  await title.waitFor({ state: 'hidden' })
   assert.equal(await retrySearch.isDisabled(), true)
   await keyword.press('Enter')
   assert.equal(await discard.isVisible(), false)
   await keyword.fill(previousKeyword)
-  const platformScope = review.locator('form summary')
-  const netease = review.getByRole('checkbox', { name: '网易云音乐', exact: true })
-  const qq = review.getByRole('checkbox', { name: 'QQ 音乐', exact: true })
-  assert.equal(await platformScope.textContent(), '全部已启用平台')
-  assert.equal(await qq.isVisible(), false)
-  await platformScope.click()
-  assert.equal(await review.getByRole('checkbox', { name: /酷狗音乐/ }).isDisabled(), true)
-  await netease.uncheck()
-  await qq.uncheck()
-  assert.equal(await platformScope.textContent(), '请选择查询平台')
+  const earlierPlatforms = state.reviewProviders.length
+  const sources = review.getByRole('group', { name: '数据来源', exact: true })
+  const netease = sources.getByRole('button', { name: '网易云音乐', exact: true })
+  const qq = sources.getByRole('button', { name: 'QQ 音乐', exact: true })
+  assert.equal(await qq.isVisible(), true)
+  assert.equal(await sources.getByRole('button', { name: '咪咕音乐', exact: true }).isDisabled(), true)
+  assert.equal(await sources.getByRole('checkbox').count(), 0)
+  assert.equal(await sources.getByTitle('未在设置中启用').filter({ hasText: '咪咕音乐' }).count(), 1)
+  assert.equal(await netease.getAttribute('aria-pressed'), 'true')
+  await netease.press('Space')
+  assert.equal(await netease.getAttribute('aria-pressed'), 'false')
+  await qq.click()
   assert.equal(await retrySearch.isDisabled(), true)
   assert.equal(state.reviewProviders.length, earlierPlatforms)
   await review.getByText('平台失败后的手工草稿', { exact: true }).waitFor()
 
   state.reviewSearchMode = 'empty'
-  await qq.check()
-  assert.equal(await platformScope.textContent(), 'QQ 音乐')
-  await qq.press('Escape')
-  assert.equal(await platformScope.evaluate(node => node === document.activeElement), true)
-  assert.equal(await qq.isVisible(), false)
+  await qq.click()
   await retrySearch.click()
   await discard.getByRole('button', { name: '继续审核' }).click()
   await discard.waitFor({ state: 'hidden' })
@@ -943,67 +976,65 @@ async function checkReviewEdgeCases(page, state) {
   await review.getByText('未找到匹配结果', { exact: true }).waitFor()
   assert.deepEqual(state.reviewProviders.slice(earlierPlatforms), ['QQ'])
   assert.equal(await review.getByText('平台请求失败', { exact: true }).count(), 0)
-  await platformScope.click()
-  await netease.check()
-  assert.equal(await platformScope.textContent(), '全部已启用平台')
-  await platformScope.click()
+  await netease.click()
 
   state.reviewSearchMode = 'covers'
-  await review.getByRole('button', { name: '重新搜索' }).click()
-  await review.getByText(/候选未标记现场版/).waitFor()
-  await review.getByText(/自动选中，待确认/).waitFor()
-  const partial = review.getByRole('status').filter({ hasText: '部分封面加载失败' })
-  await partial.getByRole('button', { name: '重试封面' }).click()
-  await eventually('Cover retry should request a distinct image URL', () => state.reviewCoverCalls?.some(call => call.quality === 'ORIGINAL' && call.retry === '1-0'))
-
+  await review.getByRole('button', { name: '重新匹配', exact: true }).click()
+  await review.getByRole('img', { name: /候选未标记现场版/ }).waitFor()
+  assert.equal(await review.getByText(/自动选中，待确认|候选分数接近/).count(), 0)
+  const matches = review.getByRole('region', { name: '匹配候选列表' })
+  const first = matches.getByRole('button', { name: /98%/ })
+  const alternate = matches.getByRole('button', { name: /另一个录音/ })
+  const platformReads = state.reviewProviders.length
+  assert.match(await alternate.innerText(), /2004-11-01 · 3:42/)
+  assert.doesNotMatch(await matches.innerText(), /日期未知|时长未知|版本未标注/)
+  await netease.click()
+  await first.waitFor({ state: 'hidden' })
+  await alternate.waitFor()
+  assert.equal(await review.getByRole('button', { name: '取消候选', exact: true }).isVisible(), true)
+  assert.equal(state.reviewProviders.length, platformReads)
+  await netease.click()
+  assert.equal(await first.getAttribute('aria-pressed'), 'true')
+  const coverField = review.locator('[data-field="cover"]')
+  await coverField.getByText('新增', { exact: true }).waitFor()
+  assert.equal(await coverField.getByRole('checkbox', { name: '更新封面' }).isChecked(), true)
+  await coverField.getByRole('button', { name: '重试封面', exact: true }).click()
+  await eventually('Cover retry should request a distinct image URL', () => state.reviewCoverCalls?.some(call => call.quality === 'ORIGINAL' && call.retry === '0-1'))
   const existingAttempts = state.reviewAttempts.length
-  await review.getByRole('button', { name: '编辑歌曲资料', exact: true }).click()
+  await editTitle.click()
   await title.fill('文字与封面一起审核')
-  const editorFieldsTab = editor.getByRole('tab', { name: '字段对比与编辑', exact: true })
-  const editorCoverTab = editor.getByRole('tab', { name: '封面', exact: true })
-  await editorFieldsTab.focus()
-  await editorFieldsTab.press('ArrowRight')
-  await editorCoverTab.and(page.locator(':focus')).waitFor()
-  await editor.getByRole('tabpanel', { name: '封面', exact: true }).waitFor()
-  assert.equal(await title.isVisible(), false)
-  const editCover = editor.getByRole('button', { name: '选择或上传封面' })
-  await editCover.click()
-  const picker = page.getByRole('dialog', { name: '选择歌曲封面' })
-  await picker.getByRole('button', { name: '取消选择' }).click()
-  await picker.waitFor({ state: 'hidden' })
-  await editorCoverTab.press('ArrowLeft')
-  await editorFieldsTab.and(page.locator(':focus')).waitFor()
-  assert.equal(await title.inputValue(), '文字与封面一起审核')
-  await editorFieldsTab.press('End')
-  await editCover.click()
-  await picker.getByRole('button', { name: '高清' }).click()
-  await picker.getByRole('button', { name: '放大本次选择的封面' }).click()
-  const lightbox = page.getByRole('dialog', { name: '本次选择的封面' })
-  const image = lightbox.getByRole('img', { name: '本次选择的封面', exact: true })
-  await eventually('The enlarged image should show the selected quality', () => image.evaluate(node => node.naturalWidth > 0 && new URL(node.src).searchParams.get('quality') === 'HIGH'))
-  await page.keyboard.press('Escape')
-  await lightbox.waitFor({ state: 'hidden' })
-  await picker.waitFor({ state: 'visible' }).catch(async error => {
-    const layers = await page.locator('[data-slot="dialog-content"]').evaluateAll(nodes => nodes.map(node => ({ title: node.querySelector('h2')?.textContent, hidden: node.getAttribute('aria-hidden') })))
-    throw new Error(`Cover picker should remain after closing the enlarged image: ${JSON.stringify(layers)}`, { cause: error })
-  })
-  await picker.getByRole('button', { name: '使用此封面' }).click()
-  await picker.waitFor({ state: 'hidden' })
-  await editorCoverTab.press('Home')
-  await editorFieldsTab.and(page.locator(':focus')).waitFor()
-  assert.equal(await title.inputValue(), '文字与封面一起审核')
-  await editor.getByRole('button', { name: '取消编辑' }).click()
-  const discardText = page.getByRole('dialog', { name: '有未保存的编辑' })
-  await discardText.getByRole('button', { name: '继续编辑' }).click()
-  await discardText.waitFor({ state: 'hidden' })
-  assert.equal(await title.inputValue(), '文字与封面一起审核')
-  await editor.getByRole('button', { name: '保存编辑到草稿' }).click()
-  await editor.waitFor({ state: 'hidden' })
+  await coverField.getByRole('button', { name: '更换封面', exact: true }).click()
   await review.getByText('文字与封面一起审核', { exact: true }).waitFor()
+  const picker = review.getByRole('region', { name: '候选封面', exact: true })
+  await picker.getByRole('button', { name: '高清', exact: true }).click()
+  const enlarged = review.getByRole('region', { name: '草稿封面', exact: true })
+  const magnify = coverField.getByRole('button', { name: '放大草稿封面', exact: true })
+  assert.equal(await magnify.textContent(), '')
+  await magnify.click()
+  const image = enlarged.getByRole('img', { name: '草稿封面', exact: true })
+  await eventually('The inline preview should show the selected quality', () => image.evaluate(node => node.naturalWidth > 0 && new URL(node.src).searchParams.get('quality') === 'HIGH'))
+  assert.equal(await page.getByRole('dialog').count(), 1)
+  await page.keyboard.press('Escape')
+  await enlarged.waitFor({ state: 'hidden' })
+  await picker.waitFor({ state: 'visible' })
+  await magnify.and(page.locator(':focus')).waitFor()
+  assert.equal(await magnify.getAttribute('aria-expanded'), 'false')
+  await coverField.getByRole('button', { name: '收起封面选择', exact: true }).click()
+  await picker.waitFor({ state: 'hidden' })
+  const editDate = review.getByRole('button', { name: '编辑发行日期', exact: true })
+  await editDate.click()
+  const dateInput = review.getByRole('textbox', { name: '编辑发行日期', exact: true })
+  await dateInput.fill('2026-02-30')
+  await dateInput.press('Enter')
+  await review.locator('[data-field="releaseDate"]').getByRole('alert').getByText('日期不存在').waitFor()
+  assert.equal(await dateInput.getAttribute('aria-invalid'), 'true')
+  await dateInput.press('Escape')
+  await editDate.and(page.locator(':focus')).waitFor()
+  const lyrics = review.getByRole('checkbox', { name: '更新歌词' })
+  await lyrics.and(page.locator(':checked')).waitFor()
+  await lyrics.uncheck()
   assert.equal(state.reviewAttempts.length, existingAttempts)
 
-  const first = review.getByRole('button', { name: /98%/ })
-  const alternate = review.getByRole('button', { name: /另一个录音/ })
   await first.focus()
   await page.keyboard.press('End')
   assert.equal(await alternate.evaluate(node => node === document.activeElement), true)
@@ -1012,7 +1043,7 @@ async function checkReviewEdgeCases(page, state) {
   await discard.waitFor({ state: 'hidden' })
   assert.equal(await first.getAttribute('aria-pressed'), 'true')
   assert.equal(await alternate.getAttribute('aria-pressed'), 'false')
-  await review.getByRole('button', { name: '确认应用（3 项）' }).click()
+  await review.getByRole('button', { name: '应用更新 (3)', exact: true }).click()
   await review.getByText('封面已应用，图片暂不可预览', { exact: true }).waitFor()
   await review.getByText('文字与封面一起审核', { exact: true }).waitFor()
   assert.equal(state.reviewAttempts.length, existingAttempts + 1)
@@ -1023,13 +1054,13 @@ async function checkReviewEdgeCases(page, state) {
   await review.waitFor({ state: 'hidden' })
 
   state.reviewSearchMode = 'empty'
-  await page.getByRole('link', { name: `编辑 ${songTitle}` }).click()
-  await review.getByRole('button', { name: '编辑歌曲资料', exact: true }).click()
+  await openSongReview(page)
+  await editTitle.click()
   await title.fill('修订冲突时保留草稿')
-  await editor.getByRole('button', { name: '保存编辑到草稿' }).click()
+  await title.press('Enter')
   state.reviewVersion = 'fixture-next-revision'
   state.reviewServerTitle = '另一位管理员已确认的歌名'
-  await review.getByRole('button', { name: '确认应用（1 项）' }).click()
+  await review.getByRole('button', { name: '应用更新 (1)', exact: true }).click()
   await review.getByText('歌曲文件或确认元数据已变化，请重新加载后审核；编辑内容尚未应用', { exact: true }).waitFor()
   assert.equal(state.reviewAttempts.at(-1).version, 'fixture-revision')
   const reloadSong = review.getByRole('button', { name: '重新加载歌曲' })
@@ -1048,7 +1079,7 @@ async function checkReviewEdgeCases(page, state) {
 
   await page.setViewportSize({ width: 390, height: 844 })
   state.reviewSearchMode = 'empty'
-  await page.getByRole('link', { name: `编辑 ${songTitle}` }).click()
+  await openSongReview(page)
   await review.getByText('未找到匹配结果', { exact: true }).waitFor()
   const candidatesTab = review.getByRole('tab', { name: '查找匹配候选' })
   const fieldsTab = review.getByRole('tab', { name: '核对与编辑字段' })
@@ -1068,8 +1099,8 @@ async function checkReviewEdgeCases(page, state) {
   await candidatesTab.press('ArrowLeft')
   assert.equal(await fieldsTab.evaluate(node => node === document.activeElement), true)
   state.reviewSearchMode = 'covers'
-  await review.getByRole('button', { name: '重新搜索' }).click()
-  await review.getByText(/候选未标记现场版/).waitFor()
+  await review.getByRole('button', { name: '重新匹配', exact: true }).click()
+  await review.getByRole('img', { name: /候选未标记现场版/ }).waitFor()
   assert.equal(await fieldsTab.getAttribute('aria-selected'), 'true')
   await page.setViewportSize({ width: 1440, height: 900 })
   await review.getByRole('tablist', { name: '审核工作区' }).waitFor({ state: 'hidden' })
@@ -1079,12 +1110,11 @@ async function checkReviewEdgeCases(page, state) {
   await review.waitFor({ state: 'hidden' })
   state.reviewSearchMode = undefined
 
-  const lyrics = review.getByRole('checkbox', { name: '更新歌词' })
   const lyricsField = review.locator('[data-field="lyrics"]')
   const availableLyrics = lyrics.and(page.locator(':enabled'))
   const previousReads = state.candidateLyricReads
   state.failNextCandidateLyrics = true
-  await page.getByRole('link', { name: `编辑 ${songTitle}` }).click()
+  await openSongReview(page)
   await lyricsField.getByText(/暂时无法读取候选歌词/).waitFor()
   assert.equal(await lyrics.isDisabled(), true)
   await lyricsField.getByRole('button', { name: '重试歌词' }).click()
@@ -1092,12 +1122,12 @@ async function checkReviewEdgeCases(page, state) {
   await first.click()
   await eventually('Reselecting the candidate should reload its lyrics', () => state.candidateLyricReads === previousReads + 3)
   await availableLyrics.waitFor()
-  await lyricsField.getByLabel('候选歌词，同步歌词', { exact: true }).click()
-  const candidateLyrics = lyricsField.getByRole('region', { name: '候选歌词', exact: true })
+  await lyricsField.getByRole('button', { name: '完整预览', exact: true }).click()
+  const candidateLyrics = review.getByRole('region', { name: '候选歌词', exact: true })
   await candidateLyrics.waitFor()
-  assert.equal(await candidateLyrics.textContent(), '候选验收歌词')
-  await lyrics.check()
-  await review.getByRole('button', { name: '确认应用（2 项）' }).click()
+  assert.equal(await candidateLyrics.textContent(), '[00:02.00]候选验收歌词')
+  assert.equal(await lyrics.isChecked(), true)
+  await review.getByRole('button', { name: '应用更新 (2)', exact: true }).click()
   await review.getByText('歌曲资料已应用成功').waitFor()
   assert.equal(state.reviewAttempts.at(-1).candidateId, 'review-candidate')
   assert.deepEqual([...state.reviewAttempts.at(-1).fields].sort(), ['album', 'lyrics'])
@@ -1110,16 +1140,16 @@ async function checkReviewEdgeCases(page, state) {
 
   state.reviewSearchMode = 'same-cover'
   try {
-    await page.getByRole('link', { name: `编辑 ${songTitle}` }).click()
-    const coverField = review.locator('[data-field="cover"]')
-    await coverField.getByText('无变化', { exact: true }).waitFor()
-    const saved = coverField.getByRole('img', { name: '当前有效封面', exact: true })
-    const unchanged = coverField.getByRole('img', { name: '待核对封面', exact: true })
-    await saved.scrollIntoViewIfNeeded()
+    await openSongReview(page)
+    const unchanged = review.getByRole('table', { name: '其他字段' }).locator('[data-field="cover"]')
+    const saved = unchanged.getByRole('img', { name: '当前有效封面', exact: true })
+    await saved.waitFor()
     await saved.evaluate(image => image.decode())
-    await unchanged.and(page.locator(`img[src^="/api/v1/metadata/songs/${songId}/cover"]`)).waitFor({ timeout: 3000 })
-    await unchanged.evaluate(image => image.decode())
-    assert.equal(await coverField.getByRole('checkbox', { name: '更新封面' }).isDisabled(), true)
+    assert.equal(await coverField.getByRole('checkbox', { name: '更新封面' }).count(), 0)
+    await unchanged.getByRole('button', { name: '更换封面', exact: true }).click()
+    await review.getByRole('switch', { name: '仅看有变更项' }).press('Space')
+    await coverField.waitFor({ state: 'hidden' })
+    await review.getByRole('region', { name: '候选封面', exact: true }).waitFor({ state: 'hidden' })
     await review.getByRole('button', { name: '取消', exact: true }).click()
     await review.waitFor({ state: 'hidden' })
   } finally {
@@ -1227,55 +1257,21 @@ async function checkDetailSavedLyrics(page, origin, state) {
   ])
   assert.equal(new URL(page.url()).hash, bookmark)
   assert.deepEqual(Object.fromEntries(state.songFilter), { page: '0', size: '20', status: 'REVIEW' })
-  assert.equal(await page.getByRole('searchbox', { name: '搜索歌曲', exact: true }).inputValue(), '')
+  assert.equal(await page.getByRole('searchbox', { name: '在曲库中搜索歌曲或歌手', exact: true }).inputValue(), '')
   state.listParity = false
   console.log('OK song detail · saved lyrics failure, explicit clear, embedded fallback, recording facts, filtered return from review and ambiguous bookmark rejection')
 }
 
-async function checkSongMoreActions(page, table, state) {
-  const trigger = page.getByRole('button', { name: '歌曲更多操作', exact: true })
-  const basic = page.getByRole('link', { name: '匹配歌曲资料', exact: true })
-  const advanced = page.getByRole('link', { name: '歌曲资料 · 高级', exact: true })
-  const selected = table.getByRole('checkbox', { name: `选择 ${songTitle}`, exact: true })
-  const statistics = page.getByRole('region', { name: '当前页歌曲统计' })
-  const viewport = page.viewportSize()
-  const url = page.url()
-  const reads = state.listReads
-  await trigger.press('ArrowDown')
-  await basic.and(page.locator(':focus')).waitFor()
-  await page.keyboard.press('End')
-  await advanced.and(page.locator(':focus')).waitFor()
-  await page.keyboard.press('Escape')
-  await advanced.waitFor({ state: 'hidden' })
-  await trigger.and(page.locator(':focus')).waitFor()
-  assert.equal(await trigger.getAttribute('aria-expanded'), 'false')
-  await trigger.click()
-  await basic.waitFor()
-  await page.getByRole('heading', { name: '歌曲', exact: true }).click()
-  await basic.waitFor({ state: 'hidden' })
-
-  try {
-    await page.setViewportSize({ width: 390, height: 844 })
-    await statistics.waitFor({ state: 'hidden' })
-    await trigger.click()
-    const toggle = page.getByRole('button', { name: '本页统计', exact: true })
-    assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
-    const controlledId = await toggle.getAttribute('aria-controls')
-    await toggle.click()
-    await statistics.waitFor()
-    assert.equal(await statistics.getAttribute('id'), controlledId)
-    await statistics.getByText('仅本页').waitFor()
-    await trigger.and(page.locator(':focus')).waitFor()
-    await trigger.click()
-    assert.equal(await toggle.getAttribute('aria-expanded'), 'true')
-    await toggle.click()
-    await statistics.waitFor({ state: 'hidden' })
-    assert.equal(await selected.isChecked(), true)
-    assert.equal(page.url(), url)
-    assert.equal(state.listReads, reads)
-  } finally {
-    await page.setViewportSize(viewport)
-  }
+async function checkSongHeaderActions(page) {
+  const heading = page.getByRole('heading', { name: '歌曲', exact: true })
+  const subnav = page.getByRole('navigation', { name: '曲库分区', exact: true }).locator('xpath=..')
+  const management = subnav.getByRole('link', { name: '资料管理', exact: true })
+  const addSource = subnav.getByRole('link', { name: '添加来源', exact: true })
+  assert.ok(await heading.evaluate(element => element.getBoundingClientRect().height <= 1), 'The song title should only be available to assistive technology')
+  assert.equal(await page.getByRole('main').locator('[data-slot="page-actions"]').count(), 0)
+  assert.equal(await page.getByRole('region', { name: '当前页歌曲统计', includeHidden: true }).count(), 0)
+  assert.equal(await management.getAttribute('href'), '#/library/songs?lens=formal&sourceId=smoke-source&page=2')
+  assert.equal(await addSource.getAttribute('href'), '#/library/media')
 }
 
 async function checkSongTableLayout(page, table, state) {
@@ -1296,10 +1292,6 @@ async function checkSongTableLayout(page, table, state) {
   })
   try {
     await page.setViewportSize({ width: 1024, height: 900 })
-    for (const column of ['歌曲来源', '文件名解析细节', '扫描与修改时间']) {
-      await page.getByRole('checkbox', { name: column, exact: true }).check()
-    }
-    await page.getByText('显示列', { exact: true }).click()
     const desktop = await scroll()
     assert.ok(desktop.distance >= 100, 'The desktop table must be wide enough to scroll')
     assert.ok([0, 1, 3].every(index => Math.abs(desktop.movement[index]) < 1), 'Selection, song and actions must stay pinned on desktop')
@@ -1307,7 +1299,7 @@ async function checkSongTableLayout(page, table, state) {
     await table.getByText(/文件实际时长 5:04/).waitFor({ timeout: 2000 })
     await table.getByText('资料参考时长 5:10', { exact: true }).waitFor({ timeout: 2000 })
 
-    for (const width of [390, 320]) {
+    for (const width of [390, 375, 320]) {
       await page.setViewportSize({ width, height: 700 })
       const mobile = await region.evaluate(element => {
         const cells = [...element.querySelector('tbody tr').cells]
@@ -1347,21 +1339,177 @@ async function checkSongTableLayout(page, table, state) {
   }
 }
 
+async function checkSongToolbarLayout(page) {
+  const results = page.getByRole('region', { name: '搜索结果', exact: true })
+  const dataPanel = results.locator('[data-slot="data-panel"]')
+  const dataTop = () => dataPanel.evaluate(node => node.getBoundingClientRect().top + window.scrollY)
+  const header = page.getByRole('banner')
+  const search = header.getByRole('search', { name: '曲库搜索', exact: true })
+  const searchToggle = header.getByRole('button', { name: '打开曲库搜索', exact: true })
+  const subnav = page.getByRole('navigation', { name: '曲库分区', exact: true })
+  const sort = results.getByRole('combobox', { name: '歌曲排序', exact: true })
+  const filter = page.getByRole('button', { name: /^来源与分类筛选/ })
+  const panel = page.getByRole('region', { name: '来源与分类筛选', exact: true })
+  const batchEntry = results.getByRole('button', { name: '批量操作', exact: true })
+  const batch = results.getByRole('region', { name: '歌曲批量操作', exact: true })
+  const focus = page.locator(':focus')
+  const viewport = page.viewportSize()
+  const theme = () => page.locator('html').getAttribute('data-theme')
+  const initialTheme = await theme()
+  async function setTheme(value) {
+    if (await theme() === value) return
+    await page.getByRole('button', { name: value === 'dark' ? '切换深色外观' : '切换浅色外观', exact: true }).click()
+    await eventually('The new theme must be applied', async () => await theme() === value)
+  }
+  try {
+    for (const width of [1440, 375, 320]) {
+      await page.setViewportSize({ width, height: width === 1440 ? 900 : 812 })
+      await setTheme(width === 1440 ? 'light' : 'dark')
+      await page.evaluate(() => window.scrollTo(0, 0))
+      assert.equal(await page.getByRole('main').getByRole('search', { includeHidden: true }).count(), 0)
+      if (width === 1440) {
+        assert.equal((await search.boundingBox()).height, 36)
+        assert.equal(await searchToggle.isVisible(), false)
+      } else {
+        const beforeSearch = await dataTop()
+        assert.equal(await search.isVisible(), false)
+        await searchToggle.press('Enter')
+        await search.getByRole('searchbox').and(focus).waitFor()
+        assert.ok(Math.abs(await dataTop() - beforeSearch) < 0.5)
+        await page.keyboard.press('Escape')
+        await searchToggle.and(focus).waitFor()
+        await search.waitFor({ state: 'hidden' })
+      }
+      const navBox = await subnav.boundingBox()
+      for (const name of ['资料管理', '添加来源']) {
+        const action = await page.getByRole('link', { name, exact: true }).boundingBox()
+        assert.ok(action.x >= navBox.x + navBox.width && action.x + action.width <= width)
+        assert.ok(Math.abs(action.y + action.height / 2 - navBox.y - navBox.height / 2) < 0.5)
+      }
+      const sortBox = await sort.boundingBox()
+      const batchBox = await batchEntry.boundingBox()
+      assert.equal(batchBox.height, 36)
+      assert.equal((await filter.boundingBox()).height, 36)
+      if (width === 1440) assert.ok(batchBox.x + batchBox.width <= sortBox.x)
+      else assert.ok(batchBox.y + batchBox.height <= sortBox.y)
+      if (width !== 320) await savePreview(page, `song-toolbar-${width}.png`)
+      const closedTop = await dataTop()
+      await filter.press('Enter')
+      await panel.getByRole('combobox', { name: '歌曲来源', exact: true }).and(focus).waitFor()
+      await eventually('The inline filters must push the results below their bottom edge', async () => {
+        const panelBottom = await panel.evaluate(node => node.getBoundingClientRect().bottom + window.scrollY)
+        return panelBottom > closedTop && await dataTop() >= panelBottom
+      })
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
+      assert.equal(await panel.evaluate(node => getComputedStyle(node).backgroundColor), width === 1440 ? 'rgb(248, 250, 252)' : 'rgb(32, 46, 70)')
+      if (width !== 320) await savePreview(page, `song-filters-${width}.png`)
+      await page.keyboard.press('Escape')
+      await filter.and(focus).waitFor()
+      await eventually('Closing inline filters must return the data to its prior position', async () => Math.abs(await dataTop() - closedTop) < 0.5)
+      await batchEntry.press('Enter')
+      const selectAll = batch.getByRole('checkbox', { name: '全选本页', exact: true })
+      await selectAll.and(focus).waitFor()
+      assert.ok(Math.abs(await dataTop() - closedTop) < 0.5, 'Entering batch mode must keep the list in place')
+      assert.deepEqual(await batch.getByRole('group', { name: '批量动作' }).getByRole('button').evaluateAll(nodes => nodes.map(node => node.disabled)), [true, true, true, true])
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
+      if (width === 1440) await selectAll.press('Space')
+      if (width !== 320) await savePreview(page, `song-batch-${width}.png`)
+      await batch.getByRole('button', { name: '退出批量', exact: true }).press('Enter')
+      await batchEntry.and(focus).waitFor()
+      assert.ok(Math.abs(await dataTop() - closedTop) < 0.5, 'Exiting batch mode must keep the list in place')
+    }
+  } finally {
+    await page.setViewportSize(viewport)
+    if (initialTheme) await setTheme(initialTheme)
+  }
+}
+
 async function checkSongListPreservesSavedPage(page, origin, state) {
   state.listParity = true
   const viewUrl = `${origin}/admin/#/library/songs?lens=songs&sourceId=smoke-source&page=2`
   await page.goto(viewUrl)
   const result = page.getByRole('heading', { name: '搜索结果', exact: true })
   await result.waitFor()
-  assert.equal(await page.getByRole('button', { name: '列表整理' }).getAttribute('aria-pressed'), 'true')
-  await page.getByRole('button', { name: '封面浏览' }).click()
+  assert.equal(await page.getByRole('button', { name: '封面浏览' }).getAttribute('aria-pressed'), 'true')
   const mainCard = page.getByRole('article').filter({ has: page.getByRole('button', { name: songTitle, exact: true }) })
-  await mainCard.getByText('现场专辑 · 2004 · 现场 · WAV', { exact: true }).waitFor()
+  await mainCard.getByText('现场 · 现场专辑', { exact: true }).waitFor()
+  assert.doesNotMatch(await mainCard.innerText(), /2004|WAV|Smoke\.wav|验收曲库/)
+  const cardGrid = mainCard.locator('xpath=..')
+  const viewport = page.viewportSize()
+  try {
+    for (const [width, columns] of [[320, 2], [640, 3], [768, 4], [1024, 5], [1280, 6]]) {
+      await page.setViewportSize({ ...viewport, width })
+      assert.equal(await cardGrid.evaluate(node => getComputedStyle(node).gridTemplateColumns.split(' ').length), columns)
+      const cards = await cardGrid.getByRole('article').evaluateAll(nodes => nodes.map(node => ({
+        metaHeight: node.lastElementChild.getBoundingClientRect().height,
+        bottom: node.getBoundingClientRect().bottom,
+      })))
+      assert.equal(cards[0].metaHeight, cards[1].metaHeight, 'The card without an album must reserve the same metadata height')
+      assert.ok(Math.abs(cards[0].bottom - cards[1].bottom) < 1)
+    }
+  } finally {
+    await page.setViewportSize(viewport)
+  }
   const duration = mainCard.getByTitle('文件实际时长')
   await duration.waitFor()
   assert.equal(await duration.textContent(), '5:04')
+  assert.match(await duration.evaluate(element => getComputedStyle(element).backdropFilter), /blur\(/)
+  const playCover = mainCard.getByRole('button', { name: `播放 ${songTitle}`, exact: true })
+  const playOpacity = () => playCover.evaluate(element => Number(getComputedStyle(element).opacity))
+  await page.mouse.move(0, 0)
+  await eventually('The cover play button should be hidden at rest', async () => await playOpacity() === 0)
+  await mainCard.hover()
+  await eventually('Hover should reveal the cover play button', async () => await playOpacity() === 1)
+  await page.mouse.move(0, 0)
+  await playCover.focus()
+  await eventually('Keyboard focus should reveal the cover play button', async () => await playOpacity() === 1)
+  await playCover.press('Enter')
+  const player = page.getByRole('dialog', { name: songTitle, exact: true })
+  await player.waitFor()
+  await page.keyboard.press('Escape')
+  await player.waitFor({ state: 'hidden' })
+  await playCover.and(page.locator(':focus')).waitFor()
+
+  const touchContext = await page.context().browser().newContext({
+    hasTouch: true, isMobile: true, viewport: { width: 320, height: 700 }, storageState: await page.context().storageState(),
+  })
+  try {
+    const touch = await touchContext.newPage()
+    await touch.goto(viewUrl)
+    const touchPlay = touch.getByRole('button', { name: `播放 ${songTitle}`, exact: true })
+    await touchPlay.waitFor()
+    assert.equal(await touchPlay.evaluate(node => getComputedStyle(node).opacity), '1', 'Touch users need the play button without hovering')
+    assert.equal(await touch.evaluate(() => document.documentElement.scrollWidth), 320)
+    await touchPlay.tap()
+    await touch.getByRole('dialog', { name: songTitle, exact: true }).waitFor()
+    await touch.keyboard.press('Escape')
+  } finally {
+    await touchContext.close()
+  }
   await eventually('Initial artwork should query the current revision', () => state.listCoverReads?.includes('asset:page-old'))
   await mainCard.getByRole('img', { name: '暂无歌曲封面' }).waitFor()
+  await mainCard.getByRole('button', { name: `查看 ${songTitle} 的详情`, exact: true }).click()
+  const cardDetail = page.getByRole('dialog', { name: '歌曲详情' })
+  const cardOverview = cardDetail.getByRole('region', { name: '歌曲概览' })
+  await cardOverview.getByText('WAV', { exact: true }).waitFor()
+  await cardOverview.getByText('验收曲库', { exact: true }).waitFor()
+  await cardDetail.getByText('2004-11-01', { exact: true }).waitFor()
+  await cardDetail.getByText('文件与技术信息', { exact: true }).click()
+  await cardDetail.getByText('Smoke.wav', { exact: true }).waitFor()
+  await page.keyboard.press('Escape')
+  await cardDetail.waitFor({ state: 'hidden' })
+  await checkSongToolbarLayout(page)
+
+  const searchScope = page.getByRole('combobox', { name: '歌曲搜索范围', exact: true })
+  await searchScope.selectOption('path')
+  const pathSearch = page.getByRole('searchbox', { name: '搜索文件路径', exact: true })
+  await pathSearch.fill('archive/Smoke.wav')
+  await pathSearch.press('Enter')
+  await eventually('Header path search should keep the source and reset the page', () =>
+    state.songFilter.get('q') === 'archive/Smoke.wav' && !state.songFilter.has('search') &&
+    state.songFilter.get('sourceId') === 'smoke-source' && state.songFilter.get('page') === '0')
+  await page.goto(viewUrl)
+  await mainCard.waitFor()
 
   await page.getByRole('button', { name: '来源与分类筛选 · 已选 1 项', exact: true }).click()
   const tagSearch = page.getByRole('searchbox', { name: '搜索筛选分类标签' })
@@ -1372,40 +1520,61 @@ async function checkSongListPreservesSavedPage(page, origin, state) {
   await tagSearch.fill('未命中标签')
   await page.getByText('未找到匹配标签').waitFor()
   await tagSearch.clear()
-  const bottomSize = page.getByRole('combobox', { name: '页尾每页歌曲数', exact: true })
-  const topSize = page.getByRole('combobox', { name: '每页歌曲数', exact: true })
+  await page.getByRole('button', { name: '收起', exact: true }).click()
+  const sort = page.getByRole('combobox', { name: '歌曲排序', exact: true })
+  await sort.selectOption('UPDATED_DESC')
+  await eventually('Sorting should fetch the first page with the same source', () =>
+    state.songFilter.get('sort') === 'UPDATED_DESC' && state.songFilter.get('page') === '0' && state.songFilter.get('sourceId') === 'smoke-source')
+  await Promise.all([
+    page.waitForResponse(response => {
+      const { pathname, searchParams } = new URL(response.url())
+      return pathname === '/api/v1/media-songs' && searchParams.get('sourceId') === 'smoke-source' &&
+        searchParams.get('page') === '0' && !searchParams.has('sort')
+    }),
+    sort.selectOption('SCANNED_DESC'),
+  ])
+  const bottomSize = page.getByRole('navigation', { name: '歌曲分页', exact: true }).getByRole('combobox', { name: '每页歌曲数', exact: true })
+  await bottomSize.waitFor()
+  assert.equal(await page.getByRole('combobox', { name: '每页歌曲数', exact: true }).count(), 1)
   await bottomSize.selectOption('50')
   await eventually('Footer size change should fetch the first 50 rows', () => state.songFilter.get('page') === '0' && state.songFilter.get('size') === '50')
   await bottomSize.waitFor()
-  assert.equal(await topSize.inputValue(), '50')
+  assert.equal(await bottomSize.inputValue(), '50')
   await bottomSize.selectOption('20')
   await page.getByRole('button', { name: '第 2 页', exact: true }).click()
   await page.getByText('第 21–22 首', { exact: true }).waitFor()
-  await page.getByRole('button', { name: '批量操作' }).click()
   await page.getByRole('button', { name: '列表整理' }).click()
   const table = page.getByRole('table', { name: '歌曲明细' })
-  const selectAll = table.getByRole('checkbox', { name: '选择本页全部歌曲' })
+  await page.getByLabel('显示列', { exact: true }).click()
+  for (const column of ['文件格式与大小', '专辑与发行信息', '歌曲来源', '文件名解析细节', '扫描与修改时间']) {
+    await page.getByRole('checkbox', { name: column, exact: true }).check()
+  }
+  await page.getByLabel('显示列', { exact: true }).click()
+  await page.getByRole('button', { name: '批量操作' }).click()
+  const batchActions = page.getByRole('region', { name: '歌曲批量操作', exact: true })
+  const selectAll = batchActions.getByRole('checkbox', { name: '全选本页', exact: true })
   await table.getByRole('checkbox', { name: `选择 ${songTitle}`, exact: true }).check()
-  await eventually('A partial selection should set the table header to mixed', () => selectAll.evaluate(node => node.indeterminate))
+  await eventually('A partial selection should set the toolbar checkbox to mixed', () => selectAll.evaluate(node => node.indeterminate))
+  assert.deepEqual(await batchActions.getByRole('group', { name: '批量动作' }).getByRole('button').evaluateAll(nodes => nodes.map(node => node.disabled)), [false, false, false, false])
   await selectAll.click()
-  await page.getByText('已选 2 首 · 本页', { exact: true }).waitFor()
+  await batchActions.getByText('已选 2 项', { exact: true }).waitFor()
   await selectAll.click()
   await table.getByRole('checkbox', { name: `选择 ${songTitle}`, exact: true }).check()
-  await page.getByText('显示列', { exact: true }).click()
-  await page.getByRole('checkbox', { name: '文件格式与大小' }).check()
-  await page.getByRole('checkbox', { name: '专辑与发行信息' }).check()
   await table.getByText('大小未提供', { exact: true }).waitFor()
   await table.getByText('42 B', { exact: true }).waitFor()
   await checkSongTableLayout(page, table, state)
-  await checkSongMoreActions(page, table, state)
+  await checkSongHeaderActions(page)
 
-  await table.getByRole('link', { name: `编辑 ${songTitle}` }).click()
+  await openSongReview(page)
   const review = page.getByRole('dialog', { name: '核对歌曲信息' })
-  await review.getByRole('button', { name: '编辑歌曲资料' }).click()
-  const editor = page.getByRole('dialog', { name: '预览与编辑歌曲资料' })
-  await editor.getByLabel('编辑歌名', { exact: true }).fill('第二页确认歌名')
-  await editor.getByRole('button', { name: '保存编辑到草稿' }).click()
-  await review.getByRole('button', { name: '确认应用（1 项）' }).click()
+  await review.getByRole('button', { name: '编辑歌名', exact: true }).click()
+  const savedTitleInput = review.getByRole('textbox', { name: '编辑歌名', exact: true })
+  await savedTitleInput.fill('第二页确认歌名')
+  await savedTitleInput.press('Enter')
+  for (const name of ['更新专辑', '更新歌词']) {
+    await review.getByRole('checkbox', { name, exact: true }).uncheck()
+  }
+  await review.getByRole('button', { name: '应用更新 (1)', exact: true }).click()
   await review.getByRole('button', { name: '完成' }).click()
   await eventually('The post-save re-read should be pending', () => typeof state.releaseList === 'function')
   const savedRow = table.getByRole('row').filter({ has: page.getByRole('button', { name: '第二页确认歌名', exact: true }) })
@@ -1438,7 +1607,6 @@ async function checkSongListPreservesSavedPage(page, origin, state) {
   assert.equal(route.get('sourceId'), 'smoke-source')
   assert.equal(route.get('page'), '2')
 
-  const batchActions = page.getByRole('region', { name: '歌曲批量操作' })
   const manualListRead = Promise.withResolvers()
   state.manualListRead = manualListRead.promise
   const readsBeforeRetry = state.listReads
@@ -1448,8 +1616,8 @@ async function checkSongListPreservesSavedPage(page, origin, state) {
     await eventually('The explicit retry is still reading the same page', () => state.listReads === readsBeforeRetry + 1)
     assert.equal(state.songFilter.get('sourceId'), 'smoke-source')
     assert.equal(state.songFilter.get('page'), '1')
-    assert.equal(await batchActions.getByText(/已选 \d+ 首 · 本页/).textContent(), '已选 0 首 · 本页', 'A manual re-read should clear the old selection before another batch action')
-    for (const name of ['匹配歌曲资料', '读取文件标签', '深入读取文件标签', 'AI 分类']) {
+    await batchActions.getByText('已选 0 项', { exact: true }).waitFor()
+    for (const name of ['匹配歌曲资料', '读取文件标签', '深入读取标签', 'AI 分类']) {
       assert.equal(await batchActions.getByRole('button', { name, exact: true }).isDisabled(), true)
     }
   } finally {
@@ -1470,7 +1638,7 @@ async function checkSongListPreservesSavedPage(page, origin, state) {
   state.releaseList = undefined
   await page.getByText('第三页歌曲暂不可读', { exact: true }).waitFor()
   await table.waitFor({ state: 'hidden' })
-  await batchActions.getByText('已选 0 首 · 本页', { exact: true }).waitFor()
+  await batchActions.getByText('已选 0 项', { exact: true }).waitFor()
   assert.equal(await pagination.isVisible(), true)
   assert.equal(await pagination.getByRole('button', { name: '第 3 页', exact: true }).getAttribute('aria-current'), 'page')
   await pagination.getByRole('button', { name: '上一页', exact: true }).click()
@@ -1479,8 +1647,8 @@ async function checkSongListPreservesSavedPage(page, origin, state) {
   assert.equal(state.songFilter.get('page'), '1')
   assert.equal(await savedRow.getByRole('checkbox').isChecked(), false)
 
-  await page.getByRole('button', { name: '全选本页', exact: true }).click()
-  await page.getByRole('button', { name: '深入读取文件标签', exact: true }).click()
+  await selectAll.check()
+  await batchActions.getByRole('button', { name: '深入读取标签', exact: true }).click()
   const extraction = page.getByRole('dialog', { name: '深入读取文件标签' })
   await extraction.getByText(/选中的 2 首歌曲/).waitFor()
   await page.evaluate(() => { window.location.hash = '#/library/songs?lens=songs&sourceId=smoke-source&page=3' })
@@ -1491,16 +1659,15 @@ async function checkSongListPreservesSavedPage(page, origin, state) {
   await extraction.getByRole('button', { name: '加入提取队列', exact: true }).click()
   assert.deepEqual((await accepted).request().postDataJSON(), { songIds: [songId, 'neighbor-song'], deep: true })
   await page.getByText('已提交 2 首文件标签读取任务', { exact: true }).waitFor()
-  await page.getByText('已选 0 首 · 本页', { exact: true }).waitFor()
+  await batchActions.getByText('已选 0 项', { exact: true }).waitFor()
 
-  const newSelection = page.getByRole('region', { name: '歌曲批量操作' })
-  await newSelection.getByRole('button', { name: '全选本页', exact: true }).click()
+  await selectAll.check()
   const extractionGate = Promise.withResolvers()
   state.extractionGate = extractionGate.promise
   state.extractionError = '文件标签队列暂不可用'
   try {
-    await newSelection.getByRole('button', { name: '读取文件标签', exact: true }).click()
-    await newSelection.getByRole('button', { name: '取消', exact: true }).click()
+    await batchActions.getByRole('button', { name: '读取文件标签', exact: true }).click()
+    await batchActions.getByRole('button', { name: '退出批量', exact: true }).click()
   } finally {
     extractionGate.resolve()
   }
@@ -1699,6 +1866,8 @@ async function checkHls(page, origin, state) {
   const target = `${origin}/admin/#/library/songs?lens=songs`
   if (page.url() === target) await page.reload()
   else await page.goto(target)
+  await page.getByRole('button', { name: '封面浏览', exact: true }).click()
+  await page.getByRole('article').filter({ hasText: 'HLS 双音轨验收' }).hover()
   await page.getByRole('button', { name: '播放 HLS 双音轨验收' }).click()
   const dialog = page.getByRole('dialog', { name: 'HLS 双音轨验收' })
   await dialog.getByRole('button', { name: '播放', exact: true }).click()
@@ -1733,7 +1902,7 @@ async function checkAdminNavigation(page, origin) {
   const primary = page.getByRole('navigation', { name: '主导航', exact: true })
   const tools = page.getByRole('navigation', { name: '主要功能', exact: true })
   const settingsTabs = page.getByRole('navigation', { name: '设置分区', exact: true })
-  for (const width of [1101, 1100, 1279, 1280, 320, 760, 761, 900, 901]) {
+  for (const width of [1101, 1100, 1279, 1280, 320, 375, 760, 761, 900, 901]) {
     await page.setViewportSize({ width, height: 900 })
     assert.equal(await globalSearch.isVisible(), width > 1100, `Global search at ${width}px`)
     assert.equal(await primary.isVisible(), width > 900, `Primary navigation at ${width}px`)
@@ -1748,6 +1917,19 @@ async function checkAdminNavigation(page, origin) {
     assert.equal(await settingsTabs.evaluate(nav => nav.scrollWidth <= nav.clientWidth), true, `Settings links should fit at ${width}px`)
   }
   await page.setViewportSize({ width: 1180, height: 900 })
+  const topHeader = tools.locator('xpath=ancestor::header')
+  const topHeight = (await topHeader.boundingBox()).height
+  assert.equal(topHeight, 64)
+  assert.equal((await globalSearch.boundingBox()).height, 36)
+  const toolHeights = await tools.getByRole('link').evaluateAll(links => links.map(link => link.getBoundingClientRect().height))
+  assert.deepEqual(toolHeights, [36, 36, 36])
+  const subnav = await settingsTabs.locator('[aria-current="page"]').evaluate(link => {
+    const style = getComputedStyle(link)
+    return { height: link.getBoundingClientRect().height, line: style.borderBottomWidth, color: style.borderBottomColor, text: style.color }
+  })
+  assert.equal(subnav.height, 44)
+  assert.equal(subnav.line, '2px')
+  assert.equal(subnav.color, subnav.text)
   await globalSearch.fill('横屏搜索')
   await globalSearch.press('Enter')
   await eventually('Submitting global search should open the song lens with the search term', () => {
@@ -1848,7 +2030,7 @@ async function checkAdminNavigation(page, origin) {
   await accountSettings.and(focused).waitFor()
   await page.keyboard.press('Tab')
   await signOut.waitFor({ state: 'hidden', timeout: 2000 })
-  await nav.and(focused).waitFor()
+  await page.locator('#main-content :focus').waitFor()
   await accountMenu.press('ArrowDown')
   await accountSettings.and(focused).waitFor()
   await page.keyboard.press('Shift+Tab')

@@ -555,7 +555,8 @@ try {
   await button('继续读取搜索结果').click()
   await page.getByText('雨天', { exact: true }).waitFor()
   await page.getByText('下一页歌曲', { exact: true }).waitFor()
-  assert.deepEqual(fixture.searches.map(({ platform, page }) => [platform, page]), [['wy', 1], ['tx', 1], ['wy', 2], ['tx', 1]])
+  assert.deepEqual(fixture.searches.slice(0, 2).map(({ platform, page }) => `${platform}:${page}`).sort(), ['tx:1', 'wy:1'])
+  assert.deepEqual(fixture.searches.slice(2).map(({ platform, page }) => `${platform}:${page}`).sort(), ['tx:1', 'wy:2'])
   fixture.targetPath = undefined
   await button('刷新状态').click()
   await page.getByText('/verified-downloads', { exact: true }).waitFor()

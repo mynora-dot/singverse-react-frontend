@@ -4,7 +4,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { AdminPage, StatusDot } from '@/components/admin'
-import { PageHeader } from '@/components/ui/page-header'
+import { PageActions } from '@/components/ui/page-header'
 import type { Batch, Node } from './api'
 import { BatchConfirmation } from './batch-dialogs'
 import { BatchesTab } from './batches-tab'
@@ -201,14 +201,15 @@ export function AudioProcessingView() {
 
   if (requestedTab === 'setup') return <Navigate to={setupPath} replace />
   const backends = node?.backends ?? []
-  return <AdminPage className="gap-2 sm:gap-2">
-    <PageHeader title="原唱与伴奏" actions={<Environment node={node} nodeError={nodeError} />} />
+  return <AdminPage>
+    <PageActions title="原唱与伴奏" className="border-b border-border" context={<div role="tablist" aria-label="原唱与伴奏功能" className="flex min-w-0 flex-wrap gap-x-3 sm:gap-x-4">{tabs.map((item, index) => {
+      const count = item.id === 'tasks' ? activeBatches : item.id === 'recognition' ? activeRecognitions : 0
+      return <button key={item.id} ref={element => { if (element) tabButtons.current.set(item.id, element); else tabButtons.current.delete(item.id) }} type="button" role="tab" id={'audio-tab-' + item.id} aria-selected={tab === item.id} aria-controls={'audio-panel-' + item.id} tabIndex={tab === item.id ? 0 : -1}
+        className={group + ' min-h-9 border-b-2 border-transparent px-1 text-sm text-muted-foreground aria-selected:border-primary aria-selected:font-semibold aria-selected:text-primary'} onKeyDown={event => handleKey(event, index)} onClick={() => switchTab(item.id)}>{item.name}{count > 0 && <Badge aria-label={count + ' 个进行中'} variant="secondary">{count}</Badge>}</button>
+    })}</div>}>
+      <Environment node={node} nodeError={nodeError} />
+    </PageActions>
     <div className="grid min-w-0 gap-1">
-        <div role="tablist" aria-label="原唱与伴奏功能" className="flex flex-wrap gap-x-3 border-b border-border sm:gap-x-4">{tabs.map((item, index) => {
-          const count = item.id === 'tasks' ? activeBatches : item.id === 'recognition' ? activeRecognitions : 0
-          return <button key={item.id} ref={element => { if (element) tabButtons.current.set(item.id, element); else tabButtons.current.delete(item.id) }} type="button" role="tab" id={'audio-tab-' + item.id} aria-selected={tab === item.id} aria-controls={'audio-panel-' + item.id} tabIndex={tab === item.id ? 0 : -1}
-            className={group + ' min-h-8 border-b-2 border-transparent px-1 text-sm text-muted-foreground aria-selected:border-primary aria-selected:font-semibold aria-selected:text-primary'} onKeyDown={event => handleKey(event, index)} onClick={() => switchTab(item.id)}>{item.name}{count > 0 && <Badge aria-label={count + ' 个进行中'} variant="secondary">{count}</Badge>}</button>
-        })}</div>
         {!preview && <ErrorNotice error={error} retry={reload} />}
         <div id="audio-panel-songs" role="tabpanel" hidden={tab !== 'songs'} aria-labelledby="audio-tab-songs">
           <SongsTab visible={tab === 'songs'} songId={songId} readiness={modelReadiness} backends={backends} separation={node?.separation} fastReady={node?.fastClassifier?.ready}

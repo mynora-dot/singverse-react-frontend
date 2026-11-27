@@ -4,9 +4,10 @@ import { Link, useLocation, useNavigate, useNavigation } from 'react-router'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { AdminPage, DataPanel, DataToolbar, SearchToolbar, StatusStrip } from '@/components/admin'
-import { PageHeader } from '@/components/ui/page-header'
+import { PageActions } from '@/components/ui/page-header'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { NumberedPages } from '../classification/numbered-pages'
+import { Switch } from '@/components/ui/switch'
+import { NumberedPages } from '@/components/admin/numbered-pages'
 import { media, type MediaSource } from '../media-library/api'
 import { musicPlatformSettings } from '../music-platforms/api'
 import { SongReviewDialog } from '../song-review'
@@ -17,6 +18,7 @@ import { BatchSongTable } from './batch-table'
 const basePath = '/library/songs/metadata'
 const validStatuses = new Set(['APPLIED', ...Object.keys(itemStatusNames)])
 const sortOptions = ['DEFAULT', 'TITLE', 'SCORE_DESC', 'UPDATED_DESC']
+const percent = new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFractionDigits: 4 })
 const batchNames: Record<string, string> = { RUNNING: '正在匹配', PAUSED: '已暂停', COMPLETED: '匹配完成', CANCELLED: '已终止' }
 const statusValue = (value?: string) => value && validStatuses.has(value) ? value : ''
 function routeParameter(query: URLSearchParams, name: string) {
@@ -90,6 +92,7 @@ export function MetadataBatchesView() {
   const [sourceAttempt, setSourceAttempt] = useState(0)
   const [sourceId, setSourceId] = useState('')
   const [startScope, setStartScope] = useState<'source' | 'selected'>('source')
+  const [startAutoApply, setStartAutoApply] = useState(true)
   const [startOpen, setStartOpen] = useState(false)
   const [confirmation, setConfirmation] = useState<Confirm>()
   const [reviewItem, setReviewItem] = useState<MetadataItem>()
@@ -123,6 +126,7 @@ export function MetadataBatchesView() {
   const retryReason = batch?.status === 'CANCELLED' ? '已终止批次不能重试，请新建批次' : !configured ? '请到设置 → 音乐平台启用查询' : ''
   const startReason = !config ? '请先成功读取并保存平台设置' : activeBatch ? '已有运行或暂停的批次，请先完成或终止' : !configured ? '请到设置 → 音乐平台启用并选择平台' : ''
   const settingsSummary = config?.enabled ? config.providers.map(provider => providerNames[provider]).join('、') || '尚未选择平台' : '平台查询未启用'
+  const thresholdLabel = percent.format(config?.threshold ?? metadataDefaults.threshold)
   const intervalSummary = `${config?.minIntervalSeconds ?? metadataDefaults.minIntervalSeconds}～${config?.maxIntervalSeconds ?? metadataDefaults.maxIntervalSeconds} 秒`
   const reviewOpen = !!reviewItem
 
@@ -306,6 +310,7 @@ export function MetadataBatchesView() {
     if (!canStart) return
     setActionError('')
     setStartScope(selectedIds.length && !sourceId ? 'selected' : 'source')
+    setStartAutoApply(true)
     setStartOpen(true)
   }
   async function action(
@@ -360,7 +365,8 @@ export function MetadataBatchesView() {
   function start() {
     const all = startScope === 'source'
     if (!canStart || (all ? !!sourceId && !selectedSource : !selectedIds.length)) return
-    void action(signal => metadataBatches.start(all, all ? [] : selectedIds, all ? sourceId : '', signal), result => {
+    const input = { all, songIds: all ? [] : selectedIds, sourceId: all && sourceId ? sourceId : undefined, autoApply: startAutoApply }
+    void action(signal => metadataBatches.start(input, signal), result => {
       setKeyword('')
       setStartOpen(false)
       const params = new URLSearchParams({ batch: result.id })
@@ -408,10 +414,14 @@ export function MetadataBatchesView() {
     void navigate('/library/songs?' + params)
   }
 
-  const primary = [{ status: '', label: '全部', value: batch?.total }, { status: 'REVIEW', label: '待审核', value: batch?.review }, { status: 'APPLIED', label: '已应用', value: batch?.applied }, { status: 'FAILED', label: '失败', value: batch?.failed }]
+  const primary = [
+    { status: '', label: '全部', value: batch?.total }, { status: 'REVIEW', label: '待审核', value: batch?.review },
+    { status: 'APPLIED', label: '已应用', value: batch?.applied }, { status: 'SKIPPED_EXISTING', label: '已跳过', value: batch?.skippedExisting },
+    { status: 'FAILED', label: '失败', value: batch?.failed },
+  ]
   const extras = [
     { status: 'PENDING', label: batch?.status === 'CANCELLED' ? '终止未处理' : '待处理', value: batch?.pending },
-    { status: 'PROCESSING', label: '处理中', value: batch?.processing }, { status: 'SKIPPED_EXISTING', label: '已跳过', value: batch?.skippedExisting },
+    { status: 'PROCESSING', label: '处理中', value: batch?.processing },
     { status: 'AUTO_APPLIED', label: '已自动应用' }, { status: 'MANUAL_APPLIED', label: '已确认应用' },
   ]
   const extraStatus = primary.some(entry => entry.status === status) ? '' : status
@@ -420,19 +430,21 @@ export function MetadataBatchesView() {
     : q ? '未找到歌曲' : status === 'REVIEW' ? '当前没有待审核歌曲' : status === 'FAILED' ? '没有匹配失败的歌曲' : '当前状态下没有歌曲'
   const controlDialog = confirmation?.type === 'cancel'
     ? { title: '终止批次', message: '终止后，未处理歌曲不再继续，不能恢复或重试本批次；已获取候选保留，已完成的歌曲资料写入不会自动撤销。在途平台请求可能仍需结束。之后可新建批次。', agree: '终止批次', decline: '继续处理' }
-    : confirmation?.type === 'retry' ? { title: '重新匹配', message: '重新匹配不是人工确认，但本批次已启用自动写入；匹配仍遵循本批次快照及当前全局开关/阈值限制。', agree: '按现有规则匹配', decline: '取消' }
+    : confirmation?.type === 'retry' ? { title: '重新匹配', message: '本批次已启用自动写入。重新匹配会检查当前应用条件，达到阈值的第一项候选可自动应用。', agree: '按现有规则匹配', decline: '取消' }
       : confirmation?.type === 'reason' ? {
           title: confirmation.item.status === 'FAILED' ? '失败原因' : '处理结果', agree: '知道了',
-          message: confirmation.item.error || (confirmation.item.status === 'SKIPPED_EXISTING' ? '已有确认歌曲资料且文件未变化，本批次保留原结果。' : confirmation.item.status === 'AUTO_APPLIED' ? '本批次已按自动写入条件完成应用。具体当前字段可在歌曲详情查看。' : '该项已确认或在查询期间获得确认，已有歌曲资料保留。具体字段可在歌曲详情查看。'),
+          message: confirmation.item.error || (confirmation.item.status === 'SKIPPED_EXISTING' ? '歌曲已有应用结果，本批次保留原资料。' : confirmation.item.status === 'AUTO_APPLIED' ? '本批次已按自动写入条件完成应用。具体当前字段可在歌曲详情查看。' : '该项已确认或在查询期间获得确认，已有歌曲资料保留。具体字段可在歌曲详情查看。'),
         } : undefined
 
-  return <AdminPage className="gap-2.5 sm:gap-3">
-    <PageHeader title="歌曲信息" className="items-center" actions={<Button type="button" size="sm" className="[@media(pointer:coarse)]:h-9" disabled={!canStart} title={startReason} onClick={openStart}><Play aria-hidden="true" />开始匹配</Button>} />
+  return <AdminPage>
+    <PageActions title="歌曲信息">
+      <Button type="button" size="sm" className="[@media(pointer:coarse)]:h-9" disabled={!canStart} title={startReason} onClick={openStart}><Play aria-hidden="true" />开始匹配</Button>
+    </PageActions>
     <StatusStrip aria-label="匹配配置" className="min-h-10 px-2.5 py-1 [&>div:first-child]:w-full [&>div:first-child]:gap-x-1.5 sm:[&>div:first-child]:gap-x-3">
       {selectionPreview ? <div className={group}><span className={muted}>下一次匹配范围</span><strong>曲库所选 {selectedIds.length} 首歌曲</strong><Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => { setSourceId(''); updateRoute({ songIds: undefined }) }}>改为选择来源</Button></div>
         : <label className="flex min-w-0 items-center gap-1.5 text-xs sm:text-sm"><span className="sr-only shrink-0 sm:not-sr-only">下一次匹配范围</span><select className="min-h-8 w-26 min-w-0 rounded-md border border-border bg-card px-1.5 text-xs sm:w-48 sm:px-2 sm:text-sm" aria-label="匹配歌曲来源" title="用于下一次匹配，不改变当前批次" value={sourceId} disabled={sourceLoading || busy} onChange={event => setSourceId(event.target.value)}><option value="">全部媒体来源</option>{sources.map(source => <option key={source.id} value={source.id}>{source.name}</option>)}</select></label>}
       <Button asChild variant="ghost" size="sm" className="h-8 gap-1 px-1.5 text-xs [@media(pointer:coarse)]:h-8 sm:px-2 sm:text-sm"><Link title={settingsSummary + '，间隔 ' + intervalSummary} to={'/system/music-platforms?' + new URLSearchParams({ returnTo: location.pathname + location.search + location.hash })}><Settings className="hidden sm:block" aria-hidden="true" />{config ? config.enabled ? `已启用 ${config.providers.length} 个平台` : '平台未启用' : '音乐平台设置'}<ArrowRight className="size-3" aria-hidden="true" /></Link></Button>
-      {config && <span className="text-xs text-muted-foreground sm:text-sm"><span className="hidden sm:inline">全局</span>自动写入 <strong>{config.autoApply ? '已开启' : '已关闭'}</strong></span>}
+      {config && <span className="text-xs text-muted-foreground sm:text-sm">匹配阈值 <strong>{thresholdLabel}</strong></span>}
     </StatusStrip>
     {configError && <ReadError error={configError} action="重新读取配置" retry={retryConfiguration} />}
     {actionError && !startOpen && <ReadError error={actionError} />}
@@ -500,11 +512,17 @@ export function MetadataBatchesView() {
         {actionError && <ReadError error={actionError} />}
         <fieldset className="grid gap-2" disabled={busy}>
           <legend className="sr-only">匹配范围</legend>
-          <label className="flex items-center gap-2 rounded-lg border border-border p-3"><input type="radio" className="accent-primary" name="scope" value="source" checked={startScope === 'source'} onChange={() => setStartScope('source')} /><span><strong>{selectedSource?.name || '全部媒体来源'}</strong><small className={muted + ' block'}>已有有效确认结果会自动跳过。</small></span></label>
+          <label className="flex items-center gap-2 rounded-lg border border-border p-3"><input type="radio" className="accent-primary" name="scope" value="source" checked={startScope === 'source'} onChange={() => setStartScope('source')} /><strong>{selectedSource?.name || '全部媒体来源'}</strong></label>
           {!!selectedIds.length && !sourceId && <label className="flex items-center gap-2 rounded-lg border border-border p-3"><input type="radio" className="accent-primary" name="scope" value="selected" checked={startScope === 'selected'} onChange={() => setStartScope('selected')} /><strong>从曲库选择的 {selectedIds.length} 首歌曲</strong></label>}
         </fieldset>
         <p className={muted}>查询平台：{settingsSummary}</p>
-        <p className={muted}>{config?.autoApply ? '全局自动写入已开启。最高候选达到有效阈值且无相近候选时才自动写入；同分、相近候选及其他结果等待人工确认。' : '自动写入已关闭。匹配完成后，候选均等待人工审核。'}</p>
+        <div className="grid gap-1">
+          <div className="flex items-center justify-between gap-3">
+            <label htmlFor="batch-auto-apply">自动应用高相似度候选</label>
+            <Switch id="batch-auto-apply" aria-describedby="batch-auto-apply-help" checked={startAutoApply} disabled={busy} onChange={event => setStartAutoApply(event.target.checked)} />
+          </div>
+          <p id="batch-auto-apply-help" className={muted}>{startAutoApply ? `第一项候选达到 ${thresholdLabel} 相似度时直接应用，其余结果可审核。` : '匹配完成后可在审核时确认应用。'} 已应用的歌曲会跳过。</p>
+        </div>
         <p className={muted}>查询间隔 {intervalSummary}。歌名与歌手将发送至启用的平台。匹配不会修改媒体文件。</p>
       </DialogContent>
     </Dialog>

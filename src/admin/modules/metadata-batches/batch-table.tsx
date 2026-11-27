@@ -1,5 +1,6 @@
 import { Headphones, Search } from 'lucide-react'
 import { useState } from 'react'
+import { WorkbenchTable } from '@/components/admin/workbench-table'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { providerNames } from '../music-platforms/api'
@@ -21,7 +22,7 @@ function Candidate({ item, batch }: { item: MetadataItem; batch: MetadataBatch }
   const note = item.status === 'PENDING' ? (batch.status === 'CANCELLED' ? '终止后不再处理' : '等待平台查询') : item.status === 'PROCESSING' ? '正在查询平台，请稍候' : item.status === 'SKIPPED_EXISTING' ? '保留已有确认结果' : item.status === 'FAILED' ? item.error || '匹配失败，请查看原因后重试' : '没有找到候选，可重新匹配或手工处理'
   return (
     <div className="grid gap-0.5">
-      <span className={muted + ' lg:hidden'}>匹配候选</span>
+      <span className={muted + ' md:hidden'}>匹配候选</span>
       {candidate ? (
         <>
           <strong className={item.status === 'REVIEW' ? 'text-primary' : undefined}>{candidate.track.title}</strong>
@@ -29,7 +30,7 @@ function Candidate({ item, batch }: { item: MetadataItem; batch: MetadataBatch }
           <small className={muted}>{providerNames[candidate.track.provider]}{candidate.track.releaseDate && ' · ' + candidate.track.releaseDate}</small>
           {item.status === 'REVIEW' && (risk !== 'HIGH'
             ? <small className="text-xs text-destructive">{risk === 'NONE' ? '未找到可信匹配，低分候选仅供核对' : '未达到高相似度阈值，请核对版本和歌手'}</small>
-            : item.candidates[1] && candidate.score - item.candidates[1].score < .08 && <small className={muted}>多个接近候选，请核对版本</small>)}
+            : item.candidates.length > 1 && <small className={muted}>审核时默认选中第一项</small>)}
           {item.error?.includes('部分平台失败') && <small className="text-xs text-destructive">{item.error}</small>}
         </>
       ) : <small className={muted}>{note}</small>}
@@ -65,17 +66,20 @@ export function BatchSongTable({ batch, operations, emptyTitle, reset, resetDisa
   batch: MetadataBatch; operations: Operations; emptyTitle: string; reset: () => void; resetDisabled: boolean
 }) {
   if (!batch.items.length) return <div className="grid justify-items-center gap-3 px-4 py-8 text-center" role="status"><Search className="size-6 text-muted-foreground" aria-hidden="true" /><h2 className="font-semibold">{emptyTitle}</h2><Button type="button" variant="outline" disabled={resetDisabled} onClick={reset}>查看全部歌曲</Button></div>
-  return <table className="w-full border-collapse text-left text-sm" role="table" aria-label="歌曲资料与匹配候选">
-    <thead className="sr-only bg-muted/70 text-xs text-muted-foreground lg:not-sr-only" role="rowgroup"><tr role="row">{['#', '原始入库信息', '匹配候选 / 处理说明', '状态', '相似度', '操作'].map(label => <th scope="col" key={label} className="px-3 py-1 font-medium">{label}</th>)}</tr></thead>
-    <tbody role="rowgroup" className="divide-y divide-border">{batch.items.map((item, index) => (
-      <tr key={item.id} data-song-id={item.songId} role="row" className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 px-3 py-2 wrap-anywhere hover:bg-muted/40 lg:table-row">
-        <td role="cell" className="sr-only text-muted-foreground tabular-nums lg:not-sr-only lg:px-3 lg:py-2">{batch.page * batch.size + index + 1}</td>
-        <td role="cell" className="lg:px-3 lg:py-2"><div className="flex min-w-0 items-center gap-2"><Cover key={`${item.songId}:${Boolean(item.coverAvailable)}:${item.updatedAt}`} item={item} /><div className="min-w-0 wrap-anywhere"><strong className="text-[15px] sm:text-base">{item.title || '未识别歌名'}</strong><small className={muted + ' block'}>{item.artists.join('、') || '未知歌手'}</small></div></div></td>
-        <td role="cell" className="col-span-2 border-l-2 border-border px-2 py-1 lg:border-0 lg:px-3 lg:py-2"><Candidate item={item} batch={batch} /></td>
-        <td role="cell" className="col-start-2 row-start-1 self-start lg:px-3 lg:py-2"><Badge variant={applied(item) ? 'success' : item.status === 'FAILED' ? 'destructive' : item.status === 'REVIEW' ? 'warning' : 'secondary'}>{itemLabel(item, batch.threshold, batch.status === 'CANCELLED')}</Badge></td>
-        <td role="cell" className="self-center text-muted-foreground tabular-nums lg:px-3 lg:py-2"><span className="lg:hidden">相似度 </span>{item.candidates[0] ? Math.round(item.candidates[0].score * 100) + '%' : '—'}</td>
-        <td role="cell" className="col-span-2 lg:px-3 lg:py-2"><div className="flex flex-wrap gap-1"><Actions item={item} batch={batch} operations={operations} /></div></td>
-      </tr>
-    ))}</tbody>
-  </table>
+  return <WorkbenchTable label="歌曲资料与匹配候选" className="sv-table--two-column" stacked dataSource={batch.items} rowKey="id"
+    onRow={item => ({ className: 'wrap-anywhere', 'data-song-id': item.songId })} columns={[
+      { key: 'index', title: '#', width: 60, className: 'sv-table-desktop-cell text-muted-foreground tabular-nums', render: (_, __, index) => batch.page * batch.size + index + 1 },
+      { key: 'song', title: '原始入库信息', render: (_, item) => <div className="flex min-w-0 items-center gap-2">
+        <Cover key={`${item.songId}:${Boolean(item.coverAvailable)}:${item.updatedAt}`} item={item} />
+        <div className="min-w-0"><strong className="text-[15px] sm:text-base">{item.title || '未识别歌名'}</strong><small className={muted + ' block'}>{item.artists.join('、') || '未知歌手'}</small></div>
+      </div> },
+      { key: 'candidate', title: '匹配候选 / 处理说明', className: 'col-span-2', render: (_, item) => <Candidate item={item} batch={batch} /> },
+      { key: 'status', title: '状态', width: 110, className: 'col-start-2 row-start-1 justify-self-end', render: (_, item) => (
+        <Badge variant={applied(item) ? 'success' : item.status === 'FAILED' ? 'destructive' : item.status === 'REVIEW' ? 'warning' : 'secondary'}>{itemLabel(item, batch.threshold, batch.status === 'CANCELLED')}</Badge>
+      ) },
+      { key: 'score', title: '相似度', width: 76, className: 'text-muted-foreground tabular-nums', render: (_, item) => <>
+        <span className="md:hidden">相似度 </span>{item.candidates[0] ? Math.round(item.candidates[0].score * 100) + '%' : '—'}
+      </> },
+      { key: 'actions', title: '操作', className: 'col-span-2', render: (_, item) => <div className="flex flex-wrap gap-1"><Actions item={item} batch={batch} operations={operations} /></div> },
+    ]} />
 }

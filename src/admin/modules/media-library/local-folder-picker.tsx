@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { media } from './api'
 import type { DirectoryLocation, DirectoryPage, MediaSource } from './types'
+import { TextInput, WorkbenchForm } from '@/components/workbench/fields'
 
 const field = 'min-h-11 min-w-0 rounded-md border border-border bg-background px-3 text-sm'
 const clearButton = 'absolute top-0 right-0 size-11'
@@ -157,7 +158,7 @@ export function LocalFolderPicker({ initialPath, sources, download, onSelect, on
           </>}
         </section>
         <div className="grid min-w-0 gap-3">
-          <form className="grid gap-2" aria-label="跳转文件夹" onSubmit={event => {
+          <WorkbenchForm className="grid gap-2" aria-label="跳转文件夹" onSubmit={event => {
             event.preventDefault()
             if (!pathInput.trim()) setError('请输入后端可访问的绝对路径，例如 /media/歌曲')
             else void browse(pathInput.trim())
@@ -165,14 +166,14 @@ export function LocalFolderPicker({ initialPath, sources, download, onSelect, on
             <label className="text-sm" htmlFor="local-folder-path">目录路径</label>
             <div className="flex gap-2">
               <div className="relative min-w-0 flex-1">
-                <input ref={pathField} id="local-folder-path" className={field + ' w-full pr-11'} value={pathInput} maxLength={2048}
+                <TextInput ref={pathField} id="local-folder-path" className={field + ' w-full pr-11'} value={pathInput} maxLength={2048}
                   placeholder="输入完整路径，例如 /media/歌曲" onChange={event => editPath(event.currentTarget.value)} />
                 {pathInput && <Button type="button" variant="ghost" size="icon" aria-label="清除目录路径" className={clearButton}
                   onClick={() => { editPath(''); pathField.current?.focus() }}><X aria-hidden="true" /></Button>}
               </div>
               <Button variant="outline" type="submit">前往</Button>
             </div>
-          </form>
+          </WorkbenchForm>
           <div className="flex items-center justify-between gap-2">
             <Button variant="outline" size="icon" aria-label="返回上一级" disabled={!directory || directory.parent === null || loading}
               onClick={() => { void browse(directory?.parent ?? '') }}><ArrowLeft aria-hidden="true" /></Button>
@@ -192,7 +193,7 @@ export function LocalFolderPicker({ initialPath, sources, download, onSelect, on
             <span>{current ? '子文件夹' : '文件系统'}</span>
             {current && <div className="relative min-w-0">
               <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <input ref={filterField} className={field + ' w-full pr-11 pl-9'} value={filter} maxLength={100} aria-label="筛选文件夹" placeholder="按文件夹名称筛选"
+              <TextInput ref={filterField} className={field + ' w-full pr-11 pl-9'} value={filter} maxLength={100} aria-label="筛选文件夹" placeholder="按文件夹名称筛选"
                 onChange={event => changeFilter(event.currentTarget.value)} />
               {filter && <Button type="button" variant="ghost" size="icon" aria-label="清除文件夹筛选" className={clearButton}
                 onClick={() => { changeFilter(''); filterField.current?.focus() }}><X aria-hidden="true" /></Button>}

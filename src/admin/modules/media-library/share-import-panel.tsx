@@ -6,6 +6,7 @@ import { mediaVerification, shareImports, validateSharePackage, type ImportApply
 import type { EmbeddedSummary } from './embedded-metadata'
 import type { MediaSource } from './types'
 import { displayWebDavLocation } from './webdav-location'
+import { TextInput } from '@/components/workbench/fields'
 
 const stageNames: Record<string, string> = {
   PARSING: '正在解析资料包', PREVIEW: '请核对自己的媒体目录', QUEUED: '等待导入', RUNNING: '正在保存歌曲资料',
@@ -325,8 +326,8 @@ export function ShareImportPanel({ source, jobId, summary, activity, loadJobs, o
         </li>)}</ul>
         <details className="w-full"><summary>目录前缀</summary>
           <div className="grid justify-items-start gap-2 pt-2">
-            <label className="grid w-full">移除包内前缀<input className={field} value={remove} onChange={event => setRemove(event.currentTarget.value)} placeholder="如 原曲库/华语，不填表示保留" /></label>
-            <label className="grid w-full">添加自己的目录前缀<input className={field} value={add} onChange={event => setAdd(event.currentTarget.value)} placeholder="如 KTV/华语，不填表示不添加" /></label>
+            <label className="grid w-full">移除包内前缀<TextInput className={field} value={remove} onChange={event => setRemove(event.currentTarget.value)} placeholder="如 原曲库/华语，不填表示保留" /></label>
+            <label className="grid w-full">添加自己的目录前缀<TextInput className={field} value={add} onChange={event => setAdd(event.currentTarget.value)} placeholder="如 KTV/华语，不填表示不添加" /></label>
             <Button variant="outline" disabled={busy} onClick={updateMapping}>更新路径预览</Button>
           </div>
         </details>

@@ -1,10 +1,13 @@
 import { ArrowLeft, FileText, RefreshCw } from 'lucide-react'
+import type { TableColumnsType } from 'antd'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { DataPanel, DataToolbar } from '@/components/admin'
+import { MobileCellLabel, WorkbenchTable } from '@/components/admin/workbench-table'
 import { PageHeader } from '@/components/ui/page-header'
+import { NumberedPages } from '@/components/admin/numbered-pages'
 import type { BackgroundTask, ChildPage, ItemPage } from './api'
 import { compactTaskName, countNames, date, failureGuidance, failureText, frameProgress, itemStatusNames, progressText, skipReasons, stageName, statistics, statusNames, typeNames, unsuccessful } from './presentation'
 import { TaskProgressOverview, TaskStatus } from './progress'
@@ -14,9 +17,6 @@ const selectClass = 'min-h-11 max-w-full rounded-md border border-input bg-card 
 const panelHeading = 'font-semibold'
 const surface = 'grid min-w-0 gap-2.5 rounded-[0.625rem] border border-border bg-card px-3 py-2.5 sm:px-4'
 const caption = 'block wrap-anywhere text-xs text-muted-foreground'
-const entryRow = 'grid gap-1.5 px-3 py-2.5 hover:bg-muted/40 md:table-row'
-const resultLabels = ['歌曲 / 条目', '状态', '说明'] as const
-const childLabels = ['具体任务 / 歌曲', '状态', '当前阶段与进度', '说明'] as const
 
 export interface TaskDetail {
   task: BackgroundTask
@@ -47,50 +47,30 @@ export function TaskPagination({ page, total, onChange }: { page: number; total:
   if (lastPage <= 1) return null
 
   const currentPage = page + 1
-  const jump = 5
-  const start = Math.max(2, Math.min(currentPage - 2, lastPage - jump))
-  const middle = Array.from({ length: Math.min(jump, lastPage - start) }, (_, index) => start + index)
-  const visible = [1, ...middle, lastPage]
 
   return (
     <nav className="flex flex-wrap items-center justify-end gap-2 text-sm text-muted-foreground" aria-label="任务分页">
       <Button type="button" variant="outline" size="sm" disabled={page === 0} onClick={() => onChange(page - 1)}>上一页</Button>
-      <span className="inline-flex flex-wrap items-center gap-0.5 tabular-nums">
-        {visible.map((number, index) => {
-          const hasGap = index > 0 && number - visible[index - 1]! > 1
-          const jumpsBack = index === 1
-          return <span key={number} className="inline-flex items-center gap-0.5">
-            {hasGap && <Button type="button" size="sm" variant="ghost" className="min-w-8 px-2" aria-label={jumpsBack ? '向前跳 5 页' : '向后跳 5 页'}
-              onClick={() => onChange(jumpsBack ? Math.max(0, page - jump) : Math.min(lastPage - 1, page + jump))}>…</Button>}
-            <Button type="button" size="sm" variant={currentPage === number ? 'secondary' : 'ghost'} className="min-w-8 px-2"
-              aria-label={`第 ${number} 页`} aria-current={currentPage === number ? 'page' : undefined}
-              onClick={() => { if (currentPage !== number) onChange(number - 1) }}>{number}</Button>
-          </span>
-        })}
-      </span>
+      <NumberedPages page={currentPage} pages={lastPage} loading={false} jump={5} onPage={next => onChange(next - 1)} />
       <Button type="button" variant="outline" size="sm" disabled={currentPage >= lastPage} onClick={() => onChange(page + 1)}>下一页</Button>
     </nav>
   )
 }
 
-function EntryTable({ labels, children }: { labels: readonly string[]; children: ReactNode }) {
-  const columnWidths = labels.length === 3
-    ? ['md:w-[32%]', 'md:w-32 md:whitespace-nowrap', 'md:w-auto']
-    : ['md:w-[30%]', 'md:w-28 md:whitespace-nowrap', 'md:w-[24%]', 'md:w-auto']
-  return <table role="table" className="block w-full text-left text-sm md:table md:table-fixed">
-    <thead role="rowgroup" className="sr-only bg-muted/70 text-xs text-muted-foreground md:not-sr-only md:table-header-group">
-      <tr role="row">{labels.map((label, index) => <th key={label} scope="col" className={`px-3 py-2.5 font-medium ${columnWidths[index] ?? ''}`}>{label}</th>)}</tr>
-    </thead>
-    <tbody role="rowgroup" className="block divide-y divide-border md:table-row-group">{children}</tbody>
-  </table>
+function entryColumn<Row>(title: string, width: number | string | undefined, render: (row: Row) => ReactNode): TableColumnsType<Row>[number] {
+  return { key: title, title, width, render: (_, row) => <><MobileCellLabel>{title}</MobileCellLabel>{render(row)}</> }
 }
 
-function EntryCell({ label, className = '', children }: { label: string; className?: string; children: ReactNode }) {
-  return <td role="cell" className={`block min-w-0 wrap-anywhere md:table-cell md:px-3 md:py-2 md:align-top ${className}`}>
-    <span aria-hidden="true" className="mb-1 block text-xs text-muted-foreground md:hidden">{label}</span>
-    {children}
-  </td>
-}
+type TaskItem = ItemPage['items'][number]
+const resultColumns: TableColumnsType<TaskItem> = [
+  entryColumn('歌曲 / 条目', '32%', (item: TaskItem) => item.title || item.songId || item.id),
+  entryColumn('状态', 128, (item: TaskItem) => ['PROBING', 'PROCESSING'].includes(item.status) && item.execution?.jobState === 'QUEUED'
+    ? '排队中' : itemStatusNames[item.status] || item.status),
+  entryColumn('说明', undefined, (item: TaskItem) => <>
+    {failureText(item.message || '') || (item.execution?.stage ? stageName(item.execution.stage) : '—')}
+    {frameProgress(item.execution) && <small className={caption}>{frameProgress(item.execution)}</small>}
+  </>),
+]
 
 function TaskEntries({ detail, filters, toChild, current, loading }: {
   detail: TaskDetail; filters: Filters; toChild: (id: string) => string; current: boolean; loading: boolean
@@ -100,6 +80,20 @@ function TaskEntries({ detail, filters, toChild, current, loading }: {
   const native = task.detailMode === 'ITEMS'
   const options = Object.fromEntries(Object.entries((native ? items : children)?.counts ?? {}).map(([key, count]) => [key, `${(native ? itemStatusNames : statusNames)[key] || key}（${count}）`]))
   const total = (native ? items : children)?.totalElements ?? 0
+  const childColumns: TableColumnsType<BackgroundTask> = [
+    entryColumn('具体任务 / 歌曲', '30%', (child: BackgroundTask) => <>
+      {child.id === task.id ? child.name : <Link className="inline-flex min-h-11 items-center font-semibold text-primary hover:underline md:min-h-0" to={toChild(child.id)}>{child.name}</Link>}
+      <small className={caption}>{child.subjectName}</small><small className={caption}>{child.businessId}</small>
+    </>),
+    entryColumn('状态', 112, (child: BackgroundTask) => <>
+      <TaskStatus status={child.status} />{child.execution?.resultState === 'UNKNOWN' && <small className={caption}>识别不确定</small>}
+    </>),
+    entryColumn('当前阶段与进度', '24%', (child: BackgroundTask) => <>
+      {stageName(child.stage)}<small className={caption}>{progressText(child)}</small>
+      {frameProgress(child.execution) && <small className={caption}>{frameProgress(child.execution)}</small>}
+    </>),
+    entryColumn('说明', undefined, (child: BackgroundTask) => failureText(child.error || child.execution?.reason || '') || '—'),
+  ]
   return (
     <section className="grid min-w-0 gap-2 xl:col-span-2" aria-label={native ? '结果明细' : '任务明细'}>
       <DataToolbar actions={<>
@@ -112,32 +106,11 @@ function TaskEntries({ detail, filters, toChild, current, loading }: {
           <TaskPagination page={page} total={total} onChange={itemPage => onChange({ itemPage: itemPage ? String(itemPage) : undefined })} />
         </div>}>
         {current && (native ? (
-          items?.items.length ? <EntryTable labels={resultLabels}>
-            {items.items.map(item => (
-              <tr key={item.id} role="row" className={entryRow}>
-                <EntryCell label={resultLabels[0]}>{item.title || item.songId || item.id}</EntryCell>
-                <EntryCell label={resultLabels[1]}>{['PROBING', 'PROCESSING'].includes(item.status) && item.execution?.jobState === 'QUEUED' ? '排队中' : itemStatusNames[item.status] || item.status}</EntryCell>
-                <EntryCell label={resultLabels[2]} className="break-all">
-                  {failureText(item.message || '') || (item.execution?.stage ? stageName(item.execution.stage) : '—')}
-                  {frameProgress(item.execution) && <small className={caption}>{frameProgress(item.execution)}</small>}
-                </EntryCell>
-              </tr>
-            ))}
-          </EntryTable> : items && <p className="py-8 text-center text-sm text-muted-foreground">暂无符合条件的明细</p>
+          items?.items.length ? <WorkbenchTable label="任务结果明细" stacked tableLayout="fixed" columns={resultColumns} dataSource={items.items} rowKey="id" />
+            : items && <p className="py-8 text-center text-sm text-muted-foreground">暂无符合条件的明细</p>
         ) : (
-          children?.items.length ? <EntryTable labels={childLabels}>
-            {children.items.map(child => (
-              <tr key={child.id} role="row" className={entryRow}>
-                <EntryCell label={childLabels[0]}>
-                  {child.id === task.id ? child.name : <Link className="inline-flex min-h-11 items-center font-semibold text-primary hover:underline md:min-h-0" to={toChild(child.id)}>{child.name}</Link>}
-                  <small className={caption}>{child.subjectName}</small><small className={caption}>{child.businessId}</small>
-                </EntryCell>
-                <EntryCell label={childLabels[1]}><TaskStatus status={child.status} />{child.execution?.resultState === 'UNKNOWN' && <small className={caption}>识别不确定</small>}</EntryCell>
-                <EntryCell label={childLabels[2]}>{stageName(child.stage)}<small className={caption}>{progressText(child)}</small>{frameProgress(child.execution) && <small className={caption}>{frameProgress(child.execution)}</small>}</EntryCell>
-                <EntryCell label={childLabels[3]} className="break-all">{failureText(child.error || child.execution?.reason || '') || '—'}</EntryCell>
-              </tr>
-            ))}
-          </EntryTable> : <p className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground"><FileText className="size-4" aria-hidden="true" />{status || type ? '暂无符合条件的任务' : '尚无子任务记录'}</p>
+          children?.items.length ? <WorkbenchTable label="子任务明细" stacked tableLayout="fixed" columns={childColumns} dataSource={children.items} rowKey="id" />
+            : <p className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground"><FileText className="size-4" aria-hidden="true" />{status || type ? '暂无符合条件的任务' : '尚无子任务记录'}</p>
         ))}
       </DataPanel>
     </section>

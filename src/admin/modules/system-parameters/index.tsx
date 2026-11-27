@@ -2,15 +2,15 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import { useBeforeUnload, useBlocker, useNavigate } from 'react-router'
 import { CircleAlert, Download, Eye, EyeOff, KeyRound, ListChecks, Shield, ShieldCheck, TriangleAlert, UserRound, type LucideIcon } from 'lucide-react'
 import { AdminPage } from '@/components/admin'
-import { PageHeader } from '@/components/ui/page-header'
+import { PageActions } from '@/components/ui/page-header'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { authRequest, readAccount, sessionExpiredEvent, type Account } from '@/lib/auth'
 import { useAdminSession } from '../../admin-shell'
-import { fieldClass } from '../../password-recovery'
 import { clearPackageUploads } from '../background-tasks/package-uploads'
+import { fieldClass, TextInput, WorkbenchForm } from '@/components/workbench/fields'
 
 type Operation = 'username' | 'password' | 'setup' | 'disable' | 'recovery'
 type Setup = { secret: string; qrDataUrl: string; expiresAt: string }
@@ -45,7 +45,7 @@ function PasswordInput({ id, autoComplete, disabled, value, setValue }: {
   const Icon = visible ? EyeOff : Eye
   return (
     <div className="relative">
-      <input id={id} type={visible ? 'text' : 'password'} autoComplete={autoComplete} className={`${fieldClass} pr-12`}
+      <TextInput id={id} type={visible ? 'text' : 'password'} autoComplete={autoComplete} className={`${fieldClass} pr-12`}
         value={value} onChange={event => setValue(event.target.value)} maxLength={256} disabled={disabled} required />
       <Button type="button" variant="ghost" size="icon" disabled={disabled} className="absolute right-0 top-0"
         aria-label={visible ? '隐藏密码' : '显示密码'} aria-controls={id} aria-pressed={visible}
@@ -266,7 +266,7 @@ export function ParametersView() {
 
   return (
     <AdminPage width="narrow">
-      <PageHeader title="账号与安全" />
+      <PageActions title="账号与安全" />
       {account.defaultPassword && <Alert variant="warning"><TriangleAlert aria-hidden="true" /><AlertDescription>当前仍在使用默认密码，请及时修改并开启二次验证。</AlertDescription></Alert>}
       {refreshed?.error && <ErrorAlert message={refreshed.error} />}
       {!operation && !setup && <ErrorAlert message={error} />}
@@ -300,15 +300,15 @@ export function ParametersView() {
             <Button type="button" variant="outline" disabled={busy} onClick={() => resetForm()}>取消</Button>
             <Button type="submit" form="security-operation-form" variant={operation === 'disable' ? 'destructive' : 'default'} disabled={busy || !password}>{busy ? '正在验证…' : '确认'}</Button>
           </>}>
-          <form id="security-operation-form" className="grid gap-3" onSubmit={submit} aria-busy={busy}>
+          <WorkbenchForm id="security-operation-form" className="grid gap-3" onSubmit={submit} aria-busy={busy}>
             <div className="grid gap-1.5"><label htmlFor="security-current">当前密码</label><PasswordInput id="security-current" autoComplete="current-password" disabled={busy} value={password} setValue={setPassword} /></div>
             {account.mfaEnabled && <div className="grid gap-1.5">
               <label htmlFor="security-code">动态码 / 恢复码</label>
-              <input id="security-code" className={fieldClass} value={code} onChange={event => setCode(event.target.value)} autoComplete="one-time-code" maxLength={128} disabled={busy} />
+              <TextInput id="security-code" className={fieldClass} value={code} onChange={event => setCode(event.target.value)} autoComplete="one-time-code" maxLength={128} disabled={busy} />
             </div>}
             {operation === 'username' && <>
               <div className="grid gap-1.5"><label htmlFor="security-username">新登录账号</label>
-                <input id="security-username" className={fieldClass} value={next} onChange={event => setNext(event.target.value)} autoComplete="username" maxLength={32} disabled={busy} required />
+                <TextInput id="security-username" className={fieldClass} value={next} onChange={event => setNext(event.target.value)} autoComplete="username" maxLength={32} disabled={busy} required />
               </div>
               <p className="text-sm text-muted-foreground">3～32 个字母、数字、下划线、点或短横线，以字母、数字或下划线开头，区分大小写。修改后请用新账号重新登录。</p>
             </>}
@@ -318,7 +318,7 @@ export function ParametersView() {
             </>}
             {operation !== 'setup' && <p className="text-sm text-muted-foreground">确认后所有设备需重新登录。</p>}
             <ErrorAlert message={error} />
-          </form>
+          </WorkbenchForm>
         </DialogContent>
       </Dialog>
 
@@ -335,18 +335,18 @@ export function ParametersView() {
             <Button type="button" variant="outline" disabled={busy} onClick={cancelBinding}>取消绑定</Button>
             <Button type="submit" form="security-binding-form" disabled={busy || !bindingCode}>确认开启</Button>
           </>}>
-          {setup && <form id="security-binding-form" className="grid gap-3" onSubmit={confirmBinding} aria-busy={busy}>
+          {setup && <WorkbenchForm id="security-binding-form" className="grid gap-3" onSubmit={confirmBinding} aria-busy={busy}>
             <img src={setup.qrDataUrl} alt="认证器绑定二维码" width="176" height="176" className="rounded-xl bg-white p-2" />
             <p className="text-sm wrap-anywhere">手动密钥 <code className="font-mono text-muted-foreground">{setup.secret}</code></p>
             <div className="grid gap-1.5">
               <label htmlFor="mfa-binding-code">6 位动态码</label>
-              <input id="mfa-binding-code" ref={bindingInput} className={fieldClass} value={bindingCode} onChange={event => {
+              <TextInput id="mfa-binding-code" ref={bindingInput} className={fieldClass} value={bindingCode} onChange={event => {
                 setBindingCode(event.target.value.trim())
                 if (error === invalidBindingCode) setError('')
               }} autoComplete="one-time-code" inputMode="numeric" maxLength={6} disabled={busy} aria-invalid={error === invalidBindingCode} required />
             </div>
             <ErrorAlert message={error} />
-          </form>}
+          </WorkbenchForm>}
         </DialogContent>
       </Dialog>
 

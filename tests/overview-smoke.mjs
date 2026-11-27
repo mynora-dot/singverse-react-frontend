@@ -116,7 +116,14 @@ try {
   }
 
   await app.goto(origin + '/admin/#/overview')
-  await app.getByRole('region', { name: '曲库概览', exact: true }).waitFor({ timeout: 3000 })
+  const libraryRegion = app.getByRole('region', { name: '曲库概览', exact: true })
+  await libraryRegion.waitFor({ timeout: 3000 })
+  assert.ok(await libraryRegion.getByRole('heading', { name: '曲库概览', exact: true }).evaluate(element => element.getBoundingClientRect().height <= 1))
+  const searchBox = await libraryRegion.getByRole('search', { name: '搜索家庭曲库', exact: true }).boundingBox()
+  const refreshBox = await libraryRegion.getByRole('button', { name: '刷新曲库概览', exact: true }).boundingBox()
+  assert.ok(Math.abs(searchBox.y + searchBox.height / 2 - refreshBox.y - refreshBox.height / 2) < 1)
+  assert.equal(await app.getByText('快速检索家庭曲库', { exact: true }).count(), 0)
+  assert.equal(await app.getByText('电视大屏与手机扫码点播入口', { exact: true }).count(), 0)
   await app.getByRole('region', { name: '客厅点歌', exact: true }).getByRole('link', { name: '打开亲友点歌', exact: true }).waitFor()
   const recentRegion = app.getByRole('region', { name: '最近入库', exact: true })
   const readinessRegion = app.getByRole('region', { name: '计算与 AI 就绪状态', exact: true })

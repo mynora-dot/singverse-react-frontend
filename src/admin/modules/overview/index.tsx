@@ -16,12 +16,12 @@ import { classification } from '../classification/api'
 import { loadOverview, type AdminOverview } from './api'
 
 const shortcuts = [
-  { title: '添加来源', detail: '连接新的歌曲目录', to: '/library/media?add=LOCAL', icon: Plus },
-  { title: '扫描来源', detail: '选择要扫描的目录', to: '/library/media', icon: FolderOpen },
-  { title: '下载歌曲', detail: '搜索平台曲目', to: '/library/downloads', icon: Download },
-  { title: '创建歌单', detail: '选歌并编排顺序', to: '/library/playlists?create=1', icon: LibraryBig },
-  { title: '整理歌曲信息', detail: '匹配歌手与封面', to: '/library/songs/metadata', icon: WandSparkles },
-  { title: '原唱与伴奏', detail: '分离和处理音轨', to: '/library/audio-processing', icon: Headphones },
+  { title: '添加来源', to: '/library/media?add=LOCAL', icon: Plus },
+  { title: '扫描来源', to: '/library/media', icon: FolderOpen },
+  { title: '下载歌曲', to: '/library/downloads', icon: Download },
+  { title: '创建歌单', to: '/library/playlists?create=1', icon: LibraryBig },
+  { title: '整理歌曲信息', to: '/library/songs/metadata', icon: WandSparkles },
+  { title: '原唱与伴奏', to: '/library/audio-processing', icon: Headphones },
 ]
 
 const fmt = (value: number) => value.toLocaleString('zh-CN')
@@ -194,7 +194,7 @@ export function OverviewView() {
   }
 
   return (
-    <AdminPage className="gap-3 sm:gap-5">
+    <AdminPage>
       {overview.state === 'error' && (
         <Alert>
           <AlertTitle>{data ? '曲库概览更新失败，正在显示上次读取的结果' : '曲库概览暂时无法读取'}</AlertTitle>
@@ -203,47 +203,42 @@ export function OverviewView() {
       )}
       <div className="grid min-w-0 gap-3 md:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)]">
         <Card className="min-w-0 gap-2.5 rounded-[0.625rem] py-3 shadow-none" role="region" aria-labelledby="overview-title">
-          <CardHeader className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4">
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl" id="overview-title">曲库概览</h1>
-            <Button variant="ghost" size="sm" type="button" disabled={loading} aria-label="刷新曲库概览" onClick={refresh}>
-              <RefreshCw aria-hidden="true" className={loading ? 'motion-safe:animate-spin' : ''} />刷新
-            </Button>
-          </CardHeader>
+          <h1 className="sr-only" id="overview-title">曲库概览</h1>
           <CardContent className="min-w-0 px-3 sm:px-4">
-            <SearchToolbar searchLabel="搜索家庭曲库" label="搜索家庭曲库中的歌曲或歌手" placeholder="歌名、歌手"
-              value={search} onChange={setSearch} maxLength={500} submitLabel="搜索曲库" onSubmit={submitSearch} />
+            <SearchToolbar compact searchLabel="搜索家庭曲库" label="搜索家庭曲库中的歌曲或歌手" placeholder="歌名、歌手"
+              value={search} onChange={setSearch} maxLength={500} submitLabel="搜索曲库" onSubmit={submitSearch}
+              filters={<Button variant="outline" size="sm" type="button" disabled={loading} aria-label="刷新曲库概览" onClick={refresh}>
+                <RefreshCw aria-hidden="true" className={loading ? 'motion-safe:animate-spin' : ''} />刷新
+              </Button>} />
             <div className="mt-2 flex flex-wrap items-center gap-x-2.5 text-sm text-muted-foreground" aria-busy={loading}>
-              {library ? <><strong className="text-foreground">{fmt(library.formalSongs)} 首歌曲</strong><span>快速检索家庭曲库</span></> :
+              {library ? <strong className="text-foreground">{fmt(library.formalSongs)} 首歌曲</strong> :
                 <span role={loading ? 'status' : undefined}>{loading ? '正在读取曲库…' : '歌曲数量读取失败'}</span>}
               {sources && <Button asChild variant="ghost" size="sm" className="ml-auto"><Link to="/library/media">{fmt(sources.total)} 个媒体来源<ArrowRight aria-hidden="true" /></Link></Button>}
             </div>
           </CardContent>
         </Card>
-        <section className="flex min-w-0 flex-wrap items-center justify-between gap-2.5 rounded-[0.625rem] border border-primary/20 bg-gradient-to-br from-secondary/75 via-card to-card p-3 md:grid md:content-center md:justify-items-start md:p-4" aria-labelledby="overview-family-title">
-          <div className="grid gap-0.5">
-            <h2 className="flex items-center gap-2 font-semibold sm:text-lg" id="overview-family-title"><Mic className="size-4 text-primary" aria-hidden="true" />客厅点歌</h2>
-            <p className="text-xs text-muted-foreground">电视大屏与手机扫码点播入口</p>
-          </div>
-          <Button asChild variant="outline" size="sm"><a href="/party/" target="_blank" rel="noopener">打开亲友点歌<ArrowUpRight aria-hidden="true" /></a></Button>
+        <section className="flex min-w-0 items-center rounded-[0.625rem] border border-primary/20 bg-gradient-to-br from-secondary/75 via-card to-card p-3 md:p-4" aria-label="客厅点歌">
+          <Button asChild variant="ghost" size="sm" className="w-full justify-start">
+            <a href="/party/" target="_blank" rel="noopener"><Mic className="text-primary" aria-hidden="true" />打开亲友点歌<ArrowUpRight className="ml-auto" aria-hidden="true" /></a>
+          </Button>
         </section>
       </div>
       <div className="grid grid-cols-2 overflow-hidden rounded-[0.625rem] border border-border bg-card sm:grid-cols-4" aria-label="曲库核心指标">
-        <div className="grid min-w-0 gap-0.5 border-border px-3 py-2.5 even:border-l [&:nth-child(n+3)]:border-t sm:border-t-0 sm:[&:nth-child(n+3)]:border-t-0 sm:[&:nth-child(n+2)]:border-l">
+        <div className="grid min-w-0 content-start gap-0.5 border-border px-3 py-2.5 even:border-l [&:nth-child(n+3)]:border-t sm:border-t-0 sm:[&:nth-child(n+3)]:border-t-0 sm:[&:nth-child(n+2)]:border-l">
           <span className="text-xs text-muted-foreground">正式歌曲</span>
           <strong className="text-xl font-semibold tabular-nums sm:text-2xl">{library ? fmt(library.formalSongs) : loading ? '…' : '—'}</strong>
-          <span className="text-xs text-muted-foreground">{library ? `${fmt(library.formalVariants)} 个媒体版本` : '曲库统计'}</span>
+          {library && <span className="text-xs text-muted-foreground">{fmt(library.formalVariants)} 个媒体版本</span>}
         </div>
-        <div className="grid min-w-0 gap-0.5 border-border px-3 py-2.5 even:border-l [&:nth-child(n+3)]:border-t sm:border-t-0 sm:[&:nth-child(n+3)]:border-t-0 sm:[&:nth-child(n+2)]:border-l">
+        <div className="grid min-w-0 content-start gap-0.5 border-border px-3 py-2.5 even:border-l [&:nth-child(n+3)]:border-t sm:border-t-0 sm:[&:nth-child(n+3)]:border-t-0 sm:[&:nth-child(n+2)]:border-l">
           <span className="text-xs text-muted-foreground">媒体文件</span>
           <strong className="text-xl font-semibold tabular-nums sm:text-2xl">{library ? fmt(library.totalSongs) : loading ? '…' : '—'}</strong>
-          <span className="text-xs text-muted-foreground">{sources ? `${fmt(sources.total)} 个媒体来源` : '媒体来源'}</span>
+          {sources && <span className="text-xs text-muted-foreground">{fmt(sources.total)} 个媒体来源</span>}
         </div>
-        <div className="grid min-w-0 gap-0.5 border-border px-3 py-2.5 even:border-l [&:nth-child(n+3)]:border-t sm:border-t-0 sm:[&:nth-child(n+3)]:border-t-0 sm:[&:nth-child(n+2)]:border-l">
+        <div className="grid min-w-0 content-start gap-0.5 border-border px-3 py-2.5 even:border-l [&:nth-child(n+3)]:border-t sm:border-t-0 sm:[&:nth-child(n+3)]:border-t-0 sm:[&:nth-child(n+2)]:border-l">
           <span className="text-xs text-muted-foreground">待处理事项</span>
           <strong className="text-xl font-semibold tabular-nums sm:text-2xl">{loading && !data ? '…' : fmt(orderedTodos.length)}</strong>
-          <span className="text-xs text-muted-foreground">{orderedTodos.length ? '建议优先核对' : '当前无待办'}</span>
         </div>
-        <div className="grid min-w-0 gap-0.5 border-border px-3 py-2.5 even:border-l [&:nth-child(n+3)]:border-t sm:border-t-0 sm:[&:nth-child(n+3)]:border-t-0 sm:[&:nth-child(n+2)]:border-l">
+        <div className="grid min-w-0 content-start gap-0.5 border-border px-3 py-2.5 even:border-l [&:nth-child(n+3)]:border-t sm:border-t-0 sm:[&:nth-child(n+3)]:border-t-0 sm:[&:nth-child(n+2)]:border-l">
           <span className="text-xs text-muted-foreground">近 30 天点播</span>
           <strong className="text-xl font-semibold tabular-nums sm:text-2xl">{playback ? fmt(playback.totalPlays) : loading ? '…' : '—'}</strong>
           <span className="text-xs text-muted-foreground">客厅与管理端播放</span>
@@ -252,10 +247,10 @@ export function OverviewView() {
       <nav aria-labelledby="overview-shortcuts" className="grid gap-2">
         <h2 className="font-semibold" id="overview-shortcuts">常用功能</h2>
         <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
-          {shortcuts.map(({ title, detail, to, icon: Icon }) => (
+          {shortcuts.map(({ title, to, icon: Icon }) => (
             <Link key={to} to={to} className="flex min-w-0 items-center gap-1.5 rounded-[0.625rem] border border-border bg-card px-2 py-2 hover:border-primary sm:gap-2 sm:px-3">
               <span className="grid size-6 shrink-0 place-items-center rounded-md bg-secondary text-primary sm:size-8"><Icon className="size-4 sm:size-5" aria-hidden="true" /></span>
-              <span className="grid min-w-0 gap-1"><strong className="text-sm wrap-anywhere">{title}</strong><small className="text-[11px] text-muted-foreground wrap-anywhere sm:text-xs">{detail}</small></span>
+              <strong className="min-w-0 text-sm wrap-anywhere">{title}</strong>
             </Link>
           ))}
         </div>

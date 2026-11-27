@@ -3,9 +3,10 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useOutletContext } from 'react-router'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { FormField, TextInput, WorkbenchForm } from '@/components/workbench/fields'
 import { authRequest, readAccount, type Account } from '@/lib/auth'
 import { readBrowserPassword, readLoginPreferences, saveBrowserPassword, saveLoginPreferences, type SavedPassword } from '@/lib/login-preferences'
-import { fieldClass, PasswordRecovery } from './password-recovery'
+import { PasswordRecovery } from './password-recovery'
 
 type LoginStep = 'password' | 'mfa' | 'session'
 
@@ -163,31 +164,28 @@ export function LoginForm({ initialError, onAuthenticated, onDismiss }: {
       <h2 id="login-title" className="text-2xl font-semibold">{verifyingSession ? '登录验证已通过' : mfa ? '二次验证' : '登录管理中心'}</h2>
       {error && <Alert variant="destructive"><TriangleAlert aria-hidden="true" /><AlertDescription>{error}</AlertDescription></Alert>}
       {notice && <p role="status" className="rounded-md bg-muted px-3 py-2 text-sm">{notice}</p>}
-      <form className="grid gap-3" onSubmit={submit} aria-busy={busy}>
+      <WorkbenchForm className="grid gap-4" onSubmit={submit} aria-busy={busy}>
         {mfa ? (
-          <div className="grid gap-2 text-sm font-medium">
-            <label htmlFor="login-code">动态码 / 恢复码</label>
-            <input id="login-code" className={fieldClass} ref={codeInput} name="code" value={code} onChange={event => setCode(event.target.value)}
+          <FormField label="动态码 / 恢复码" htmlFor="login-code">
+            <TextInput id="login-code" size="large" ref={codeInput} name="code" value={code} onChange={event => setCode(event.target.value)}
               autoComplete="one-time-code" autoCapitalize="none" spellCheck={false} maxLength={128} placeholder="输入动态码或恢复码" disabled={busy} required />
-          </div>
+          </FormField>
         ) : step === 'password' && (
           <>
-            <div className="grid gap-2 text-sm font-medium">
-              <label htmlFor="login-username">账号</label>
-              <input id="login-username" ref={userInput} className={fieldClass} name="username" value={username}
+            <FormField label="账号" htmlFor="login-username">
+              <TextInput id="login-username" ref={userInput} size="large" name="username" value={username}
                 onChange={event => { edited.current = true; setUsername(event.target.value) }} autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={32} disabled={busy} required />
-            </div>
-            <div className="grid gap-2 text-sm font-medium">
-              <label htmlFor="login-password">密码</label>
+            </FormField>
+            <FormField label="密码" htmlFor="login-password">
               <div className="relative">
-                <input id="login-password" className={`${fieldClass} pr-12`} name="password" type={showPassword ? 'text' : 'password'} value={password}
+                <TextInput id="login-password" size="large" className="pr-12" name="password" type={showPassword ? 'text' : 'password'} value={password}
                   onChange={event => { edited.current = true; setPassword(event.target.value) }} autoComplete={remember ? 'current-password' : 'off'} maxLength={256} disabled={busy} required />
                 <Button type="button" variant="ghost" size="icon" className="absolute right-0 top-0"
                   aria-label={showPassword ? '隐藏密码' : '显示密码'} aria-pressed={showPassword} aria-controls="login-password" disabled={busy} onClick={() => setShowPassword(!showPassword)}>
                   {showPassword ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
                 </Button>
               </div>
-            </div>
+            </FormField>
             <div className="flex flex-wrap items-center justify-between gap-x-3 text-sm">
               <label className="flex min-h-11 cursor-pointer items-center gap-2"><input type="checkbox" name="rememberPassword" checked={remember} disabled={busy} onChange={event => { edited.current = true; setRemember(event.target.checked) }} />记住密码</label>
               <label className="flex min-h-11 cursor-pointer items-center gap-2"><input type="checkbox" name="autoLogin" checked={autoLogin} disabled={busy} onChange={event => setAutoLogin(event.target.checked)} />自动登录（30 天）</label>
@@ -201,7 +199,7 @@ export function LoginForm({ initialError, onAuthenticated, onDismiss }: {
         </Button>
         {mfa && <Button type="button" variant="ghost" disabled={busy} onClick={restart}>返回密码登录</Button>}
         <Button type="button" variant="ghost" onClick={onDismiss}>返回首页</Button>
-      </form>
+      </WorkbenchForm>
       <details className="rounded-lg border border-border px-3 text-sm">
         <summary className="py-3 font-semibold">无法登录？</summary>
         <p className="pb-3 leading-relaxed text-muted-foreground">忘记密码时，可通过上方入口使用一次性重置码。若也丢失了二次验证方式，请在部署主机停止业务服务后，使用 <code>singverse --reset-admin</code> 进行管理员恢复。</p>

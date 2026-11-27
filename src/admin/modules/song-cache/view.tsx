@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useBlocker, useLocation } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { AdminPage, DataPanel, DataToolbar, SearchToolbar } from '@/components/admin'
-import { PageHeader } from '@/components/ui/page-header'
+import { PageActions } from '@/components/ui/page-header'
 import { cn } from '@/lib/utils'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ApiError } from '@/lib/auth'
@@ -11,6 +11,7 @@ import { songCache, type CacheEntry, type CachePage, type CachePin, type CachePi
 import { CacheEntries, CachePageNav, CachePinList, flex, input, muted } from './cache-tables'
 import { useCleanupJob } from './cleanup'
 import { bytes, deletionBlocked, format, gib, jobFailure, jobStates, pageSize, policies, policyLabel, policyValue, reasons, running } from './display'
+import { TextInput, WorkbenchForm } from '@/components/workbench/fields'
 
 interface Draft { capacity: string; policy: 'HYBRID' | 'MANUAL'; high: string; low: string }
 interface Editor { settings: CacheSettings; draft: Draft; conflict: boolean }
@@ -284,8 +285,10 @@ export function SongCacheView() {
     })
   }
 
-  return <AdminPage className="gap-2 sm:gap-2.5">
-    <PageHeader title="存储与缓存" actions={result && <Button type="button" variant="outline" size="sm" disabled={busy || loading} aria-label="刷新列表" onClick={() => reload()}><RefreshCw aria-hidden="true" />刷新</Button>} />
+  return <AdminPage>
+    <PageActions title="存储与缓存">
+      {result && <Button type="button" variant="outline" size="sm" disabled={busy || loading} aria-label="刷新列表" onClick={() => reload()}><RefreshCw aria-hidden="true" />刷新</Button>}
+    </PageActions>
     {error && <p role="alert" className={errorClass}>{error}</p>}{notice && <p className={muted} role="status">{notice}</p>}
     {listError && <p role="alert" className={errorClass}>{listError}</p>}
     {!result ? <DataPanel loading={loading} loadingLabel="正在读取缓存…" empty={<><h2 className={panelTitle}>暂时无法读取歌曲缓存</h2><Button type="button" variant="outline" onClick={() => reload()}>重试</Button></>} /> : (
@@ -315,16 +318,16 @@ export function SongCacheView() {
               </div>
               {!usagePending && statisticsPending && <p className={muted} role="status">正在准备播放评分统计…</p>}
             </section>
-            {draft && <form id="cache-settings" aria-label="缓存设置" hidden={!settingsExpanded} className="col-span-2 min-w-0 space-y-3 border-t border-border p-3 sm:p-4" noValidate onSubmit={event => { event.preventDefault(); save() }}>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <label className="grid gap-2 text-sm">容量上限（GiB）<input id="cache-capacity" className={input} type="number" min={.0625} max={1048576} step="any" required disabled={busy || loading} value={draft.capacity} aria-invalid={dirty && capacityInvalid} aria-describedby={dirty && capacityInvalid ? 'cache-settings-validation' : undefined} onChange={event => changeDraft({ capacity: event.target.value })} /></label>
+            {draft && <WorkbenchForm id="cache-settings" aria-label="缓存设置" hidden={!settingsExpanded} className="col-span-2 min-w-0 space-y-3 border-t border-border p-3 sm:p-4" noValidate onSubmit={event => { event.preventDefault(); save() }}>
+              <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
+                <label className="grid gap-2 text-sm">容量上限（GiB）<TextInput id="cache-capacity" className={input} type="number" min={.0625} max={1048576} step="any" required disabled={busy || loading} value={draft.capacity} aria-invalid={dirty && capacityInvalid} aria-describedby={dirty && capacityInvalid ? 'cache-settings-validation' : undefined} onChange={event => changeDraft({ capacity: event.target.value })} /></label>
                 <label className="grid gap-2 text-sm">回收策略<select id="cache-policy-select" className={input} disabled={busy || loading} value={draft.policy} onChange={event => changeDraft({ policy: policyValue(event.target.value) })}>{Object.entries(policies).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-                <label className="grid gap-2 text-sm">触发水位（%）<input id="cache-high-watermark" className={input} type="number" min={2} max={100} step={1} required disabled={busy || loading || runningJob} value={draft.high} aria-invalid={watermarkInvalid} aria-describedby={watermarkInvalid ? 'cache-settings-validation' : undefined} onChange={event => changeDraft({ high: event.target.value })} /></label>
-                <label className="grid gap-2 text-sm">目标水位（%）<input id="cache-low-watermark" className={input} type="number" min={1} max={99} step={1} required disabled={busy || loading || runningJob} value={draft.low} aria-invalid={watermarkInvalid} aria-describedby={watermarkInvalid ? 'cache-settings-validation' : undefined} onChange={event => changeDraft({ low: event.target.value })} /></label>
+                <label className="grid gap-2 text-sm">触发水位（%）<TextInput id="cache-high-watermark" className={input} type="number" min={2} max={100} step={1} required disabled={busy || loading || runningJob} value={draft.high} aria-invalid={watermarkInvalid} aria-describedby={watermarkInvalid ? 'cache-settings-validation' : undefined} onChange={event => changeDraft({ high: event.target.value })} /></label>
+                <label className="grid gap-2 text-sm">目标水位（%）<TextInput id="cache-low-watermark" className={input} type="number" min={1} max={99} step={1} required disabled={busy || loading || runningJob} value={draft.low} aria-invalid={watermarkInvalid} aria-describedby={watermarkInvalid ? 'cache-settings-validation' : undefined} onChange={event => changeDraft({ low: event.target.value })} /></label>
               </div>
               {dirty && validation && <p id="cache-settings-validation" className={errorClass} role="alert">{validation}</p>}
               <div className={flex + ' justify-end'}><Button type="button" variant="outline" disabled={busy || loading} onClick={() => discard(() => reload(true))}>重新读取设置</Button>{dirty && <Button type="button" variant="outline" disabled={busy || loading} onClick={() => discard(resetDraft)}>放弃修改</Button>}<Button type="submit" disabled={busy || loading || runningJob || !dirty || !!validation || editor?.conflict}>保存设置</Button></div>
-            </form>}
+            </WorkbenchForm>}
         </div>
     )}
     <CleanupStatus cleanup={cleanup} />

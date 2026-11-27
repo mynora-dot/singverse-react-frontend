@@ -1,12 +1,13 @@
 import { History, RefreshCw } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { NumberedPages } from '@/admin/modules/classification/numbered-pages'
+import { NumberedPages } from '@/components/admin/numbered-pages'
 import { SongCover } from '@/components/song-cover'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { AdminPage, DataPanel, DataToolbar, SearchToolbar } from '@/components/admin'
-import { PageHeader } from '@/components/ui/page-header'
+import { WorkbenchTable } from '@/components/admin/workbench-table'
+import { PageActions } from '@/components/ui/page-header'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { cn } from '@/lib/utils'
 import { playbackHistory, type Page, type Period, type PlaybackEntry, type PlaybackSummary, type PopularSong } from './api'
@@ -117,24 +118,26 @@ function SongHistory({ song, close, opener }: { song: SongIdentity; close: () =>
 }
 
 function PopularRanking({ songs, page, openHistory }: { songs: PopularSong[]; page: number; openHistory: (song: SongIdentity, trigger: HTMLElement) => void }) {
-  return (
-    <table className="w-full text-left text-sm" aria-label="热门排行" role="table">
-      <thead className="sr-only bg-muted/70 text-xs text-muted-foreground lg:not-sr-only" role="rowgroup"><tr role="row">
-        <th scope="col" className="px-4 py-1.5">排名</th><th scope="col" className="px-2 py-1.5">歌曲 / 歌手</th><th scope="col" className="px-2 py-1.5">版本 / 来源</th><th scope="col" aria-sort="descending" className="px-2 py-1.5">有效播放 <span aria-hidden="true">↓</span></th><th scope="col" className="px-2 py-1.5">全部 / 自然播完</th><th scope="col" className="px-2 py-1.5">最近播放</th><th scope="col" className="px-2 py-1.5">操作</th>
-      </tr></thead>
-      <tbody role="rowgroup">{songs.map((song, index) => (
-        <tr key={song.songId} role="row" className="grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 border-b border-border px-3 py-2 wrap-anywhere last:border-0 hover:bg-muted/40 lg:table-row">
-          <td role="cell" className={page === 0 && index < 3 ? 'font-bold text-primary lg:px-4' : 'tabular-nums text-muted-foreground lg:px-4'}>{page * 20 + index + 1}</td>
-          <td role="cell" className="col-start-2 lg:p-2"><SongName song={song} /></td>
-          <td role="cell" className="col-span-2 col-start-2 text-xs text-muted-foreground lg:p-2 lg:text-sm">{versionLabel(song.versionLabel)}<small className="block text-muted-foreground">{song.sourceName || '来源未记录'}</small></td>
-          <td role="cell" className="col-span-2 col-start-2 lg:p-2"><strong>{number(song.effectivePlayCount)}</strong><small className="lg:hidden"> 次有效播放</small></td>
-          <td role="cell" className="col-span-2 col-start-2 text-xs lg:p-2 lg:text-sm">全部 {number(song.playCount)} 次<small className="block text-muted-foreground">自然播完 {number(song.completedCount)} 次</small></td>
-          <td role="cell" className="col-span-2 col-start-2 text-xs text-muted-foreground lg:p-2 lg:text-sm"><small className="lg:hidden">最近播放 </small><time dateTime={song.lastPlayedAt}>{date(song.lastPlayedAt)}</time></td>
-          <td role="cell" className="col-start-3 row-start-1 lg:p-2"><Button type="button" variant="ghost" size="sm" aria-label={`查看${song.title}的全部播放历史`} title="播放历史" onClick={event => openHistory(song, event.currentTarget)}><History className="lg:hidden" aria-hidden="true" /><span className="hidden lg:inline">播放历史</span></Button></td>
-        </tr>
-      ))}</tbody>
-    </table>
-  )
+  return <WorkbenchTable label="热门排行" stacked className="sv-table--with-index" dataSource={songs} rowKey="songId" columns={[
+    { key: 'rank', title: '排名', width: 66, render: (_, __, index) => <span className={cn('tabular-nums', page === 0 && index < 3 ? 'font-bold text-primary' : 'text-muted-foreground')}>{page * 20 + index + 1}</span> },
+    { key: 'song', title: '歌曲 / 歌手', className: 'col-start-2', render: (_, song) => <SongName song={song} /> },
+    { key: 'source', title: '版本 / 来源', className: 'col-span-2 col-start-2 text-muted-foreground', render: (_, song) => <>
+      {versionLabel(song.versionLabel)}<small className="block">{song.sourceName || '来源未记录'}</small>
+    </> },
+    { key: 'effective', title: <>有效播放 <span aria-hidden="true">↓</span></>, onHeaderCell: () => ({ 'aria-sort': 'descending' }),
+      className: 'col-span-2 col-start-2 tabular-nums', render: (_, song) => <><strong>{number(song.effectivePlayCount)}</strong><small className="md:hidden"> 次有效播放</small></> },
+    { key: 'counts', title: '全部 / 自然播完', className: 'col-span-2 col-start-2', render: (_, song) => <>
+      全部 {number(song.playCount)} 次<small className="block text-muted-foreground">自然播完 {number(song.completedCount)} 次</small>
+    </> },
+    { key: 'playedAt', title: '最近播放', className: 'col-span-2 col-start-2 text-muted-foreground', render: (_, song) => <>
+      <small className="md:hidden">最近播放 </small><time dateTime={song.lastPlayedAt}>{date(song.lastPlayedAt)}</time>
+    </> },
+    { key: 'actions', title: '操作', width: 116, align: 'right', className: 'col-start-3 row-start-1 justify-self-end', render: (_, song) => (
+      <Button type="button" variant="ghost" size="sm" className="max-md:size-11 max-md:px-0" aria-label={`查看${song.title}的全部播放历史`} title="播放历史" onClick={event => openHistory(song, event.currentTarget)}>
+        <History className="md:hidden" aria-hidden="true" /><span className="hidden md:inline">播放历史</span>
+      </Button>
+    ) },
+  ]} />
 }
 
 export function PlaybackHistoryView() {
@@ -191,8 +194,8 @@ export function PlaybackHistoryView() {
   const stats = !loading && result?.stats
   const total = result?.total ?? 0
   return (
-    <AdminPage className="gap-2.5 sm:gap-3">
-      <PageHeader title="播放与热门" actions={<Button type="button" variant="outline" size="sm" disabled={loading} onClick={() => { setCoverRevision(value => value + 1); setFilter({ ...filter }) }}><RefreshCw aria-hidden="true" />刷新</Button>} />
+    <AdminPage>
+      <PageActions title="播放与热门" />
       <section role="region" aria-label="歌曲播放查询结果" className="grid min-w-0 gap-2.5 sm:gap-3">
         <dl aria-label="当前筛选下的播放统计" aria-busy={loading} className="grid min-w-0 grid-cols-2 overflow-hidden rounded-[0.625rem] border border-border bg-card sm:grid-cols-4">
           {[
@@ -205,8 +208,9 @@ export function PlaybackHistoryView() {
             <dd className="text-base font-semibold tabular-nums sm:text-lg">{value || '—'} {value && unit && <small className="text-xs font-normal text-muted-foreground">{unit}</small>}</dd>
           </div>)}
         </dl>
-        <SearchToolbar label="搜索播放记录" placeholder="歌曲或歌手" clearLabel="清除搜索" maxLength={200} value={query} onChange={setQuery}
-          onClear={clearSearch} submitDisabled={loading} onSubmit={event => { event.preventDefault(); setFilter({ ...filter, q: query.trim(), page: 0 }) }} />
+        <SearchToolbar compact label="搜索播放记录" placeholder="歌曲或歌手" clearLabel="清除搜索" maxLength={200} value={query} onChange={setQuery}
+          onClear={clearSearch} submitDisabled={loading} onSubmit={event => { event.preventDefault(); setFilter({ ...filter, q: query.trim(), page: 0 }) }}
+          filters={<Button type="button" variant="outline" size="sm" disabled={loading} onClick={() => { setCoverRevision(value => value + 1); setFilter({ ...filter }) }}><RefreshCw aria-hidden="true" />刷新</Button>} />
         <DataToolbar className="gap-x-1.5 sm:gap-x-3" actions={<fieldset className="flex items-center gap-0.5">
           <legend className="sr-only">播放统计时间</legend>
           {periods.map(({ value, label }) => <Button key={value} type="button" size="sm" className="rounded-full px-1.5 text-xs sm:px-2.5 sm:text-sm"

@@ -15,7 +15,8 @@ const oldCoverUrl = 'asset:' + 'a'.repeat(64)
 const nextCoverUrl = 'https://p1.music.126.net/new.jpg'
 const coverOnly = { candidateId: 'cover-only', provider: 'NETEASE', title: '封面验收图', coverUrl: nextCoverUrl }
 const candidate = { id: 'candidate-one', score: .95, track: { provider: 'NETEASE', externalId: '1', title: '晴天', artists: ['周杰伦'], album: '叶惠美', aliases: [], releaseDate: '2003-07-31', durationMs: 270000, coverUrl: nextCoverUrl, availability: 'UNKNOWN', fetchedAt: date } }
-const item = { id: 'item-one', songId: 'song-one', sourceId: 'source', title: '晴天', artists: ['周杰伦'], status: 'REVIEW', candidates: [candidate], error: null, updatedAt: date }
+const alternative = { ...candidate, id: 'candidate-two', track: { ...candidate.track, externalId: '2', album: '演唱会', coverUrl: null } }
+const item = { id: 'item-one', songId: 'song-one', sourceId: 'source', title: '晴天', artists: ['周杰伦'], status: 'REVIEW', candidates: [candidate, alternative], error: null, updatedAt: date }
 const old = { ...item, id: 'item-old', songId: 'song-old', title: '低可信歌曲', candidates: [{ ...candidate, id: 'low', score: .05 }] }
 const song = { id: 'song-one', sourceId: 'source', sourceName: 'NAS', relativePath: '晴天.mkv', result: { title: '晴天', artists: ['周杰伦'] },
   metadata: { fields: ['cover'], track: { coverUrl: oldCoverUrl }, fieldStates: { cover: { revision: 'cover-rev1' } }, origins: { cover: { appliedAt: date } } } }
@@ -35,7 +36,7 @@ function batch(status, params, id = 'batch-one', items = [item, old]) {
   return {
     id, mode: 'SELECTED', status, total: 5, completed: done ? 2 : 0, pending: 3, processing: done || cancelled ? 0 : 1,
     review: items.filter(item => item.status === 'REVIEW').length, applied: items.filter(isApplied).length, failed: items.filter(item => item.status === 'FAILED').length,
-    skippedExisting: 0, autoApply: done, threshold: .95, createdAt: date, updatedAt: date, observedAt: date, items: rows.slice(page * 20, (page + 1) * 20),
+    skippedExisting: items.filter(item => item.status === 'SKIPPED_EXISTING').length, autoApply: done, threshold: .95, createdAt: date, updatedAt: date, observedAt: date, items: rows.slice(page * 20, (page + 1) * 20),
     page, size: 20, totalElements: rows.length,
   }
 }
@@ -66,11 +67,13 @@ async function mockApi(page) {
         if (fixture.latestReadFailed) return send({ detail: '最近批次暂不可读' }, 503)
         if (fixture.latestRead) await fixture.latestRead
         return send(fixture.latestRunning ? batch('RUNNING', undefined, 'batch-one', fixture.items) : batch('COMPLETED', undefined, 'batch-old'))
-      case base:
-        fixture.starts.push(request.postDataJSON())
+      case base: {
+        const input = request.postDataJSON()
+        fixture.starts.push(input)
         fixture.status = 'RUNNING'
         fixture.failStartedRead = true
-        return send(batch(fixture.status), 201)
+        return send({ ...batch(fixture.status), autoApply: input.autoApply }, 201)
+      }
       case base + '/batch-one':
       case base + '/batch-old': {
         fixture.reads.push(url.searchParams)
@@ -105,10 +108,15 @@ async function mockApi(page) {
         return send({ candidates: [], errors: [] })
       case '/api/v1/metadata/songs/song-one/covers/search':
         return send({ items: [coverOnly], errors: [] })
+      case '/api/v1/metadata/songs/song-one/covers/upload':
+        assert.match(request.postDataBuffer().toString('latin1'), /name="fingerprint"\r?\n\r?\nfingerprint/)
+        fixture.uploadedCover = true
+        return send({ id: 'uploaded-cover', mime: 'image/png', width: 1, height: 1, createdAt: date }, 201)
+      case '/api/v1/metadata/cover-assets/uploaded-cover':
+        return route.fulfill({ status: 200, contentType: 'image/png', body: thumbnail })
       case '/api/v1/metadata/songs/song-one/cover':
         fixture.coverReads.push(url.searchParams.get('v'))
         if (fixture.coverMissing) return send({ detail: '封面正在准备' }, 404)
-        if (fixture.failCurrentPreview && url.searchParams.get('retry') === '0') return send({ detail: '封面预览暂不可读' }, 503)
       case '/api/v1/metadata/candidates/candidate-one/cover':
         return route.fulfill({ status: 200, contentType: 'image/png', body: thumbnail })
       case '/api/v1/metadata/candidates/cover-only/cover':
@@ -168,11 +176,17 @@ try {
   await button('开始匹配').click()
   const start = dialog('开始匹配歌曲资料')
   assert.equal(await start.getByRole('radio', { name: '从曲库选择的 2 首歌曲' }).isChecked(), true)
+  const autoApply = start.getByRole('switch', { name: '自动应用高相似度候选', exact: true })
+  assert.equal(await autoApply.isChecked(), true, 'The start dialog defaults to auto apply when the global setting is off')
+  await start.getByText('第一项候选达到 95% 相似度时直接应用，其余结果可审核。 已应用的歌曲会跳过。', { exact: true }).waitFor()
+  await autoApply.uncheck()
+  await start.getByText('匹配完成后可在审核时确认应用。 已应用的歌曲会跳过。', { exact: true }).waitFor()
+  await autoApply.check()
   await start.getByText(/查询间隔 0～0 秒/).waitFor()
   assert.equal(fixture.starts.length, 0)
   await button('确认开始匹配', start).click()
   await page.waitForURL(/batch=batch-one/)
-  assert.deepEqual(fixture.starts[0], { all: false, songIds: ['one', 'two'] })
+  assert.deepEqual(fixture.starts[0], { all: false, songIds: ['one', 'two'], autoApply: true })
   assert.equal(new URL(page.url()).hash.includes('songIds='), false)
   await page.getByText('新批次读回暂时不可用').waitFor()
   await page.getByText('正在匹配', { exact: true }).waitFor()
@@ -203,6 +217,7 @@ try {
   await page.waitForURL(url => url.hash.startsWith('#' + path) && url.hash.includes('status=REVIEW') && url.hash.endsWith('#song-a'))
   await page.getByText('高相似度 · 待确认', { exact: true }).waitFor()
   const reviewRow = page.locator('[data-song-id="song-one"]')
+  await reviewRow.getByText('审核时默认选中第一项', { exact: true }).waitFor()
   await reviewRow.getByRole('img', { name: '封面加载失败' }).waitFor()
   fixture.items = [{ ...item, coverAvailable: true, updatedAt: updatedCoverDate }, old]
   fixture.coverMissing = false
@@ -230,7 +245,20 @@ try {
   const batchRows = page.getByRole('region', { name: '批次歌曲' })
   const beforeReviewUrl = page.url()
   await reviewTrigger.press('Enter')
-  await review.getByRole('heading', { name: '选中候选与应用预览' }).waitFor()
+  await review.getByRole('heading', { name: '字段核对与预览' }).waitFor()
+  await review.getByRole('tab', { name: '查找匹配候选' }).click()
+  const candidatePane = review.getByRole('region', { name: '匹配候选列表' })
+  const selectedCandidate = candidatePane.getByRole('button', { name: /晴天/, pressed: true })
+  const thumbnail = selectedCandidate.locator('img[src*="/candidates/candidate-one/cover"]')
+  await thumbnail.evaluate(image => image.decode())
+  assert.deepEqual(await thumbnail.evaluate(image => {
+    const { width, height } = image.getBoundingClientRect()
+    return { width, height }
+  }), { width: 44, height: 44 })
+  assert.match(await selectedCandidate.innerText(), /2003-07-31 · 4:30/)
+  assert.doesNotMatch(await selectedCandidate.innerText(), /周杰伦|叶惠美/)
+  assert.doesNotMatch(await candidatePane.innerText(), /版本未标注/)
+  await candidatePane.getByText('现场', { exact: true }).waitFor()
   await page.keyboard.press('Escape')
   await review.waitFor({ state: 'hidden' })
   await reviewTrigger.and(page.locator(':focus')).waitFor({ timeout: 3000 })
@@ -241,7 +269,7 @@ try {
   const readsBeforeReview = fixture.reads.length
   fixture.failCandidateLyrics = true
   await reviewTrigger.click()
-  await review.getByRole('heading', { name: '选中候选与应用预览' }).waitFor()
+  await review.getByRole('heading', { name: '字段核对与预览' }).waitFor()
   const retryLyrics = button('重试歌词', review)
   await review.getByText('候选歌词暂不可读').waitFor()
   const pendingReview = Promise.withResolvers()
@@ -249,7 +277,7 @@ try {
   try {
     await Promise.all([
       page.waitForRequest(request => new URL(request.url()).pathname.endsWith('/items/item-one/review/apply')),
-      review.getByRole('button', { name: /^确认应用/ }).click(),
+      review.getByRole('button', { name: /^应用更新/ }).click(),
     ])
     await button('正在应用…', review).waitFor()
     assert.ok(await retryLyrics.isDisabled(), 'Saving the selected fields disables the pending lyrics retry')
@@ -259,38 +287,47 @@ try {
   }
   await review.getByText('审核提交暂不可用', { exact: true }).waitFor()
   await retryLyrics.click()
-  const searchDisclosure = review.locator('summary').filter({ hasText: '重新搜索或更换平台' })
   const songKeyword = review.getByRole('searchbox', { name: '单曲搜索关键词' })
-  assert.equal(await songKeyword.isVisible(), false)
-  await searchDisclosure.press('Enter')
-  await songKeyword.waitFor()
-  await songKeyword.press('Escape')
-  await songKeyword.waitFor({ state: 'hidden' })
-  await review.getByRole('heading', { name: '选中候选与应用预览' }).waitFor()
-  assert.equal(await searchDisclosure.evaluate(node => document.activeElement === node), true)
-  const originalCover = review.getByRole('img', { name: '当前有效封面', exact: true }).first()
+  assert.equal(await songKeyword.isVisible(), true)
+  assert.equal(await review.getByRole('group', { name: '数据来源' }).isVisible(), true)
+  const coverField = review.locator('[data-field="cover"]')
+  const unchangedCover = review.getByRole('table', { name: '其他字段' }).locator('[data-field="cover"]')
+  const draftCell = coverField.getByRole('group', { name: '草稿值', exact: true })
+  const originalCover = unchangedCover.getByRole('img', { name: '当前有效封面', exact: true })
   const originalCoverKey = [oldCoverUrl, 'cover-rev1', date].join('|')
   const originalCoverSrc = new URL(await originalCover.getAttribute('src'), origin)
   assert.equal(originalCoverSrc.pathname, '/api/v1/metadata/songs/song-one/cover')
   assert.equal(originalCoverSrc.searchParams.get('v'), originalCoverKey)
   await originalCover.evaluate(image => image.decode())
-  await button('选择封面', review).click()
-  const coverPicker = dialog('选择歌曲封面')
-  const coverSize = coverPicker.getByText(/1 × 1 像素/)
+  assert.equal(await unchangedCover.getByRole('checkbox', { name: '更新封面' }).count(), 0)
+  await button('更换封面', unchangedCover).click()
+  const coverPicker = review.getByRole('region', { name: '候选封面', exact: true })
+  await coverPicker.getByRole('button', { name: /网易云音乐/ }).click()
+  await coverField.getByRole('checkbox', { name: '更新封面', checked: true }).waitFor()
+  const coverSize = draftCell.getByText('1 × 1', { exact: true })
   await coverSize.waitFor()
   await button('原图', coverPicker).click()
-  assert.equal(await coverSize.isVisible(), true, 'Selecting the same preview keeps its measured dimensions')
+  assert.equal(await coverSize.isVisible(), true, 'Selecting the same quality keeps the decoded dimensions')
   await button('高清', coverPicker).click()
-  const selectedImage = coverPicker.getByRole('img', { name: '本次选择的封面', exact: true })
+  const selectedImage = draftCell.getByRole('img', { name: '草稿封面', exact: true })
   await selectedImage.and(page.locator('img[src*="quality=HIGH"]')).waitFor()
   await coverSize.waitFor()
   const coverViewport = page.viewportSize()
   await page.setViewportSize({ width: 1280, height: 800 })
-  const magnify = button('放大本次选择的封面', coverPicker)
+  const compareArt = button('对比大图', coverField)
+  await compareArt.press('Enter')
+  const artComparison = review.getByRole('region', { name: '封面对比', exact: true })
+  await artComparison.getByRole('img', { name: '当前封面', exact: true }).waitFor()
+  await artComparison.getByRole('img', { name: '草稿封面', exact: true }).waitFor()
+  await page.keyboard.press('Escape')
+  await artComparison.waitFor({ state: 'hidden' })
+  await compareArt.and(page.locator(':focus')).waitFor()
+  await coverPicker.waitFor({ state: 'visible' })
+  const magnify = button('放大草稿封面', coverField)
   await magnify.click()
-  const enlarged = dialog('本次选择的封面')
+  const enlarged = review.getByRole('region', { name: '草稿封面', exact: true })
   const zoomIn = button('放大封面', enlarged)
-  const enlargedImage = enlarged.getByRole('img', { name: '本次选择的封面', exact: true })
+  const enlargedImage = enlarged.getByRole('img', { name: '草稿封面', exact: true })
   await enlargedImage.evaluate(image => image.decode())
   await zoomIn.and(page.locator(':enabled')).waitFor({ timeout: 3500 })
   const originalWidth = await enlargedImage.evaluate(image => image.getBoundingClientRect().width)
@@ -308,50 +345,45 @@ try {
   await button('显示原尺寸', enlarged).click()
   await button('适应窗口', enlarged).waitFor()
   await page.setViewportSize(coverViewport)
-  assert.equal(await enlarged.evaluate(node => node.scrollWidth <= node.clientWidth && document.documentElement.scrollWidth <= innerWidth), true)
+  await review.getByRole('tablist', { name: '审核工作区' }).waitFor()
+  assert.deepEqual(await enlarged.evaluate(node => ({
+    previewOverflow: node.scrollWidth - node.clientWidth,
+    pageOverflow: document.documentElement.scrollWidth - innerWidth,
+  })), { previewOverflow: 0, pageOverflow: 0 })
   await button('适应窗口', enlarged).press('Escape')
   await enlarged.waitFor({ state: 'hidden' })
   await magnify.and(page.locator(':focus')).waitFor()
   assert.equal(await selectedImage.and(page.locator('img[src*="quality=HIGH"]')).isVisible(), true)
-  fixture.failCurrentPreview = true
   await button('保留当前封面', coverPicker).click()
-  const previewFailure = coverPicker.getByText('封面加载失败', { exact: true })
-  await previewFailure.waitFor()
-  const useCover = button('使用此封面', coverPicker)
-  assert.equal(await useCover.isDisabled(), true)
+  const updateCover = coverField.getByRole('checkbox', { name: '更新封面' })
+  assert.equal(await updateCover.count(), 0)
+  const sameAsSaved = originalCover.and(page.locator('img[src*="/songs/song-one/cover"]'))
+  await sameAsSaved.waitFor()
+  await sameAsSaved.evaluate(image => image.decode())
   await button('原图', coverPicker).click()
-  assert.equal(await previewFailure.isVisible(), true, 'Platform quality does not reset failure on a saved cover')
-  assert.equal(await useCover.isDisabled(), true)
-  await button('重试封面', coverPicker).click()
-  await coverSize.waitFor()
-  assert.equal(await useCover.isEnabled(), true)
-  fixture.failCurrentPreview = false
-  await button('取消选择', coverPicker).click()
+  assert.equal(await sameAsSaved.isVisible(), true, 'Platform quality only changes platform covers')
+  await button('高清', coverPicker).click()
+  await coverPicker.getByRole('button', { name: /网易云音乐/ }).click()
+  assert.equal(await updateCover.isChecked(), true)
+  await button('收起封面选择', coverField).click()
   await coverPicker.waitFor({ state: 'hidden' })
-  const currentPreview = review.locator('summary[aria-label="当前入库歌词，纯文本歌词"]')
-  const candidatePreview = review.locator('summary[aria-label="候选歌词，同步歌词"]')
-  await currentPreview.press('Enter')
+  const lyricsField = review.locator('[data-field="lyrics"]')
+  await button('展开当前歌词预览', lyricsField).press('Enter')
   const currentRegion = review.getByRole('region', { name: '当前入库歌词', exact: true })
   await currentRegion.waitFor()
-  assert.equal(await currentPreview.textContent(), '纯文本歌词')
   assert.equal(await currentRegion.textContent(), currentLyrics.text)
-  await candidatePreview.click()
+  await button('完整预览', lyricsField).click()
   const candidateRegion = review.getByRole('region', { name: '候选歌词', exact: true })
   await candidateRegion.waitFor()
-  assert.equal(await candidatePreview.textContent(), '同步歌词')
-  assert.equal(await candidateRegion.textContent(), '候选歌词第一句\n候选歌词第二句')
+  assert.equal(await candidateRegion.textContent(), candidateLyrics.text)
   assert.equal(await candidateRegion.getAttribute('tabindex'), '0')
-  const updateLyrics = review.getByRole('checkbox', { name: '更新歌词' })
-  assert.equal(await updateLyrics.isChecked(), false)
-  await updateLyrics.check()
-  const updateCover = review.getByRole('checkbox', { name: '更新封面' })
-  assert.equal(await updateCover.isChecked(), false)
-  await updateCover.check()
+  assert.equal(await lyricsField.getByRole('checkbox', { name: '更新歌词' }).isChecked(), true)
+  assert.equal(await page.getByRole('dialog').count(), 1)
   await setTimeout(2200)
   assert.equal(fixture.reads.length, readsBeforeReview, '打开审核抽屉期间应暂停批次读取')
   await Promise.all([
     page.waitForResponse(response => new URL(response.url()).pathname === base + '/batch-one' && response.status() === 503),
-    review.getByRole('button', { name: /确认应用/ }).click(),
+    review.getByRole('button', { name: /^应用更新/ }).click(),
   ])
   await review.getByText('歌曲资料已应用成功').waitFor()
   assert.equal(fixture.applies[0].candidateId, 'candidate-one')
@@ -397,10 +429,10 @@ try {
   assert.equal(await fileLocation.evaluate(element => element === document.activeElement), true)
   const manualRoute = new URL(page.url()).hash
   await button('手工编辑歌曲资料', manual).click()
-  const editSong = dialog('预览与编辑歌曲资料')
   const unsavedTitle = '仅在审核草稿中的歌名'
-  await editSong.getByRole('textbox', { name: '编辑歌名' }).fill(unsavedTitle)
-  await button('保存编辑到草稿', editSong).click()
+  const titleInput = manual.getByRole('textbox', { name: '编辑歌名' })
+  await titleInput.fill(unsavedTitle)
+  await titleInput.press('Enter')
   const candidatesTab = manual.getByRole('tab', { name: '查找匹配候选' })
   const platformSettings = button('平台设置', manual)
   const discardReview = dialog('有尚未应用的修改')
@@ -426,15 +458,25 @@ try {
   await returnToReview.click()
   await page.waitForURL(url => url.hash === manualRoute)
   await fileInfo.getByText('文件格式 MKV', { exact: true }).waitFor()
-  await button('选择或上传封面', manual).click()
+  await manual.getByRole('tab', { name: '核对与编辑字段' }).click()
+  const manualCoverField = manual.locator('[data-field="cover"]')
+  await button('更换封面', manualCoverField).click()
   await button('搜索更多封面', coverPicker).click()
-  await coverPicker.getByRole('button', { name: /封面验收图/ }).click()
-  await coverPicker.getByText(/1200 × 800 像素/).waitFor()
+  const coverChoice = coverPicker.getByRole('button', { name: /封面验收图/ })
+  await coverChoice.click()
+  await manualCoverField.getByText('1200 × 800', { exact: true }).waitFor()
+  const uploadFile = fileURLToPath(new URL('../public/assets/brand/logo-mark.png', import.meta.url))
+  await coverPicker.getByLabel('上传本地封面文件').setInputFiles(uploadFile)
+  await manualCoverField.getByText('本地上传', { exact: true }).waitFor()
+  assert.equal(fixture.uploadedCover, true)
+  assert.equal(await manualCoverField.getByRole('checkbox', { name: '更新封面' }).isChecked(), true)
+  await coverChoice.click()
   await page.setViewportSize({ width: 1280, height: 800 })
   await magnify.click()
   await button('显示原尺寸', enlarged).click()
   const panViewport = enlarged.getByRole('region', { name: '封面预览区域', exact: true })
   const readPan = () => panViewport.evaluate(node => ({ x: node.scrollLeft, y: node.scrollTop }))
+  await panViewport.scrollIntoViewIfNeeded()
   const bounds = await panViewport.boundingBox()
   assert.ok(bounds)
   const panX = bounds.x + bounds.width / 2, panY = bounds.y + bounds.height / 2
@@ -451,25 +493,21 @@ try {
   await page.keyboard.press('Escape')
   await enlarged.waitFor({ state: 'hidden' })
   await page.setViewportSize({ width: 390, height: 440 })
-  const applyCover = button('使用此封面', coverPicker)
-  const cancelCover = button('取消选择', coverPicker)
-  const applyBox = await applyCover.boundingBox()
-  const cancelBox = await cancelCover.boundingBox()
-  assert.ok(applyBox && cancelBox)
-  assert.ok(cancelBox.y >= 0 && cancelBox.y + cancelBox.height <= 440)
-  assert.ok(applyBox.y >= 0 && applyBox.y + applyBox.height <= 440)
-  const applyPoint = { x: applyBox.x + applyBox.width / 2, y: applyBox.y + applyBox.height / 2 }
-  assert.equal(await applyCover.evaluate((node, point) => node.contains(document.elementFromPoint(point.x, point.y)), applyPoint), true)
-  await page.mouse.click(applyPoint.x, applyPoint.y)
-  await coverPicker.waitFor({ state: 'hidden' })
+  const applyCover = button('应用更新 (1)', manual)
+  const cancelCover = button('取消', manual)
+  for (const control of [applyCover, cancelCover]) {
+    const box = await control.boundingBox()
+    assert.ok(box && box.y >= 0 && box.y + box.height <= 440)
+    const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    assert.equal(await control.evaluate((node, point) => node.contains(document.elementFromPoint(point.x, point.y)), center), true)
+  }
   await page.setViewportSize(coverViewport)
   const reviewPane = manual.getByRole('tabpanel', { name: '核对与编辑字段', exact: true })
-  await reviewPane.getByRole('heading', { name: '手工编辑草稿 · 尚未应用', exact: true }).waitFor()
-  const coverField = reviewPane.locator('[data-field="cover"]')
-  assert.equal(await coverField.getByRole('checkbox', { name: '更新封面' }).isChecked(), true)
-  assert.match(await coverField.getByRole('img', { name: '待核对封面' }).getAttribute('src'), /\/candidates\/cover-only\/cover/)
-  assert.match(await coverField.getByRole('img', { name: '当前有效封面' }).getAttribute('src'), /\/songs\/song-one\/cover/)
-  await button('确认应用（1 项）', manual).waitFor()
+  await reviewPane.getByRole('heading', { name: '字段核对与预览', exact: true }).waitFor()
+  assert.equal(await manualCoverField.getByRole('checkbox', { name: '更新封面' }).isChecked(), true)
+  assert.match(await manualCoverField.getByRole('img', { name: '草稿封面' }).getAttribute('src'), /\/candidates\/cover-only\/cover/)
+  assert.match(await manualCoverField.getByRole('img', { name: '当前有效封面' }).getAttribute('src'), /\/songs\/song-one\/cover/)
+  await applyCover.waitFor()
   await button('关闭', manual).click()
   await button('放弃修改', discardReview).click()
   fixture.withReviewFileInfo = false
@@ -644,8 +682,20 @@ try {
   await button('暂停').waitFor()
   assert.equal(await button('开始匹配').isDisabled(), true)
   assert.equal(fixture.starts.length, 1)
-  assert.deepEqual(errors, [])
   console.log('OK 配置单次恢复同时重新获取最新批次，其他会话已运行时禁止再次启动')
+
+  fixture.status = 'COMPLETED'
+  fixture.items = [{ ...item, status: 'SKIPPED_EXISTING', candidates: [], error: '歌曲已有应用结果，本批次保留原资料' }, old]
+  await visit(path + '?batch=batch-one')
+  await button('已跳过 1').click()
+  await page.waitForURL(/status=SKIPPED_EXISTING/)
+  await reviewRow.getByText('已跳过', { exact: true }).waitFor()
+  assert.equal(await button('审核候选', reviewRow).count(), 0)
+  assert.equal(await button('重新匹配', reviewRow).count(), 0)
+  await button('跳过原因', reviewRow).click()
+  await dialog('处理结果').getByText('歌曲已有应用结果，本批次保留原资料', { exact: true }).waitFor()
+  assert.deepEqual(errors, [])
+  console.log('OK 已应用歌曲可按已跳过筛选和查看原因')
 } catch (error) {
   console.error('Browser errors:', errors)
   console.error('Page:', await page?.locator('body').innerText())

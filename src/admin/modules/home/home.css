@@ -54,15 +54,15 @@
   border-radius: 50%;
   color: var(--home-muted);
 }
-.sv-home-main { padding-block: 30px 52px; }
+.sv-home-main { padding-block: 20px 40px; }
 .sv-home-hero {
   position: relative;
   isolation: isolate;
   overflow: hidden;
   display: flex;
   align-items: center;
-  min-height: 288px;
-  padding: 40px clamp(24px, 4vw, 52px);
+  min-height: 216px;
+  padding: 28px clamp(24px, 4vw, 52px);
   border-radius: 20px;
   background: #171e1d;
   color: white;
@@ -79,13 +79,12 @@
   font: 700 clamp(36px, 4vw, 52px)/1.18 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
   letter-spacing: -.035em;
 }
-.sv-home-heading p { margin-top: 14px; color: #e0e3dd; font-size: 15px; }
 .sv-home-primary {
   display: inline-flex;
   align-items: center;
   gap: 18px;
   min-height: 44px;
-  margin-top: 28px;
+  margin-top: 16px;
   padding: 10px 17px;
   border: 0;
   border-radius: 8px;
@@ -97,16 +96,16 @@
 .sv-home-primary:hover { background: #e4e9df; }
 .sv-home-primary:active { background: #d4dbce; }
 .sv-home-primary svg { width: 17px; height: 17px; }
-.sv-home-section-title { margin-block: 30px 14px; font-size: 21px; font-weight: 650; }
+.sv-home-section-title { margin-block: 16px 12px; font-size: 18px; font-weight: 650; }
 .sv-home-entries { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .sv-home-entries > button {
   --entry-accent: #435fb3;
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 15px;
+  gap: 12px;
   min-width: 0;
-  padding: 20px 23px;
+  padding: 12px 16px;
   border: 1px solid var(--home-line);
   border-radius: 14px;
   background: var(--home-card);
@@ -130,9 +129,7 @@
 [data-theme='dark'] .sv-home-entry-icon { color: color-mix(in srgb, var(--entry-accent) 50%, white); }
 .sv-home-entry-icon svg { width: 23px; height: 23px; }
 .sv-home-entry-arrow { width: 14px; height: 14px; color: var(--home-muted); }
-.sv-home-entry-copy { grid-column: 1 / -1; display: grid; gap: 3px; }
-.sv-home-entry-copy strong { font-size: 18px; line-height: 1.4; }
-.sv-home-entry-copy > span { color: var(--home-muted); font-size: 14px; }
+.sv-home-entry-title { font-size: 16px; line-height: 1.4; }
 .sv-home-entries > button:is(:hover, :focus-visible) {
   border-color: var(--entry-accent);
   box-shadow: 0 3px 12px rgb(20 27 23 / 7%);
@@ -153,20 +150,13 @@
   .sv-home-nav > a svg { display: none; }
   .sv-home .theme-switcher { border: 0; }
   .sv-home-main { padding-block: 16px 32px; }
-  .sv-home-hero { min-height: 240px; padding: 28px 22px; border-radius: 15px; }
+  .sv-home-hero { min-height: 170px; padding: 22px; border-radius: 15px; }
   .sv-home-hero::before {
     inset: 0;
     background-image: linear-gradient(90deg, rgb(12 20 19 / 92%), rgb(12 20 19 / 68%) 55%, rgb(12 20 19 / 12%)),
       url('./assets/night-room.webp');
   }
-  .sv-home-heading p { max-width: 15em; font-size: 14px; }
-  .sv-home-primary { margin-top: 20px; }
-  .sv-home-section-title { margin-block: 22px 12px; font-size: 19px; }
   .sv-home-entries { grid-template-columns: 1fr; gap: 9px; }
-  .sv-home-entries > button { grid-template-columns: auto 1fr auto; gap: 12px; padding: 14px; }
-  .sv-home-entry-copy { grid-area: 1 / 2; }
-  .sv-home-entry-copy strong { font-size: 16px; }
-  .sv-home-entry-copy > span { font-size: 13px; }
 }
 @media (max-width: 360px) {
   .sv-home-nav { gap: 4px; }

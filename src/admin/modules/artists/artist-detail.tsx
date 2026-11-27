@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils'
 import { artists, type ArtistCandidate } from './api'
 import { categories, Confirm, ErrorAlert, field, imageStates, imageUrl, Modal, Pages, problem } from './shared'
 import type { Artist, ImageKind } from './types'
+import { TextInput, WorkbenchForm } from '@/components/workbench/fields'
 
 function externalSource(value?: string) {
   return value && /^https?:\/\//i.test(value) ? value : ''
@@ -205,13 +206,13 @@ export function BackgroundSettings({ onClose }: { onClose: () => void }) {
           <Button type="submit" form="artist-background-form" disabled={busy || configured === null}>保存</Button>
       </>}>
       <p className="text-sm text-muted-foreground">Fanart.tv 个人密钥：{configured === null ? '正在检查…' : configured ? '已配置' : '未配置'}</p>
-      <form id="artist-background-form" className="grid gap-3" onSubmit={event => { event.preventDefault(); void save() }}>
+      <WorkbenchForm id="artist-background-form" className="grid gap-3" onSubmit={event => { event.preventDefault(); void save() }}>
         <label className="grid gap-2 text-sm">Fanart.tv 个人 API 密钥
-          <input className={field} type="password" autoComplete="new-password" aria-label="Fanart.tv 个人 API 密钥" value={key}
+          <TextInput className={field} type="password" autoComplete="new-password" aria-label="Fanart.tv 个人 API 密钥" value={key}
             placeholder="输入新密钥；留空则保持原设置" disabled={busy || configured === null} onChange={event => setKey(event.target.value)} />
         </label>
         <ErrorAlert error={error}>{configured === null && <Button type="button" variant="outline" size="sm" onClick={() => setAttempt(value => value + 1)}>重试</Button>}</ErrorAlert>
-      </form>
+      </WorkbenchForm>
     </Modal>
     {discard && <Confirm value={{ title: '保留未保存内容', text: '新密钥尚未保存，确定离开？', approve: '放弃修改', cancel: '继续编辑', action: () => { setKey(''); onClose() } }} onClose={() => setDiscard(false)} />}
   </>

@@ -1,6 +1,8 @@
 import { BadgeCheck, Info, Play, SquarePen } from 'lucide-react'
-import { useEffect, useRef, type CSSProperties, type MouseEvent } from 'react'
+import type { TableColumnsType } from 'antd'
 import { Link } from 'react-router'
+import { ActionsMenu } from '@/components/actions-menu'
+import { MobileCellLabel, WorkbenchTable } from '@/components/admin/workbench-table'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { SongCover } from '@/components/song-cover'
@@ -22,10 +24,8 @@ export const defaultColumns: Column[] = ['location', 'classification', 'status']
 const mobileSummaryColumns = new Set<Column>(defaultColumns)
 const songColumnWidth = 268
 const selectionColumnWidth = 48
-const actionsColumnWidth = 152
-const selectionCell = 'lg:sticky lg:left-0 lg:z-10'
-const songCell = 'lg:sticky lg:left-[var(--song-selection-width)] lg:z-10 lg:border-r lg:border-border/80 lg:shadow-[2px_0_6px_-2px_rgb(0_0_0/0.06)]'
-const actionsCell = 'lg:sticky lg:right-0 lg:z-10 lg:border-l'
+const versionColumnWidth = 132
+const actionsColumnWidth = 144
 
 function metadata(song: MediaSong) {
   return song.metadata?.stale ? null : song.metadata
@@ -56,10 +56,8 @@ export function reviewLabel(song: MediaSong) {
 }
 
 const extension = (song: MediaSong) => (song.result.extension || song.relativePath.split('.').pop() || '未知格式').toUpperCase()
-const fileName = (song: MediaSong) => song.relativePath.split(/[\\/]/).pop() || song.result.originalFilename || '文件名未提供'
 const confirmedAlbum = (song: MediaSong) => metadata(song)?.fields?.includes('album') ? metadata(song)?.track.album : ''
 const confirmedDate = (song: MediaSong) => metadata(song)?.fields?.includes('releaseDate') ? metadata(song)?.track.releaseDate : ''
-const tagNames = (song: MediaSong, tags: Map<string, SongTag>) => songTagIds(song).map(id => tags.get(id)?.name ?? '标签信息未加载')
 
 function fileSize(bytes: MediaSong['fileSize']) {
   if (bytes == null || !Number.isFinite(bytes) || bytes < 0) return '大小未提供'
@@ -77,9 +75,10 @@ function displayTime(value?: string | null) {
   })
 }
 
-function versionSummary(song: MediaSong) {
+function cardSubtitle(song: MediaSong) {
   const version = metadata(song)?.variant?.kind || song.result.versionType
-  return [confirmedAlbum(song), confirmedDate(song)?.slice(0, 4), version && !['ORIGINAL', 'UNKNOWN'].includes(version) && (songVersionNames[version] || version), extension(song)].filter(Boolean).join(' · ')
+  const versionLabel = version && !['ORIGINAL', 'UNKNOWN'].includes(version) ? songVersionNames[version] || version : ''
+  return [versionLabel, confirmedAlbum(song)?.trim()].filter(Boolean).join(' · ')
 }
 
 function durationText(value?: number | null) {
@@ -104,89 +103,95 @@ type Actions = {
   detail: (song: MediaSong, button: HTMLButtonElement) => void
   play: (song: MediaSong, button: HTMLButtonElement) => void
   select: (id: string, selected: boolean) => void
-  selectPage: (selected: boolean) => void
   review: (song: MediaSong) => string
 }
 
 type DisplayProps = {
   items: MediaSong[]
   tags: Map<string, SongTag>
-  sources: Record<string, string>
   selection: Set<string> | null
   loading: boolean
   actions: Actions
 }
 
-function SongTitle({ song, onClick }: { song: MediaSong; onClick: (event: MouseEvent<HTMLButtonElement>) => void }) {
+function SongMenu({ song, href, triggerClassName }: { song: MediaSong; href: string; triggerClassName?: string }) {
   const title = songTitle(song)
-  return (
-    <div className="grid min-w-0 gap-1">
-      <button type="button" className="min-w-0 rounded-sm text-left font-semibold wrap-anywhere hover:text-primary" onClick={onClick}>
-        {title}
-      </button>
-      <p className="flex items-start gap-1.5 text-xs text-muted-foreground wrap-anywhere">
-        {isReviewed(song) && <BadgeCheck className="size-4 shrink-0 text-primary" role="img" aria-label={reviewLabel(song)} />}
-        {songArtists(song).join('、') || '歌手待补充'}
-      </p>
-    </div>
-  )
+  const review = needsReview(song)
+  return <ActionsMenu label={`更多操作 ${title}`} floating triggerClassName={cn('border-transparent bg-transparent', triggerClassName)}>
+    <Button asChild variant="ghost" className="justify-start"><Link aria-label={`${review ? '复核' : '编辑'} ${title}`} to={href}>
+      <SquarePen aria-hidden="true" />{review ? '复核歌曲' : '编辑歌曲'}
+    </Link></Button>
+  </ActionsMenu>
 }
 
-function SongActions({ song, actions, loading, detail = false }: { song: MediaSong; actions: Actions; loading: boolean; detail?: boolean }) {
+function SongActions({ song, actions, loading }: { song: MediaSong; actions: Actions; loading: boolean }) {
   const title = songTitle(song)
-  const editLabel = `${needsReview(song) ? '复核' : '编辑'} ${title}`
-  if (detail) return <div className="flex items-center justify-end">
-    <Button type="button" variant="ghost" size="icon" aria-label={`播放 ${title}`} title="播放" disabled={loading}
-      onClick={event => actions.play(song, event.currentTarget)}>
-      <span className="grid size-8 place-items-center rounded-full bg-secondary text-primary"><Play className="size-3.5 fill-current" aria-hidden="true" /></span>
-    </Button>
-    <Button asChild variant="ghost" size="icon"><Link aria-label={editLabel} title={editLabel} to={actions.review(song)}><SquarePen aria-hidden="true" /></Link></Button>
-    <Button type="button" variant="ghost" size="icon" className="hidden min-[480px]:inline-flex" aria-label="详情" title="详情"
-      onClick={event => actions.detail(song, event.currentTarget)}><Info aria-hidden="true" /></Button>
-  </div>
   return (
-    <div className="flex flex-wrap gap-1">
-      <Button type="button" variant="outline" size="sm" aria-label={`播放 ${title}`} disabled={loading} onClick={event => actions.play(song, event.currentTarget)}>
-        <Play aria-hidden="true" /><span className="hidden sm:inline">播放</span>
+    <div className="flex items-center justify-end">
+      <Button type="button" variant="ghost" size="icon"
+        aria-label={`播放 ${title}`} title="播放" disabled={loading}
+        onClick={event => actions.play(song, event.currentTarget)}>
+        <Play className="size-4 fill-current text-primary" aria-hidden="true" />
       </Button>
-      <Button asChild variant="ghost" size="sm"><Link aria-label={editLabel} to={actions.review(song)}>
-        <SquarePen aria-hidden="true" /><span className="hidden sm:inline">{needsReview(song) ? '复核' : '编辑'}</span>
-      </Link></Button>
+      <Button type="button" variant="ghost" size="icon" className="hidden min-[480px]:inline-flex" aria-label="详情" title="详情"
+        onClick={event => actions.detail(song, event.currentTarget)}><Info aria-hidden="true" /></Button>
+      <SongMenu song={song} href={actions.review(song)} />
     </div>
   )
 }
 
-export function SongCards({ items, tags, sources, selection, actions, loading }: DisplayProps) {
+export function SongCards({ items, tags, selection, actions, loading }: DisplayProps) {
+  const cards = items.map(song => ({
+    song,
+    label: songTagIds(song).map(id => tags.get(id)?.name).find(Boolean),
+    review: needsReview(song) ? reviewLabel(song) : '',
+  }))
+  const showNotes = cards.some(card => card.label || card.review)
+
   return (
-    <div className="grid grid-cols-2 gap-3 px-3 py-4 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
-      {items.map(song => {
+    <div className="grid grid-cols-2 gap-5 p-3 sm:grid-cols-3 sm:p-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+      {cards.map(({ song, label, review }) => {
         const title = songTitle(song)
-        const source = sources[song.sourceId ?? ''] || song.sourceName
-        const label = tagNames(song, tags)[0]
+        const artists = songArtists(song).join('、') || '歌手待补充'
         const duration = trackDuration(song)
-        const version = versionSummary(song)
+        const subtitle = cardSubtitle(song)
         return (
-          <article key={song.id} className={cn('grid min-w-0 content-start gap-2 rounded-lg border border-transparent p-1.5 sm:p-2', selection?.has(song.id) && 'border-primary bg-secondary')}>
+          <article key={song.id} data-selected={selection?.has(song.id) || undefined} className="sv-song-card grid min-w-0 content-start gap-2 rounded-xl">
             <div className="relative">
-              <button type="button" className="block w-full rounded-lg" aria-label={`查看 ${title} 的详情`} onClick={event => actions.detail(song, event.currentTarget)}>
-                <SongCover songId={song.id} title={title} variant="original" metadata={song.metadata ?? null} className="aspect-square size-auto w-full rounded-lg" />
+              <button type="button" className="sv-song-card-cover relative block w-full overflow-hidden rounded-xl"
+                aria-label={`查看 ${title} 的详情`} onClick={event => actions.detail(song, event.currentTarget)}>
+                <SongCover songId={song.id} title={title} variant="original" metadata={song.metadata ?? null}
+                  className="sv-song-card-artwork aspect-square size-auto w-full rounded-none" />
               </button>
-              {duration && <span className="pointer-events-none absolute right-2 bottom-2 rounded bg-black/75 px-1.5 py-0.5 text-xs text-white" title={duration.label}>{duration.value}</span>}
-              {selection && <label className="absolute top-2 left-2 grid size-11 cursor-pointer place-items-center rounded-md bg-card shadow-sm">
+              {duration && <span className="sv-song-card-duration pointer-events-none absolute end-2 bottom-2 rounded-full border border-white/15 bg-black/65 px-2 py-0.5 text-xs font-medium text-white tabular-nums backdrop-blur-md"
+                title={duration.label}>{duration.value}</span>}
+              <Button type="button" size="icon" className="sv-song-card-play absolute end-2 bottom-2 rounded-full shadow-md"
+                aria-label={`播放 ${title}`} title="播放" disabled={loading} onClick={event => actions.play(song, event.currentTarget)}>
+                <Play className="size-4 translate-x-px fill-current" aria-hidden="true" />
+              </Button>
+              {selection && <label className="absolute start-2 top-2 grid size-11 cursor-pointer place-items-center rounded-md bg-card shadow-sm">
                 <input type="checkbox" className="size-4" aria-label={`选择 ${title}`} checked={selection.has(song.id)} onChange={event => actions.select(song.id, event.target.checked)} />
               </label>}
             </div>
-            <SongTitle song={song} onClick={event => actions.detail(song, event.currentTarget)} />
-            <p className="truncate text-xs text-muted-foreground" title={version}>{version}</p>
-            <p className="truncate text-xs text-muted-foreground" title={song.relativePath}>{fileName(song)}</p>
-            {song.result.needsReview && isReviewed(song) && <p className="text-xs text-muted-foreground">原文件名识别不完整 · 资料已确认</p>}
-            {needsReview(song) && <p className="text-xs text-primary">{reviewLabel(song)}</p>}
-            {reviewLabel(song) === '已从文件标签识别' && <p className="text-xs text-muted-foreground">已从文件标签识别</p>}
-            <div className="flex min-w-0 flex-wrap items-center gap-1">
-              {label && <Badge variant="outline" className="max-w-full wrap-anywhere">{label}</Badge>}
-              <span className="truncate text-xs text-muted-foreground" title={source}>{source}</span>
+            <div className="grid min-w-0 gap-1">
+              <div className="flex min-w-0 items-start gap-1">
+                <div className="min-w-0 flex-1">
+                  <button type="button" className="block h-6 w-full truncate rounded-sm text-left text-sm leading-6 font-semibold hover:text-primary sm:text-base"
+                    title={title} onClick={event => actions.detail(song, event.currentTarget)}>{title}</button>
+                  <p className="flex h-5 items-center gap-1.5 text-xs text-muted-foreground">
+                    <span className="truncate" title={artists}>{artists}</span>
+                    {isReviewed(song) && <BadgeCheck className="size-4 shrink-0 text-primary" role="img" aria-label={reviewLabel(song)} />}
+                  </p>
+                </div>
+                <SongMenu song={song} href={actions.review(song)}
+                  triggerClassName="-mt-1 size-8 border-0 text-muted-foreground aria-expanded:bg-accent aria-expanded:text-foreground [@media(pointer:coarse)]:-mt-2 [@media(pointer:coarse)]:size-11" />
+              </div>
+              <p className="h-5 truncate text-xs leading-5 text-muted-foreground" title={subtitle || undefined}>{subtitle}</p>
+              {showNotes && <div className="flex h-5 min-w-0 items-center gap-1.5">
+                {review && <span className="min-w-0 truncate text-xs text-primary" title={review}>{review}</span>}
+                {label && <Badge variant="outline" className="min-w-0 max-w-full px-1.5 py-0" title={label}><span className="truncate">{label}</span></Badge>}
+              </div>}
             </div>
-            <SongActions song={song} actions={actions} loading={loading} />
           </article>
         )
       })}
@@ -246,89 +251,65 @@ function detailsCell(column: Column, song: MediaSong, tags: Map<string, SongTag>
   }
 }
 
-export function SongTable({ items, tags, sources, selection, actions, loading, visible, compact }: DisplayProps & { visible: Column[]; compact: boolean }) {
+export function SongTable({ items, tags, sources, selection, actions, loading, visible, compact }: DisplayProps & { sources: Record<string, string>; visible: Column[]; compact: boolean }) {
   const chosen = columns.filter(column => visible.includes(column.id))
   const selectionWidth = selection ? selectionColumnWidth : 0
-  const minWidth = songColumnWidth + actionsColumnWidth + selectionWidth + chosen.reduce((width, column) => width + column.width, 0)
-  const pageToggle = useRef<HTMLInputElement>(null)
-  const selectedCount = items.filter(song => selection?.has(song.id)).length
-  const allSelected = !!items.length && selectedCount === items.length
+  const minWidth = songColumnWidth + versionColumnWidth + actionsColumnWidth + selectionWidth + chosen.reduce((width, column) => width + column.width, 0)
   const showSource = visible.includes('location')
   const showStatus = visible.includes('status')
   const showTags = visible.includes('classification')
-  useEffect(() => {
-    if (pageToggle.current) pageToggle.current.indeterminate = selectedCount > 0 && !allSelected
-  }, [allSelected, selectedCount, selection])
-  return (
-    <div className="min-w-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring lg:isolate lg:overflow-x-auto" role="region" aria-label="歌曲明细表" tabIndex={0}>
-      <table role="table" className="block w-full text-left text-sm lg:table lg:min-w-[var(--song-table-min-width)] lg:table-fixed lg:border-separate lg:border-spacing-0"
-        style={{ '--song-table-min-width': `${minWidth}px`, '--song-selection-width': `${selectionWidth}px` } as CSSProperties}>
-        <caption className="sr-only">歌曲明细</caption>
-        <colgroup className="hidden lg:table-column-group">
-          {selection && <col style={{ width: selectionColumnWidth }} />}
-          <col style={{ width: songColumnWidth }} />
-          {chosen.map(column => <col key={column.id} style={{ width: column.width }} />)}
-          <col style={{ width: actionsColumnWidth }} />
-        </colgroup>
-        <thead role="rowgroup" className={cn('bg-muted text-xs font-medium text-muted-foreground lg:table-header-group lg:[&_th]:border-b lg:[&_th]:border-border', selection ? 'block border-b border-border lg:border-0' : 'sr-only lg:not-sr-only')}>
-          <tr role="row" className="block lg:table-row">
-          {selection && <th role="columnheader" scope="col" className={cn('block bg-muted lg:table-cell', selectionCell)}>
-            <label className="flex min-h-11 cursor-pointer items-center gap-2 px-3 lg:min-h-8 lg:justify-center lg:px-0">
-              <input ref={pageToggle} type="checkbox" className="size-4" aria-label="选择本页全部歌曲"
-                checked={allSelected} disabled={loading} onChange={event => actions.selectPage(event.target.checked)} />
-              <span aria-hidden="true" className="font-medium lg:hidden">选择本页全部歌曲</span>
-            </label>
-          </th>}
-          <th role="columnheader" scope="col" className={cn('hidden bg-muted px-4 py-2.5 lg:table-cell', songCell)}>歌曲 / 歌手</th>
-          {chosen.map(column => <th key={column.id} role="columnheader" scope="col" className="hidden px-4 py-2.5 lg:table-cell">{column.name}</th>)}
-          <th role="columnheader" scope="col" className={cn('hidden bg-muted px-4 py-2.5 text-right lg:table-cell', actionsCell)}>操作</th>
-        </tr></thead>
-        <tbody role="rowgroup" className="block divide-y divide-border lg:table-row-group lg:divide-y-0 lg:[&_td]:border-b lg:[&_td]:border-border lg:[&_tr:last-child_td]:border-b-0">
-          {items.map(song => {
-            const title = songTitle(song)
-            const artists = songArtists(song).join('、') || '歌手待补充'
-            const source = sources[song.sourceId ?? ''] || song.sourceName
-            const firstTag = showTags ? songTagIds(song).map(id => tags.get(id)).find(tag => tag?.active) : undefined
-            const background = selection?.has(song.id) ? 'bg-secondary' : 'bg-card'
-            return (
-              <tr key={song.id} role="row" className={cn('relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1 gap-y-2 px-2.5 py-2 lg:table-row', background)}>
-                {selection && <td role="cell" className={cn(background, 'absolute top-2 left-0.5 lg:top-auto', selectionCell)}>
-                  <label className="flex size-11 cursor-pointer items-center justify-center lg:h-8 lg:w-full">
-                    <input type="checkbox" className="size-4 accent-primary" aria-label={`选择 ${title}`} checked={selection.has(song.id)}
-                      onChange={event => actions.select(song.id, event.target.checked)} />
-                  </label>
-                </td>}
-                <td role="cell" className={cn('col-start-1 row-start-1 min-w-0 lg:px-4', selection && 'pl-9', compact ? 'lg:py-0.5' : 'lg:py-2', background, songCell)}>
-                  <div className="flex items-center gap-2 lg:gap-3">
-                    <SongCover songId={song.id} title={title} metadata={song.metadata ?? null}
-                      className={cn('rounded-md', compact ? 'size-8' : 'size-9 sm:size-10', selection && 'max-[359px]:hidden')} />
-                    <div className="grid min-w-0">
-                      <button type="button" aria-label={title} aria-description={artists} className="grid min-h-11 min-w-0 content-center rounded-sm text-left hover:text-primary"
-                        onClick={event => actions.detail(song, event.currentTarget)}>
-                        <span className="text-base leading-tight font-semibold wrap-anywhere">{title}</span>
-                        <span className="flex items-start gap-1 text-xs text-muted-foreground wrap-anywhere">
-                          {isReviewed(song) && <BadgeCheck className="size-3.5 shrink-0 text-primary" aria-hidden="true" />}{artists}
-                        </span>
-                      </button>
-                      {(showSource && source || showStatus || firstTag) && <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground lg:hidden">
-                        {showSource && source && <span className="wrap-anywhere">{source}</span>}
-                        {firstTag && <span data-dimension={firstTag.dimension} className="sv-song-tag rounded-sm px-1 wrap-anywhere">{firstTag.name}</span>}
-                        {showStatus && <SongStatus song={song} />}
-                      </div>}
-                    </div>
-                  </div>
-                </td>
-                {chosen.map(column => <td key={column.id} role="cell"
-                  className={cn('col-span-full min-w-0 text-sm text-muted-foreground wrap-anywhere lg:px-4', mobileSummaryColumns.has(column.id) && 'hidden lg:table-cell')}>
-                  <span aria-hidden="true" className="block text-xs font-medium text-foreground lg:hidden">{column.name}</span>
-                  {detailsCell(column.id, song, tags, source)}
-                </td>)}
-                <td role="cell" className={cn('col-start-2 row-start-1 self-start lg:px-2 lg:py-1', background, actionsCell)}><SongActions song={song} actions={actions} loading={loading} detail /></td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
-    </div>
-  )
+  const sourceName = (song: MediaSong) => sources[song.sourceId ?? ''] || song.sourceName
+  const versionName = (song: MediaSong) => {
+    const version = metadata(song)?.variant?.kind || song.result.versionType
+    return version && (songVersionNames[version] || version) || '版本未标注'
+  }
+  const tableColumns: TableColumnsType<MediaSong> = [
+    {
+      key: 'song', title: '歌曲 / 歌手', width: songColumnWidth, className: 'sv-song-cell--identity',
+      render: (_, song) => {
+        const title = songTitle(song)
+        const artists = songArtists(song).join('、') || '歌手待补充'
+        const firstTag = showTags ? songTagIds(song).map(id => tags.get(id)).find(tag => tag?.active) : undefined
+        return <div className="flex items-center gap-2 md:gap-3">
+          <SongCover songId={song.id} title={title} metadata={song.metadata ?? null}
+            className={cn('rounded-md', compact ? 'size-8' : 'size-9 sm:size-10', selection && 'max-[359px]:hidden')} />
+          <div className="grid min-w-0">
+            <button type="button" aria-label={title} aria-description={artists} className="grid min-h-11 min-w-0 content-center rounded-sm text-left hover:text-primary"
+              onClick={event => actions.detail(song, event.currentTarget)}>
+              <span className="text-base leading-tight font-semibold wrap-anywhere">{title}</span>
+              <span className="flex items-start gap-1 text-xs text-muted-foreground wrap-anywhere">
+                {isReviewed(song) && <BadgeCheck className="size-3.5 shrink-0 text-primary" aria-hidden="true" />}{artists}
+              </span>
+            </button>
+            <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground md:hidden">
+              <span>{versionName(song)}</span>
+              {showSource && sourceName(song) && <span className="wrap-anywhere">{sourceName(song)}</span>}
+              {firstTag && <span data-dimension={firstTag.dimension} className="sv-song-tag rounded-sm px-1 wrap-anywhere">{firstTag.name}</span>}
+              {showStatus && <SongStatus song={song} />}
+            </div>
+          </div>
+        </div>
+      },
+    },
+    { key: 'version', title: '版本', width: versionColumnWidth, className: 'sv-song-cell--desktop-only', render: (_, song) => versionName(song) },
+    ...chosen.map(({ id, name, width }) => ({
+      key: id, title: name, width, className: mobileSummaryColumns.has(id) ? 'sv-song-cell--desktop-only' : 'sv-song-cell--extra',
+      render: (_: unknown, song: MediaSong) => <div className="text-muted-foreground">
+        <MobileCellLabel>{name}</MobileCellLabel>{detailsCell(id, song, tags, sourceName(song))}
+      </div>,
+    })),
+    { key: 'actions', title: '操作', width: actionsColumnWidth, align: 'right', className: 'sv-song-cell--actions',
+      render: (_, song) => <SongActions song={song} actions={actions} loading={loading} /> },
+  ]
+  if (selection) tableColumns.unshift({
+    key: 'selection', title: '选择', width: selectionWidth, align: 'center', className: 'sv-song-cell--select',
+    render: (_, song) => <label className="flex size-11 cursor-pointer items-center justify-center md:h-8 md:w-full">
+      <input type="checkbox" className="size-4" aria-label={`选择 ${songTitle(song)}`} checked={selection.has(song.id)}
+        onChange={event => actions.select(song.id, event.target.checked)} />
+    </label>,
+  })
+
+  return <WorkbenchTable label="歌曲明细" scrollLabel="歌曲明细表" minWidth={minWidth} stacked compact={compact} aria-busy={loading}
+    className={cn('sv-song-table', selection && 'sv-song-table--selectable')} columns={tableColumns} dataSource={items} rowKey="id" tableLayout="fixed"
+    rowClassName={song => selection?.has(song.id) ? 'sv-row-selected' : ''} />
 }

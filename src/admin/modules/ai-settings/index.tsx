@@ -5,14 +5,13 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { AdminPage, DataPanel } from '@/components/admin'
 import { Button } from '@/components/ui/button'
-import { PageHeader } from '@/components/ui/page-header'
+import { PageActions } from '@/components/ui/page-header'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Switch } from '@/components/ui/switch'
 import { useConfirmation } from '@/components/use-confirmation'
 import { ApiError } from '@/lib/auth'
 import { cn } from '@/lib/utils'
 import { useAdminNavigationBlocker } from '../../navigation-blocker'
-import { fieldClass } from '../../password-recovery'
 import { ai } from './api'
 import { updateAssistantSettings } from './assistant-settings'
 import { assistantPets, PetAppearance } from './pets'
@@ -20,6 +19,7 @@ import { initialServiceDraft, ServiceEditor } from './service-editor'
 import { ServiceTest } from './service-test'
 import { SettingNumberInput } from './setting-number-input'
 import type { AiService, Feature, Provider, ServiceInput, ServiceKind } from './types'
+import { fieldClass, WorkbenchForm } from '@/components/workbench/fields'
 
 type Loaded = { providers: Provider[]; models: AiService[]; searches: AiService[]; features: Feature[] }
 type Editing = { service?: AiService; kind: ServiceKind; trigger: HTMLButtonElement; baseline: ServiceInput; draft: ServiceInput; error: string; revisionConflict?: boolean }
@@ -249,18 +249,17 @@ export function AiSettingsView() {
   const enabledSearches = data?.searches.filter(item => item.enabled) ?? []
   return (
     <AdminPage width="narrow" className="gap-3 sm:gap-3">
-      <PageHeader title={title} badge={data && !featurePage && <Badge variant="secondary">{services.length}</Badge>}
-        actions={<>
-          {!featurePage && canAdd && <Button type="button" size="sm" disabled={busy || loading} onClick={event => openEditor(event.currentTarget)}><Plus aria-hidden="true" />添加{kind === 'MODEL' ? '模型' : '搜索'}服务</Button>}
-          <Button type="button" variant="outline" size="icon" className="size-9" disabled={loading || busy || !!editing || classificationDirty || assistantDirty} aria-label="刷新配置" title="刷新配置" onClick={() => void loadConfiguration()}><RefreshCw aria-hidden="true" className={loading ? 'motion-safe:animate-spin' : ''} /></Button>
-        </>} />
-      <nav aria-label="AI 设置分区" className="flex min-w-0 flex-wrap gap-x-2 border-b border-border sm:gap-x-3">
+      <PageActions title={title} className="border-b border-border" context={<nav aria-label="AI 设置分区" className="flex min-w-0 flex-wrap gap-x-2 sm:gap-x-3">
         {aiTabs.map(({ path, label, icon: Icon }) => {
           const current = path === '/system/ai/features' ? sectionPath === path : sectionPath === path || sectionPath.startsWith(path + '/')
           return <Link key={path} to={path} aria-current={current ? 'page' : undefined}
             className={cn('inline-flex min-h-9 min-w-0 items-center justify-center gap-1.5 border-b-2 border-transparent px-1.5 text-sm hover:text-primary sm:gap-2 sm:px-3', current && 'border-primary font-semibold text-primary')}><Icon className="hidden size-4 shrink-0 sm:block" aria-hidden="true" />{label}</Link>
         })}
-      </nav>
+      </nav>}>
+        {data && !featurePage && <Badge variant="secondary" aria-label={`共 ${services.length} 个服务`}>{services.length} 个</Badge>}
+        {!featurePage && canAdd && <Button type="button" size="sm" disabled={busy || loading} onClick={event => openEditor(event.currentTarget)}><Plus aria-hidden="true" />添加{kind === 'MODEL' ? '模型' : '搜索'}服务</Button>}
+        <Button type="button" variant="outline" size="icon" className="size-9" disabled={loading || busy || !!editing || classificationDirty || assistantDirty} aria-label="刷新配置" title="刷新配置" onClick={() => void loadConfiguration()}><RefreshCw aria-hidden="true" className={loading ? 'motion-safe:animate-spin' : ''} /></Button>
+      </PageActions>
       {(error || featureConflict) && <Alert variant="destructive"><AlertDescription className="flex flex-wrap items-center gap-2">{error && <span>{error}</span>}
         {featureConflict ? <Button type="button" variant="outline" size="sm" disabled={featureBusy}
           onClick={() => void loadConfiguration(featureConflict)}>{featureConflict === 'default-search' ? '加载最新配置' : '加载最新配置，保留草稿'}</Button>
@@ -305,7 +304,7 @@ export function AiSettingsView() {
           <Card className="gap-3 rounded-[0.625rem] py-4 shadow-none">
             <CardHeader className="px-3 sm:px-4"><CardTitle>歌曲分类</CardTitle></CardHeader>
             <CardContent className="min-w-0 px-3 sm:px-4">
-              <form className="grid min-w-0 gap-3" onSubmit={(event: FormEvent) => { event.preventDefault(); saveFeature(classification) }}>
+              <WorkbenchForm className="grid min-w-0 gap-3" onSubmit={(event: FormEvent) => { event.preventDefault(); saveFeature(classification) }}>
                 <label className="flex min-h-10 cursor-pointer items-center gap-2.5"><Switch aria-label="启用歌曲 AI 分类" checked={classification.enabled} disabled={featureBusy} onChange={event => setClassification({ ...classification, enabled: event.target.checked })} />启用歌曲 AI 分类</label>
                 <label className="grid gap-1.5 text-sm">分类使用的模型服务<select className={fieldClass} aria-label="分类模型服务" value={classification.modelServiceId ?? ''} disabled={featureBusy}
                   onChange={event => setClassification({ ...classification, modelServiceId: event.target.value || null })}>
@@ -316,12 +315,14 @@ export function AiSettingsView() {
                 <p className="text-sm text-muted-foreground">保存将暂停活动分类任务。</p>
                 <div className="flex flex-wrap gap-2 border-t border-border pt-3"><Button type="submit" disabled={!classificationDirty || featureBusy || !!featureConflict}>保存功能配置</Button>
                   <Button asChild variant="ghost"><Link to="/library/classification">前往歌曲分类<ArrowRight aria-hidden="true" /></Link></Button></div>
-              </form>
+              </WorkbenchForm>
             </CardContent>
           </Card>
-          <Card className="gap-3 rounded-[0.625rem] py-4 shadow-none">
-            <CardHeader className="flex items-center justify-between px-3 sm:px-4"><CardTitle>AI 助手</CardTitle><Badge variant={assistant.enabled ? 'success' : 'secondary'}>{assistant.enabled ? '已开启' : '未开启'}</Badge></CardHeader>
-            <CardContent className="min-w-0 px-3 sm:px-4"><Button asChild variant="outline"><Link to={configureAssistant}>配置 AI 助手<ArrowRight aria-hidden="true" /></Link></Button></CardContent>
+          <Card className="rounded-[0.625rem] py-3 shadow-none">
+            <CardContent className="flex min-w-0 flex-wrap items-center justify-between gap-2 px-3 sm:px-4">
+              <Button asChild size="sm" variant="outline"><Link to={configureAssistant}>配置 AI 助手<ArrowRight aria-hidden="true" /></Link></Button>
+              <Badge variant={assistant.enabled ? 'success' : 'secondary'}>{assistant.enabled ? '已开启' : '未开启'}</Badge>
+            </CardContent>
           </Card>
         </>
       )}
@@ -329,9 +330,9 @@ export function AiSettingsView() {
         <>
           <Card className="gap-3 rounded-[0.625rem] py-3 shadow-none">
             <CardContent className="min-w-0 px-3 sm:px-4">
-              <form className="grid min-w-0 gap-3" onSubmit={(event: FormEvent) => { event.preventDefault(); saveFeature(assistant) }}>
+              <WorkbenchForm className="grid min-w-0 gap-3" onSubmit={(event: FormEvent) => { event.preventDefault(); saveFeature(assistant) }}>
                 <label className="flex min-h-10 cursor-pointer items-center gap-2.5"><Switch aria-label="启用 AI 助手" checked={assistant.enabled} disabled={featureBusy} onChange={event => setAssistant({ ...assistant, enabled: event.target.checked })} />启用 AI 助手</label>
-                <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+                <div className="grid min-w-0 gap-2 md:grid-cols-2">
                 <label className="grid min-w-0 gap-1.5 text-sm">助手模型<select className={fieldClass} value={assistant.modelServiceId ?? ''} disabled={featureBusy}
                   onChange={event => setAssistant({ ...assistant, modelServiceId: event.target.value || null })}>
                   <option value="">选择支持工具调用的模型</option>{enabledModels.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
@@ -353,7 +354,7 @@ export function AiSettingsView() {
                 <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
                   <Button type="submit" disabled={!assistantDirty || featureBusy || !!featureConflict}>保存助手配置</Button><Button asChild variant="ghost"><Link to="/system/assistant">打开管理助手与工具目录</Link></Button>
                 </div>
-              </form>
+              </WorkbenchForm>
             </CardContent>
           </Card>
         </>

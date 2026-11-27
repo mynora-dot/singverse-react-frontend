@@ -5,11 +5,10 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { AdminPage } from '@/components/admin'
 import { Button } from '@/components/ui/button'
-import { PageHeader } from '@/components/ui/page-header'
+import { PageActions } from '@/components/ui/page-header'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { useConfirmation } from '@/components/use-confirmation'
 import { cn } from '@/lib/utils'
-import { fieldClass } from '../../password-recovery'
 import { useVisiblePolling } from '../../use-visible-polling'
 import { backgroundTasks, type BackgroundTask } from '../background-tasks/api'
 import { activeTask, progressText, stageName, statusNames } from '../background-tasks/presentation'
@@ -18,6 +17,7 @@ import { OperationCard } from './operation-card'
 import { ResultContent, safeBusinessPage } from './result-content'
 import { currentRun, deleteConversation, newConversation, pendingOperations, selectConversation, selectRun, useAssistant, useAssistantState } from './state'
 import type { ToolDefinition } from './types'
+import { fieldClass, TextInput } from '@/components/workbench/fields'
 
 const runStatus: Record<string, string> = { RUNNING: '正在执行', WAITING: '等待确认', COMPLETED: '已完成', FAILED: '执行失败', STOPPED: '已停止', INTERRUPTED: '服务重启后已中断' }
 const shortcuts = [
@@ -93,7 +93,7 @@ function ToolDirectory({ tools, query, setQuery }: { tools: ToolDefinition[]; qu
   return (
     <div className="grid gap-3">
       <div className="relative">
-        <input ref={searchInput} type="search" className={cn(fieldClass, 'pr-11 [&::-webkit-search-cancel-button]:hidden')}
+        <TextInput ref={searchInput} type="search" className={cn(fieldClass, 'pr-11 [&::-webkit-search-cancel-button]:hidden')}
           aria-label="搜索工具目录" placeholder="搜索工具或业务功能" value={query} onChange={event => setQuery(event.target.value)} />
         {query && <Button type="button" variant="ghost" size="icon" className="absolute top-0 right-0 size-11" aria-label="清除搜索"
           onClick={() => { setQuery(''); searchInput.current?.focus() }}><X aria-hidden="true" /></Button>}
@@ -173,9 +173,9 @@ export function AssistantWorkbench() {
 
   return (
     <AdminPage className="gap-3 sm:gap-4">
-      <PageHeader title="管理助手" badge={<Badge variant={state.status?.ready ? 'success' : 'secondary'}>{statusLabel}</Badge>} actions={<>
+      <PageActions title="管理助手" context={<Badge variant={state.status?.ready ? 'success' : 'secondary'}>{statusLabel}</Badge>}>
           <Dialog open={historyOpen} onOpenChange={open => { if (open) setHistoryError(''); setHistoryOpen(open) }}>
-            <DialogTrigger asChild><Button type="button" variant="outline" size="sm" className="max-sm:size-11 max-sm:px-0" aria-label="会话历史" title="会话历史"><Clock3 aria-hidden="true" /><span className="hidden sm:inline">会话历史</span></Button></DialogTrigger>
+            <DialogTrigger asChild><Button type="button" variant="outline" size="sm" className="max-sm:size-9 max-sm:px-0" aria-label="会话历史" title="会话历史"><Clock3 aria-hidden="true" /><span className="hidden sm:inline">会话历史</span></Button></DialogTrigger>
             <DialogContent className="max-w-xl" onPointerDownOutside={event => event.preventDefault()}
               header={<DialogHeader><DialogTitle>会话历史</DialogTitle><DialogDescription className="sr-only">切换或删除已保存会话</DialogDescription></DialogHeader>}>
               {historyError && <Alert variant="destructive"><AlertDescription>{historyError}</AlertDescription></Alert>}
@@ -192,7 +192,7 @@ export function AssistantWorkbench() {
             </DialogContent>
           </Dialog>
           <Button type="button" size="sm" disabled={state.busy || !!state.selecting} onClick={() => void newConversation()}><Plus aria-hidden="true" />新建对话</Button>
-      </>} />
+      </PageActions>
       <nav className="flex flex-wrap gap-2 border-b border-border md:hidden" aria-label="助手视图">
         <Button type="button" variant="ghost" size="sm" className="rounded-none border-b-2 border-transparent px-1.5 aria-current:border-primary aria-current:text-primary" aria-current={tab === 'chat' ? 'page' : undefined} onClick={() => setTab('chat')}><MessageSquare aria-hidden="true" />对话</Button>
         <Button type="button" variant="ghost" size="sm" className="rounded-none border-b-2 border-transparent px-1.5 aria-current:border-primary aria-current:text-primary" aria-current={tab === 'results' ? 'page' : undefined} onClick={showPendingResults}><ClipboardCheck aria-hidden="true" />结果与操作 {pending.length ? `${pending.length} 待确认` : ''}</Button>

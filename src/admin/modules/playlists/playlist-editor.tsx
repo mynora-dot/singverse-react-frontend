@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { cn } from '@/lib/utils'
 import { maxPlaylistSongs, type Draft, type Generation, type Model, type PlaylistFields, type Song } from './api'
 import { fieldClass, playlistSongSource, playlistSongVersion } from './presentation'
+import { TextArea, TextInput, WorkbenchForm } from '@/components/workbench/fields'
 
 interface PlaylistEditorProps {
   editing: boolean
@@ -128,12 +129,12 @@ export function PlaylistEditor({
               <div id={`${editorId}-metadata`} className={cn('gap-3 md:grid', metadataExpanded ? 'grid' : 'hidden')}>
                 <label className="grid gap-2 text-sm text-muted-foreground">
                   歌单名称
-                  <input className="min-h-11 w-full rounded-md border border-border bg-card px-3 text-base font-semibold text-foreground placeholder:text-muted-foreground" maxLength={120}
+                  <TextInput className="min-h-11 w-full rounded-md border border-border bg-card px-3 text-base font-semibold text-foreground placeholder:text-muted-foreground" maxLength={120}
                     aria-label="歌单名称" placeholder="给歌单起个名字" value={form.name} disabled={blocked} onChange={event => onForm({ name: event.target.value })} />
                 </label>
                 <label className="grid gap-2 text-sm text-muted-foreground">
                   简介
-                  <textarea className="w-full rounded-md border border-border bg-card p-3 text-sm text-foreground" rows={4} maxLength={1000}
+                  <TextArea className="w-full rounded-md border border-border bg-card p-3 text-sm text-foreground" rows={4} maxLength={1000}
                     aria-label="歌单简介" value={form.description} disabled={blocked} onChange={event => onForm({ description: event.target.value })} />
                 </label>
               </div>
@@ -235,19 +236,19 @@ export function PlaylistEditor({
                       </div>
                     </div>
                   ) : (
-                    <form className="grid gap-3" onSubmit={event => {
+                    <WorkbenchForm className="grid gap-3" onSubmit={event => {
                       event.preventDefault()
                       if (!blocked && validLimit && generation.prompt.trim() && generation.modelServiceId) onGenerate()
                     }}>
                       <h4 className="font-semibold">从曲库推荐歌曲</h4>
                       <label className="grid gap-2 text-sm">你的想法
-                        <textarea ref={promptInput} className={cn(fieldClass, 'py-2')} rows={4} maxLength={1000} value={generation.prompt}
+                        <TextArea ref={promptInput} className={cn(fieldClass, 'py-2')} rows={4} maxLength={1000} value={generation.prompt}
                           placeholder="例如：适合朋友聚会的华语合唱，节奏轻快" disabled={blocked} onChange={event => onGeneration({ prompt: event.target.value })} />
                       </label>
                       <label className="grid gap-2 text-sm">候选关键词（可选）
-                        <input className={fieldClass} maxLength={200} value={generation.q} placeholder="歌手、歌名或已有搜索词" disabled={blocked} onChange={event => onGeneration({ q: event.target.value })} />
+                        <TextInput className={fieldClass} maxLength={200} value={generation.q} placeholder="歌手、歌名或已有搜索词" disabled={blocked} onChange={event => onGeneration({ q: event.target.value })} />
                       </label>
-                      <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="grid gap-3 md:grid-cols-2">
                         <label className="grid gap-2 text-sm">模型
                           <select className={fieldClass} aria-label="歌单 AI 模型" value={generation.modelServiceId} disabled={blocked || !models?.length}
                             onChange={event => onGeneration({ modelServiceId: event.target.value })}>
@@ -256,7 +257,7 @@ export function PlaylistEditor({
                           </select>
                         </label>
                         <label className="grid gap-2 text-sm">最多推荐首数
-                          <input className={fieldClass} type="number" min={1} max={50} step={1} inputMode="numeric" value={generation.limit || ''}
+                          <TextInput className={fieldClass} type="number" min={1} max={50} step={1} inputMode="numeric" value={generation.limit || ''}
                             aria-invalid={!validLimit} aria-describedby={!validLimit ? `${editorId}-limit-error` : undefined}
                             disabled={blocked} onChange={event => onGeneration({ limit: Number(event.target.value) })} />
                         </label>
@@ -267,7 +268,7 @@ export function PlaylistEditor({
                         <span className="text-sm text-muted-foreground" role="status">{generating ? '正在从曲库挑选歌曲，请稍候…' : '先预览推荐结果，再由你决定是否使用。'}</span>
                         <Button type="submit" disabled={blocked || !validLimit || !generation.prompt.trim() || !generation.modelServiceId}><Sparkles aria-hidden="true" />生成歌单建议</Button>
                       </div>
-                    </form>
+                    </WorkbenchForm>
                   )}
                 </section>
               )}

@@ -256,17 +256,21 @@ try {
   const rawFilters = new URLSearchParams({ lens: 'songs', search: '合唱', sourceId: 'source-home', page: '2' })
   await page.goto(`${songsPath}?${rawFilters}`)
   const historyLength = await page.evaluate(() => history.length)
-  await page.getByRole('button', { name: '歌曲更多操作' }).click()
+  const addSource = page.getByRole('link', { name: '添加来源', exact: true })
+  await addSource.waitFor()
+  assert.equal(await addSource.getAttribute('href'), '#/library/media')
   await Promise.all([
     page.waitForResponse(response => new URL(response.url()).pathname === '/api/v1/songs'),
-    page.getByRole('link', { name: '歌曲资料 · 高级' }).click(),
+    page.getByRole('link', { name: '资料管理', exact: true }).click(),
   ])
   rawFilters.set('lens', 'formal')
   await page.waitForURL(url => url.hash === `#/library/songs?${rawFilters}`)
   await page.getByRole('heading', { name: '歌曲与版本', exact: true }).waitFor()
+  assert.equal(await page.getByRole('group', { name: '曲库视图' }).count(), 0)
+  assert.equal(await page.getByRole('link', { name: '添加或导入歌曲', exact: true }).getAttribute('href'), '#/library/media')
   assert.equal(await page.evaluate(() => history.length), historyLength, 'Switching to the formal lens replaces the current history entry')
   assert.deepEqual(lists.at(-1), { search: '合唱', sourceId: 'source-home', page: '1', size: '20' })
-  await page.getByRole('button', { name: '按文件管理与筛选' }).click()
+  await page.getByRole('link', { name: '返回歌曲', exact: true }).click()
   rawFilters.set('lens', 'songs')
   await page.waitForURL(url => url.hash === `#/library/songs?${rawFilters}`)
   assert.equal(await page.evaluate(() => history.length), historyLength, 'Returning to file filters keeps the same history entry')

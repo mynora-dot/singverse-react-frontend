@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils'
 import { OperationCard } from './operation-card'
 import { safeBusinessPage } from './result-content'
 import { currentRun, loadAssistant, pendingOperations, sendMessage, setAssistantDraft, stopRun, useAssistantState } from './state'
+import { TextArea } from '@/components/workbench/fields'
 
 const suggestions = [
   '看看现在有哪些后台任务',
@@ -94,7 +95,7 @@ export function ConversationPane({ compact = false, onResults, className }: { co
       </div>}
       {(ready || active) && <form className="grid min-w-0 gap-2 border-t border-border p-2.5 sm:p-3" onSubmit={event => { event.preventDefault(); if (canSend) void sendMessage() }}>
         <label htmlFor={prompt} className="sr-only">给助手发送消息</label>
-        <textarea id={prompt} ref={input} className="w-full resize-y rounded-md border border-border bg-background p-2 text-base leading-relaxed"
+        <TextArea id={prompt} ref={input} className="w-full resize-y rounded-md border border-border bg-background p-2 text-base leading-relaxed"
           rows={compact ? 2 : 3} maxLength={8000} value={state.draft} placeholder="输入消息" disabled={!ready || state.loading || !!state.selecting}
           onChange={event => setAssistantDraft(event.target.value)} onCompositionStart={() => { composing.current = true }} onCompositionEnd={() => { composing.current = false }}
           onKeyDown={event => {

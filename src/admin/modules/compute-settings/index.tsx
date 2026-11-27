@@ -5,7 +5,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { AdminPage, DataPanel, StatusStrip } from '@/components/admin'
-import { PageHeader } from '@/components/ui/page-header'
+import { PageActions } from '@/components/ui/page-header'
 import { Switch } from '@/components/ui/switch'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ApiError } from '@/lib/auth'
@@ -15,6 +15,7 @@ import { computeNode } from './api'
 import { ComputeDrawer, field } from './compute-drawer'
 import { ComputeOverview, type ComputeOverviewHandle } from './compute-overview'
 import type { DiscoveredNode, NodeCheck, NodeDiscoveryInput, NodeInput, NodeMode, NodeSettings } from './types'
+import { TextInput, WorkbenchForm } from '@/components/workbench/fields'
 
 const initial: NodeInput = { mode:'AUTO', endpoint:'', token:'', clearToken:false, mappings:[], revision:0 }
 const message = (cause: unknown, fallback: string) => cause instanceof Error ? cause.message : fallback
@@ -322,7 +323,7 @@ export function ComputeSettingsView() {
   }
 
   return <AdminPage width="narrow">
-    <PageHeader title="计算服务" />
+    <PageActions title="计算服务" />
     {error && <Alert variant="destructive"><AlertTitle>{error}</AlertTitle><AlertDescription>
       <Button variant="outline" size="sm" disabled={loading} onClick={() => { void load() }}>重新读取</Button>
     </AlertDescription></Alert>}
@@ -367,10 +368,10 @@ export function ComputeSettingsView() {
         <h3 className="font-semibold">局域网节点</h3>
         <details className="rounded-md bg-muted/65 px-3 py-2"><summary>指定扫描范围</summary>
           <div className="mt-2 grid gap-2">
-            <label className="grid gap-2 text-sm">IPv4 网段（/24～/32）<input className={field} aria-label="扫描网段" value={network} placeholder="留空使用当前网段"
+            <label className="grid gap-2 text-sm">IPv4 网段（/24～/32）<TextInput className={field} aria-label="扫描网段" value={network} placeholder="留空使用当前网段"
               maxLength={32} disabled={busy || scanning} onChange={event => { setNetwork(event.currentTarget.value); setScanError('') }}
               onKeyDown={event => { if (event.key === 'Enter') void discover() }} /></label>
-            <label className="grid gap-2 text-sm">端口（1～65535）<input className={field} aria-label="扫描端口" inputMode="numeric" value={port} placeholder="默认 18090 / 8090"
+            <label className="grid gap-2 text-sm">端口（1～65535）<TextInput className={field} aria-label="扫描端口" inputMode="numeric" value={port} placeholder="默认 18090 / 8090"
               maxLength={5} disabled={busy || scanning} onChange={event => { setPort(event.currentTarget.value); setScanError('') }}
               onKeyDown={event => { if (event.key === 'Enter') void discover() }} /></label>
           </div>
@@ -393,13 +394,13 @@ export function ComputeSettingsView() {
           <Button variant="outline" size="sm" disabled={busy || loading} onClick={() => { void load() }}>放弃草稿，读取最新配置</Button>
         </AlertDescription>}</Alert>}
       </section>}
-      <form className="grid gap-4" id="compute-connection-form" onSubmit={event => { event.preventDefault(); void submit() }}>
+      <WorkbenchForm className="grid gap-4" id="compute-connection-form" onSubmit={event => { event.preventDefault(); void submit() }}>
         {enabled ? <section className="grid gap-3">
           <h3 className="font-semibold">手动连接</h3>
-          <label className="grid gap-2 text-sm">计算服务地址<input className={field} aria-label="计算服务地址" value={draft.endpoint}
+          <label className="grid gap-2 text-sm">计算服务地址<TextInput className={field} aria-label="计算服务地址" value={draft.endpoint}
             placeholder="例如 http://192.168.1.20:18090" maxLength={512} disabled={busy} onChange={event => patch({ endpoint: event.currentTarget.value })} /></label>
           <label className="grid gap-2 text-sm"><span>连接密钥 {(canKeepToken || hasDeploymentToken) && <Badge variant="success">已配置</Badge>}</span>
-            <input className={field} aria-label="计算节点认证凭据" type={revealed ? 'text' : 'password'} autoComplete="new-password" maxLength={256}
+            <TextInput className={field} aria-label="计算节点认证凭据" type={revealed ? 'text' : 'password'} autoComplete="new-password" maxLength={256}
               value={draft.token} disabled={busy || draft.clearToken} placeholder={hasDeploymentToken ? '已使用部署密钥，留空保留'
                 : canKeepToken ? '留空保留已保存密钥' : '填写计算服务的连接密钥'} onChange={event => patch({ token: event.currentTarget.value })} />
             {!hasDeploymentToken && !canKeepToken && endpointChanged && endpoint && <span className="text-destructive">服务地址已改变，需重新填写密钥。</span>}
@@ -423,7 +424,7 @@ export function ComputeSettingsView() {
               仅保存配置，稍后连接</Button>}
           </AlertDescription>
         </Alert>}
-      </form>
+      </WorkbenchForm>
     </ComputeDrawer>}
     {help && <Dialog open onOpenChange={setConnectionHelp}>
       <DialogContent aria-describedby={undefined} onPointerDownOutside={event => event.preventDefault()} onCloseAutoFocus={event => {

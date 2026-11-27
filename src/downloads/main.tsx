@@ -49,9 +49,8 @@ function DownloadsApp() {
       <SiteHeader>
         <Button asChild variant="ghost"><a href="/">管理中心</a></Button>
       </SiteHeader>
-      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-[1080px] px-4 pt-10 pb-12 sm:px-6 sm:pt-14">
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">客户端下载</h1>
-        <p className="mt-3 mb-8 text-base leading-relaxed text-muted-foreground">将 SingVerse 安装到手机和电视，连接家中的 NAS 开始欢唱。</p>
+      <main id="main-content" tabIndex={-1} className="mx-auto grid w-full max-w-[1080px] gap-3 px-4 py-4 sm:gap-4 sm:px-6">
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">客户端下载</h1>
         <ClientDownloads />
       </main>
     </>

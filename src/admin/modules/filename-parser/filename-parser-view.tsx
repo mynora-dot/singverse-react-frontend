@@ -5,7 +5,8 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { AdminPage, DataPanel, DataToolbar, SearchToolbar } from '@/components/admin'
-import { PageHeader } from '@/components/ui/page-header'
+import { WorkbenchTable } from '@/components/admin/workbench-table'
+import { PageActions } from '@/components/ui/page-header'
 import { ApiError } from '@/lib/auth'
 import { ruleLibrary } from './api'
 import { RuleEditor, type RuleEditorOptions } from './rule-editor'
@@ -15,8 +16,6 @@ import { WorkbenchNavigationGuard, useWorkbenchConfirmation, type WorkbenchHandl
 
 export const profilesPath = '/library/media/recognition'
 export const definitionsPath = profilesPath + '/rules'
-const cell = 'min-w-0 lg:border-b lg:border-border lg:px-3 lg:py-2'
-const actionColumn = 'lg:w-44 lg:whitespace-nowrap'
 
 function referencedProfiles(error: unknown): ProfileReference[] {
   if (!(error instanceof ApiError)) return []
@@ -123,31 +122,21 @@ export function FilenameParserView({ embedded, onProfile, onGuard, ref }: RuleVi
 
   const definitions = workspace?.definitions ?? []
   const visibleRules = query && workspace ? definitions.filter(rule => `${rule.name} ${expressionFor(rule, workspace)}`.toLocaleLowerCase().includes(query)) : definitions
-  return <AdminPage className={embedded ? 'max-w-none' : 'gap-2.5 sm:gap-3'}>
+  const addRule = workspace && <Button type="button" size="sm" disabled={busy || loading || definitions.length >= 1000} onClick={event => setEditor({ opener: event.currentTarget })}>
+    <Plus aria-hidden="true" />新增规则
+  </Button>
+  const profileLinkTarget = { pathname: profilesPath, search: location.search }
+  return <AdminPage className={embedded ? 'max-w-none' : undefined}>
     {!embedded && <WorkbenchNavigationGuard callback={guard ? canLeave : undefined} />}
-    {embedded ? (
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2"><h1 className="text-xl font-semibold">规则库</h1>
-          {workspace && <Badge variant="secondary" aria-label={`规则库共 ${workspace.definitions.length} 条规则`}>{workspace.definitions.length} 条</Badge>}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {workspace && <Button disabled={busy || loading || workspace.definitions.length >= 1000} onClick={event => setEditor({ opener: event.currentTarget })}>
-            <Plus aria-hidden="true" />新增规则</Button>}
-        </div>
-      </header>
-    ) : (
-      <PageHeader
-        breadcrumb={<><Link className="hover:text-primary" to="/library/media">歌曲来源</Link><span aria-hidden="true">/</span><Link className="hover:text-primary" to={{ pathname: profilesPath, search: location.search }}>文件名识别</Link><span aria-hidden="true">/</span><span>自定义规则</span></>}
-        title="自定义规则"
-        badge={workspace && <Badge variant="secondary" aria-label={`规则库共 ${workspace.definitions.length} 条规则`}>{workspace.definitions.length} 条</Badge>}
-        actions={<>
-          <Button variant="ghost" asChild><Link aria-label="返回文件名识别" to={{ pathname: profilesPath, search: location.search }}>
-            <ArrowLeft aria-hidden="true" />返回识别</Link></Button>
-          {workspace && <Button disabled={busy || loading || workspace.definitions.length >= 1000} onClick={event => setEditor({ opener: event.currentTarget })}>
-            <Plus aria-hidden="true" />新增规则</Button>}
-        </>}
-      />
-    )}
+    <PageActions title={embedded ? '规则库' : '自定义规则'} context={!embedded && <nav aria-label="面包屑导航" className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+      <Link className="hover:text-primary" to="/library/media">歌曲来源</Link><span aria-hidden="true">/</span>
+      <Link className="hover:text-primary" to={profileLinkTarget}>文件名识别</Link><span aria-hidden="true">/</span><span aria-current="page">自定义规则</span>
+    </nav>}>
+      {embedded ? addRule : <>
+        <Button variant="ghost" size="sm" asChild><Link aria-label="返回文件名识别" to={profileLinkTarget}><ArrowLeft aria-hidden="true" />返回识别</Link></Button>
+        {addRule}
+      </>}
+    </PageActions>
     {notice && <p className="text-sm text-muted-foreground" role="status">{notice}</p>}
     {error && <Alert variant="destructive"><AlertTitle>{error}</AlertTitle><AlertDescription>
       <div className="flex flex-wrap gap-2">{references.map(profileLink)}</div>
@@ -160,41 +149,35 @@ export function FilenameParserView({ embedded, onProfile, onGuard, ref }: RuleVi
       <DataToolbar><h2 className="font-semibold">规则列表</h2><span className="text-sm text-muted-foreground">共 {visibleRules.length} 条</span></DataToolbar>
       <DataPanel loading={loading && !workspace} loadingLabel="正在读取规则库…"
         empty={!loading && !visibleRules.length && !error && (query ? '没有匹配的规则' : '暂无规则')}>
-      {workspace && !!visibleRules.length && <table role="table" aria-label="文件名规则" className="block w-full text-sm lg:table lg:table-fixed lg:border-separate lg:border-spacing-0">
-        <thead role="rowgroup" className="sr-only bg-muted/70 text-xs lg:not-sr-only lg:table-header-group">
-          <tr role="row">{['规则名称', '匹配表达式', '引用方案', '操作'].map(title =>
-            <th key={title} role="columnheader" scope="col" className={`${cell} text-left font-medium text-muted-foreground ${title === '操作' ? actionColumn : ''}`}>{title}</th>)}</tr>
-        </thead>
-        <tbody role="rowgroup" className="block divide-y divide-border lg:table-row-group lg:divide-y-0">
-          {visibleRules.map(rule => {
-            const expression = expressionFor(rule, workspace)
-            return <tr key={rule.id} role="row" className="grid min-w-0 gap-1 px-3 py-2.5 hover:bg-muted/40 lg:table-row lg:last:[&>*]:border-b-0">
-              <th role="rowheader" scope="row" className={`${cell} text-left text-[15px] font-semibold wrap-anywhere sm:text-base`}>
+      {workspace && !!visibleRules.length && <WorkbenchTable label="文件名规则" stacked tableLayout="fixed" dataSource={visibleRules} rowKey="id" columns={[
+              { key: 'name', title: '规则名称', width: '24%', rowScope: 'row', render: (_, rule) => <>
                 {rule.name}
                 <div className="mt-1"><Badge variant={rule.type === 'REGEX' ? 'outline' : 'secondary'} className="py-0.5">{rule.type === 'BUILTIN' ? '内置规则' : rule.type === 'REGEX' ? '高级正则' : '字段模板'}</Badge></div>
-              </th>
-              <td role="cell" className={cell}>
-                <details className="lg:hidden">
-                  <summary className="py-2 font-medium text-primary">匹配表达式</summary>
-                  <code className="block rounded-md bg-muted p-2 wrap-anywhere whitespace-pre-wrap">{expression}</code>
-                </details>
-                <code className="hidden max-w-80 wrap-anywhere lg:block">{expression}</code>
-              </td>
-              <td role="cell" className={cell}>
-                <span aria-hidden="true" className="mr-2 text-muted-foreground lg:hidden">引用方案</span>{rule.referencedBy.length} 个方案
+              </> },
+              { key: 'expression', title: '匹配表达式', render: (_, rule) => {
+                const expression = expressionFor(rule, workspace)
+                return <>
+                  <details className="md:hidden">
+                    <summary className="flex min-h-11 items-center font-medium text-primary">匹配表达式</summary>
+                    <code className="block rounded-md bg-muted p-2 wrap-anywhere whitespace-pre-wrap">{expression}</code>
+                  </details>
+                  <code className="hidden max-w-80 wrap-anywhere md:block">{expression}</code>
+                </>
+              } },
+              { key: 'profiles', title: '引用方案', width: '20%', render: (_, rule) => <>
+                <span aria-hidden="true" className="mr-2 text-muted-foreground md:hidden">引用方案</span>{rule.referencedBy.length} 个方案
                 <div className="grid gap-1 justify-items-start">{rule.referencedBy.map(profileLink)}</div>
-              </td>
-              <td role="cell" className={`${cell} ${actionColumn}`}><div className="flex flex-nowrap gap-1">
-                <Button size="sm" variant="outline" className="max-lg:min-h-11" aria-label={`复制 ${rule.name}`} disabled={busy || loading} onClick={event => setEditor({ rule, copy: true, opener: event.currentTarget })}>复制</Button>
-                {rule.type !== 'BUILTIN' && <>
-                  <Button size="sm" variant="ghost" className="max-lg:min-h-11" aria-label={`编辑 ${rule.name}`} disabled={busy || loading} onClick={event => setEditor({ rule, opener: event.currentTarget })}>编辑</Button>
-                  <Button size="sm" variant="ghost" className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive max-lg:min-h-11" aria-label={`删除 ${rule.name}`} disabled={busy || loading || conflict} onClick={() => { void remove(rule) }}>删除</Button>
-                </>}
-              </div></td>
-            </tr>
-          })}
-        </tbody>
-      </table>}
+              </> },
+              { key: 'actions', title: '操作', width: 200, render: (_, rule) => (
+                <div className="flex flex-wrap gap-1">
+                  <Button size="sm" variant="outline" className="max-md:min-h-11" aria-label={`复制 ${rule.name}`} disabled={busy || loading} onClick={event => setEditor({ rule, copy: true, opener: event.currentTarget })}>复制</Button>
+                  {rule.type !== 'BUILTIN' && <>
+                    <Button size="sm" variant="ghost" className="max-md:min-h-11" aria-label={`编辑 ${rule.name}`} disabled={busy || loading} onClick={event => setEditor({ rule, opener: event.currentTarget })}>编辑</Button>
+                    <Button size="sm" variant="ghost" className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive max-md:min-h-11" aria-label={`删除 ${rule.name}`} disabled={busy || loading || conflict} onClick={() => { void remove(rule) }}>删除</Button>
+                  </>}
+                </div>
+              ) },
+            ]} />}
       </DataPanel>
     </section>
     {workspace && editor && <RuleEditor ref={editorHandle} options={editor} workspace={workspace} disabled={loading} workspaceConflict={conflict}

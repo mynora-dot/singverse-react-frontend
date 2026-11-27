@@ -81,7 +81,7 @@
       "revision": "9e92439fb2000d3c2d026c01691716510d79d149"
     },
     "contracts/openapi/singverse.openapi.json": {
-      "sha256": "c13104e70125dfb7f835ffdd1284d386eb06cd36f700e0a25b824bf1d68659c8",
+      "sha256": "50404cd6ebdb6894c61192ebba0efe1d2cf61ab72049fff68e2ae3a0b8eef74c",
       "revision": "0dae233ce159be561e7476ead21938dd020147ba",
       "workingTree": true
     },

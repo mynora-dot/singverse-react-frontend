@@ -4,20 +4,19 @@ import { Alert, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { StatusStrip } from '@/components/admin'
+import { FormField } from '@/components/workbench/fields'
 import { readRelease, reachableOrigin, type AvailableClientRelease, type ClientRelease, type Platform } from './api'
 
 const platforms = [
   {
     id: 'mobile',
     title: '手机端',
-    description: '连接家庭曲库，在手机上练唱、录音和管理作品。',
     minimum: 'Android 7.0 / API 24',
     icon: Smartphone,
   },
   {
     id: 'tv',
     title: '电视端',
-    description: '安装到 Android 电视，连接 NAS 后点歌和播放。',
     minimum: 'Android 5.0 / API 21',
     icon: Tv,
   },
@@ -105,18 +104,17 @@ function ReleaseDetails({ id, title, origin, release }: { id: Platform; title: s
   return (
     <div className="grid gap-3">
       {release.variants && (
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="text-sm font-medium" htmlFor={`${id}-abi`}>处理器架构</label>
+        <FormField label="处理器架构" htmlFor={`${id}-abi`} className="sv-workbench-form max-w-64">
           <select
             id={`${id}-abi`}
             aria-label={`${title}处理器架构`}
-            className="min-h-9 min-w-0 flex-1 rounded-md border border-border bg-card px-2 text-sm sm:max-w-64"
+            className="min-h-11 w-full rounded-md border border-border bg-card px-3 text-sm"
             value={abi}
             onChange={event => setAbi(event.target.value)}
           >
             {release.variants.map(item => <option key={item.abi} value={item.abi}>{abiNames[item.abi] ?? item.abi}</option>)}
           </select>
-        </div>
+        </FormField>
       )}
 
       <dl className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-2 gap-y-1 text-sm">
@@ -148,7 +146,7 @@ function ReleaseDetails({ id, title, origin, release }: { id: Platform; title: s
 }
 
 function DownloadCard({ platform, origin }: { platform: typeof platforms[number]; origin?: string }) {
-  const { id, title, description, minimum, icon: Icon } = platform
+  const { id, title, minimum, icon: Icon } = platform
   const [attempt, setAttempt] = useState(0)
   const [state, setState] = useState<DownloadState>({ status: 'loading' })
 
@@ -179,8 +177,7 @@ function DownloadCard({ platform, origin }: { platform: typeof platforms[number]
           <h2 id={`${id}-title`} className="text-base font-semibold sm:text-lg">{title}</h2>
           <Badge variant="secondary">{minimum}</Badge>
       </header>
-      <p className="my-2 text-sm text-muted-foreground">{description}</p>
-      <div className="min-w-0 border-t border-border pt-3">
+      <div className="mt-3 min-w-0 border-t border-border pt-3">
           {state.status === 'loading' && (
             <p role="status" className="flex items-center gap-2 rounded-lg bg-muted p-4 text-sm text-muted-foreground">
               <LoaderCircle className="size-4 shrink-0 motion-safe:animate-spin" aria-hidden="true" />正在读取安装包…

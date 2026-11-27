@@ -1,125 +1,80 @@
-import { useId, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { useConfirmation } from '@/components/use-confirmation'
+import { useEffect, useRef } from 'react'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { fieldClass } from '../../password-recovery'
+import { TextInput } from '@/components/workbench/fields'
 import { display } from './review-values'
-import { editableReviewFields, type Values } from './single-types'
+import type { EditableReviewField, Value, Values } from './single-types'
 import { fieldNames } from './types'
 
-type Field = (typeof editableReviewFields)[number]
-const panels = [{ id: 'fields', name: '字段对比与编辑' }, { id: 'cover', name: '封面' }] as const
-type Panel = (typeof panels)[number]['id']
+export type InlineEdit = { field: EditableReviewField; text: string; error?: string }
 
-function initialInputs(draft: Values) {
-  return Object.fromEntries(editableReviewFields.map(field => {
-    const value = draft[field]
-    const text = Array.isArray(value) ? value.join('、') : field === 'durationMs' && value ? String(Number(value) / 1000) : String(value ?? '')
-    return [field, text]
-  })) as Record<Field, string>
+export function fieldInputValue(values: Values, field: EditableReviewField) {
+  const value = values[field]
+  if (Array.isArray(value)) return value.join('、')
+  if (field === 'durationMs' && typeof value === 'number') return String(value / 1000)
+  return String(value ?? '')
 }
 
-export function MetadataEditor({ draft, before, candidate, onClose, onSave, onCover }: {
-  draft: Values; before: Values; candidate?: Values; onClose: () => void; onSave: (values: Values) => void; onCover: () => void
+export function parseFieldInput(field: EditableReviewField, text: string): { value: Value } | { error: string } {
+  const value = text.trim()
+  if (/\p{Cc}/u.test(value)) return { error: '不能包含控制字符' }
+  if (field === 'artists' || field === 'aliases') {
+    const items = [...new Set(value.split('、').map(item => item.trim()).filter(Boolean))]
+    if (items.length > 20 || items.some(item => Array.from(item).length > 200)) return { error: '最多 20 项，每项不超过 200 字符' }
+    return { value: items }
+  }
+  if (field === 'durationMs') {
+    if (!value) return { value: null }
+    const seconds = Number(value)
+    if (!/^\d+(\.\d{1,3})?$/.test(value) || seconds <= 0 || seconds > 86400) return { error: '输入大于 0、最多 86400 秒，可保留三位小数' }
+    return { value: Math.round(seconds * 1000) }
+  }
+  if (field === 'releaseDate' && value) {
+    if (!/^\d{4}(-\d{2}(-\d{2})?)?$/.test(value)) return { error: '格式为 YYYY、YYYY-MM 或 YYYY-MM-DD' }
+    const day = value.length === 4 ? value + '-01-01' : value.length === 7 ? value + '-01' : value
+    const parsed = new Date(day + 'T00:00:00Z')
+    if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== day) return { error: '日期不存在' }
+  } else if (Array.from(value).length > 500) return { error: '文本长度超出限制' }
+  return { value: value || null }
+}
+
+export function InlineMetadataField({ field, values, edit, id, disabled, onEdit, onInput, onCommit }: {
+  field: EditableReviewField
+  values: Values
+  edit: InlineEdit | null
+  id: string
+  disabled: boolean
+  onEdit: (field: EditableReviewField) => void
+  onInput: (text: string) => void
+  onCommit: (returnFocus: boolean) => void
 }) {
-  const [baseline] = useState(() => initialInputs(draft))
-  const [inputs, setInputs] = useState(baseline)
-  const [errors, setErrors] = useState<Partial<Record<Field, string>>>({})
-  const [panel, setPanel] = useState<Panel>('fields')
-  const tabId = useId()
-  const { confirm, dialog } = useConfirmation()
+  const input = useRef<HTMLInputElement>(null)
+  const editing = edit?.field === field
+  const label = `编辑${fieldNames[field]}`
+  useEffect(() => {
+    if (!editing) return
+    input.current?.focus()
+    input.current?.select()
+  }, [editing])
 
-  function switchPanel(event: KeyboardEvent<HTMLDivElement>) {
-    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
-    event.preventDefault()
-    const next = event.key === 'Home' ? 'fields' : event.key === 'End' ? 'cover' : panel === 'fields' ? 'cover' : 'fields'
-    setPanel(next)
-    event.currentTarget.querySelector<HTMLButtonElement>(`[data-edit-tab="${next}"]`)?.focus()
-  }
+  if (editing) return <div className="grid min-w-0 gap-1">
+    <TextInput ref={input} id={id + '-input'} aria-label={label} aria-invalid={!!edit.error}
+      aria-describedby={edit.error ? id + '-error' : undefined} status={edit.error ? 'error' : undefined}
+      inputMode={field === 'durationMs' ? 'decimal' : undefined} value={edit.text} disabled={disabled}
+      placeholder={field === 'artists' || field === 'aliases' ? '多项用顿号分隔' : field === 'durationMs' ? '秒' : undefined}
+      className="min-h-9 w-full px-2.5 text-base sm:text-sm"
+      onChange={event => onInput(event.target.value)} onBlur={() => onCommit(false)}
+      onKeyDown={event => {
+        if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+        event.preventDefault()
+        onCommit(true)
+      }} />
+    {edit.error && <p role="alert" id={id + '-error'} className="text-xs text-destructive wrap-anywhere">{edit.error}</p>}
+  </div>
 
-  async function close() {
-    if (editableReviewFields.some(field => inputs[field] !== baseline[field]) && !await confirm({
-      title: '有未保存的编辑',
-      text: '关闭将放弃尚未保存到审核草稿的编辑。',
-      accept: '放弃编辑',
-      cancel: '继续编辑',
-    })) return
-    onClose()
-  }
-
-  function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const values = { ...draft }
-    const invalid: typeof errors = {}
-    for (const field of editableReviewFields) {
-      const value = inputs[field].trim()
-      if (/[\x00-\x1f\x7f]/.test(value)) invalid[field] = '不能包含控制字符'
-      if (field === 'artists' || field === 'aliases') {
-        const list = [...new Set(value.split('、').map(item => item.trim()).filter(Boolean))]
-        if (list.length > 20 || list.some(item => item.length > 200)) invalid[field] = '最多 20 项，每项不超过 200 字符'
-        values[field] = list
-      } else if (field === 'durationMs') {
-        if (value && (!/^\d+(\.\d{1,3})?$/.test(value) || Number(value) <= 0 || Number(value) > 86400)) invalid[field] = '输入大于 0、最多 86400 秒，可保留三位小数'
-        values[field] = value ? Math.round(Number(value) * 1000) : null
-      } else {
-        if (value.length > (field === 'releaseDate' ? 10 : 500)) invalid[field] = '文本长度超出限制'
-        if (field === 'releaseDate' && value) {
-          if (!/^\d{4}(-\d{2}(-\d{2})?)?$/.test(value)) invalid[field] = '格式为 YYYY、YYYY-MM 或 YYYY-MM-DD'
-          else {
-            const date = value.length === 4 ? `${value}-01-01` : value.length === 7 ? `${value}-01` : value
-            const parsed = new Date(`${date}T00:00:00Z`)
-            if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) invalid[field] = '日期不存在'
-          }
-        }
-        values[field] = value || null
-      }
-    }
-    setErrors(invalid)
-    if (Object.keys(invalid).length) setPanel('fields')
-    else onSave(values)
-  }
-
-  return (
-    <Dialog open onOpenChange={open => { if (!open) void close() }}>
-      <DialogContent className="max-w-3xl" onPointerDownOutside={event => event.preventDefault()}
-        header={<DialogHeader><DialogTitle>预览与编辑歌曲资料</DialogTitle><DialogDescription>保存后更新审核草稿，确认应用后才更新曲库。</DialogDescription></DialogHeader>}
-        footer={<>
-          <Button type="button" variant="outline" onClick={() => close()}>取消编辑</Button>
-          <Button type="submit" form={`${tabId}-form`}>保存编辑到草稿</Button>
-        </>}>
-        <form id={`${tabId}-form`} className="grid min-w-0 gap-3" onSubmit={save}>
-          <div className="flex flex-wrap gap-2 border-b border-border pb-2" role="tablist" aria-label="编辑歌曲资料" onKeyDown={switchPanel}>
-            {panels.map(({ id, name }) => (
-              <Button key={id} type="button" role="tab" variant={panel === id ? 'secondary' : 'ghost'}
-                id={`${tabId}-${id}-tab`} data-edit-tab={id} aria-controls={`${tabId}-${id}`} aria-selected={panel === id}
-                tabIndex={panel === id ? 0 : -1} onClick={() => setPanel(id)}>{name}</Button>
-            ))}
-          </div>
-          <div className="grid min-h-0">
-            <section className="min-w-0" hidden={panel !== 'fields'} role="tabpanel" id={`${tabId}-fields`} aria-labelledby={`${tabId}-fields-tab`}>
-              <div className="grid gap-3 p-1">
-                {editableReviewFields.map(field => (
-                  <div key={field} className="grid items-start gap-2 border-b border-border pb-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)]">
-                    <div><label className="font-medium" htmlFor={`edit-review-${field}`}>{fieldNames[field]}</label><p className="text-xs text-muted-foreground wrap-anywhere">当前 {display(before, field)}</p></div>
-                    <p className="text-xs text-muted-foreground wrap-anywhere">{candidate ? `平台 ${display(candidate, field)}` : '无平台候选'}</p>
-                    <div>
-                      <input className={fieldClass} id={`edit-review-${field}`} aria-label={`编辑${fieldNames[field]}`} aria-invalid={!!errors[field]} value={inputs[field]}
-                        placeholder={field === 'durationMs' ? '秒，支持三位小数' : field === 'artists' || field === 'aliases' ? '多项用顿号分隔' : field === 'releaseDate' ? 'YYYY-MM-DD，可只填年或月份' : '留空保留当前值'}
-                        maxLength={field === 'artists' || field === 'aliases' ? 4100 : 500}
-                        onChange={event => setInputs({ ...inputs, [field]: event.target.value })} />
-                      {errors[field] && <p className="pt-1 text-xs text-destructive" role="alert">{errors[field]}</p>}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-            <section className="min-w-0" hidden={panel !== 'cover'} role="tabpanel" id={`${tabId}-cover`} aria-labelledby={`${tabId}-cover-tab`}>
-              <Button type="button" variant="outline" onClick={onCover}>选择或上传封面</Button>
-            </section>
-          </div>
-        </form>
-        {dialog}
-      </DialogContent>
-    </Dialog>
-  )
+  return <Button id={id} type="button" variant="ghost" disabled={disabled} aria-label={label} aria-describedby={id + '-value'}
+    className="h-auto min-h-9 w-full justify-between gap-1 px-0 py-1.5 text-start font-normal whitespace-normal [@media(pointer:coarse)]:min-h-11"
+    onClick={() => onEdit(field)}>
+    <span id={id + '-value'} className="min-w-0 wrap-anywhere">{display(values, field)}</span>
+    <span className="sv-review-edit-label shrink-0 text-xs font-medium text-muted-foreground" aria-hidden="true">编辑</span>
+  </Button>
 }

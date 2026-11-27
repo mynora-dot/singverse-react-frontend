@@ -260,7 +260,7 @@ try {
   }
 
   await app.goto(origin + '/admin/#/library/songs?lens=songs')
-  const listedSong = app.getByRole('table', { name: '歌曲明细' }).getByRole('button', { name: '视频回归', exact: true })
+  const listedSong = app.getByRole('article').getByRole('button', { name: '视频回归', exact: true })
   await listedSong.click()
   const songDetail = app.getByRole('dialog', { name: '歌曲详情', exact: true })
   await songDetail.getByRole('heading', { name: '视频回归', exact: true }).waitFor()
@@ -775,7 +775,7 @@ try {
   await audition.and(app.locator(':focus')).waitFor({ timeout: 2500 })
   await formalDrawer.getByRole('button', { name: '关闭', exact: true }).click()
   await app.setViewportSize({ width: 1440, height: 900 })
-  await app.getByRole('button', { name: '按文件管理与筛选', exact: true }).click()
+  await app.getByRole('link', { name: '返回歌曲', exact: true }).click()
   await app.getByRole('button', { name: '播放 视频回归', exact: true }).click()
   await main.waitFor({ state: 'attached' })
   await markLoaded()

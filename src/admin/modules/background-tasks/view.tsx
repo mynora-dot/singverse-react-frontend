@@ -1,10 +1,12 @@
 import { ArrowRight, FileText, FolderOpen, Headphones, RefreshCw } from 'lucide-react'
+import type { TableColumnsType } from 'antd'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { AdminPage, DataPanel, DataToolbar, SearchToolbar } from '@/components/admin'
-import { PageHeader } from '@/components/ui/page-header'
+import { WorkbenchTable } from '@/components/admin/workbench-table'
+import { PageActions } from '@/components/ui/page-header'
 import { backgroundTasks, type BackgroundTask, type ChildPage, type ItemPage, type TaskFilter, type TaskPage } from './api'
 import { getPackageUploads, removeUpload, subscribePackageUploads, uploadPackage, type PackageUpload } from './package-uploads'
 import { activeTask, compactTaskName, date, failureText, frameProgress, isScan, progressText, stageName, statusNames, taskFailure, taskHighlights, typeNames, unsuccessful } from './presentation'
@@ -95,31 +97,39 @@ function TaskListSelect({ value, label, empty, options, change }: { value: strin
 }
 
 function TaskRows({ list, detailPath }: { list: TaskPage; detailPath: (id: string) => string }) {
-  return (
-      <table className="w-full text-left text-sm" role="table" aria-label="任务批次">
-        <thead className="sr-only bg-muted/70 text-xs text-muted-foreground lg:not-sr-only" role="rowgroup"><tr role="row"><th scope="col" className="px-4 py-2.5 font-medium">批次与处理范围</th><th scope="col" className="px-3 py-2.5 font-medium">状态</th><th scope="col" className="px-3 py-2.5 font-medium">阶段与处理结果</th><th scope="col" className="px-3 py-2.5 font-medium">创建时间</th><th scope="col" className="px-3 py-2.5 font-medium"><span className="sr-only">操作</span></th></tr></thead>
-        <tbody className="divide-y divide-border" role="rowgroup">{list.items.map(task => {
-          const Icon = isScan(task) ? FolderOpen : task.type.startsWith('AUDIO') ? Headphones : FileText
-          const type = typeNames[task.type] || task.type
-          const progress = progressText(task)
-          const frames = frameProgress(task.execution)
-          return (
-            <tr key={task.id} role="row" className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 px-3 py-2.5 hover:bg-muted/40 lg:table-row">
-              <td role="cell" className="lg:px-4 lg:py-2.5"><div className="flex min-w-0 gap-2.5"><span className="grid size-9 shrink-0 place-items-center rounded-md bg-secondary text-primary"><Icon className="size-5" aria-hidden="true" /></span><div className="min-w-0 wrap-anywhere"><Link className="text-[15px] font-semibold text-foreground hover:text-primary hover:underline sm:text-base" to={detailPath(task.id)} title={task.name}>{compactTaskName(task)}</Link><span className="block text-xs text-muted-foreground sm:text-sm">{task.subjectName || '全部或选定范围'}</span>{!task.name.includes(type) && <span className="block text-xs text-muted-foreground">{type}</span>}</div></div></td>
-              <td role="cell" className="justify-self-end lg:px-3 lg:py-2"><TaskStatus status={task.status} /></td>
-              <td role="cell" className="col-span-2 space-y-1 lg:px-3 lg:py-2"><strong>{stageName(task.stage)}</strong><ProgressBar task={task} /><div className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
-                {isScan(task) && task.operation?.status === 'COMPLETED' && <span>扫描完成</span>}
-                {progress !== '查看处理结果' && <span>{progress}</span>}
-                {taskHighlights(task).map(entry => <span key={entry.key} className={entry.key === 'failed' ? 'text-destructive' : undefined}>{entry.value} 项{entry.label}</span>)}
-                {unsuccessful(task.status) && <span>{failureText(task.error || task.execution?.reason || '') || '任务未全部完成，打开详情查看具体原因'}</span>}
-              </div>{frames && <small className="text-muted-foreground">{frames}</small>}</td>
-              <td role="cell" className="self-center text-xs text-muted-foreground sm:text-sm lg:px-3 lg:py-2"><time dateTime={task.createdAt || undefined}>{date(task.createdAt)}</time></td>
-              <td role="cell" className="justify-self-end lg:px-3 lg:py-2"><Button asChild variant="ghost" size="sm"><Link aria-label={`查看${task.name}的详情`} to={detailPath(task.id)}>详情<ArrowRight aria-hidden="true" /></Link></Button></td>
-            </tr>
-          )
-        })}</tbody>
-      </table>
-  )
+  const columns: TableColumnsType<BackgroundTask> = [
+    { key: 'task', title: '批次与处理范围', width: '30%', render: (_, task) => {
+      const Icon = isScan(task) ? FolderOpen : task.type.startsWith('AUDIO') ? Headphones : FileText
+      const type = typeNames[task.type] || task.type
+      return <div className="flex min-w-0 items-start gap-2.5">
+        <span className="grid size-9 shrink-0 place-items-center rounded-md bg-secondary text-primary"><Icon className="size-5" aria-hidden="true" /></span>
+        <div className="min-w-0 wrap-anywhere">
+          <Link className="flex min-h-11 items-center text-[15px] font-semibold text-foreground hover:text-primary hover:underline md:min-h-0" to={detailPath(task.id)} title={task.name}>{compactTaskName(task)}</Link>
+          <span className="block text-xs text-muted-foreground sm:text-sm">{task.subjectName || '全部或选定范围'}</span>
+          {!task.name.includes(type) && <span className="block text-xs text-muted-foreground">{type}</span>}
+        </div>
+      </div>
+    } },
+    { key: 'status', title: '状态', width: 108, className: 'justify-self-end', render: (_, task) => <TaskStatus status={task.status} /> },
+    { key: 'progress', title: '阶段与处理结果', className: 'col-span-2', render: (_, task) => {
+      const progress = progressText(task)
+      const frames = frameProgress(task.execution)
+      return <div className="space-y-1"><strong>{stageName(task.stage)}</strong><ProgressBar task={task} />
+        <div className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+          {isScan(task) && task.operation?.status === 'COMPLETED' && <span>扫描完成</span>}
+          {progress !== '查看处理结果' && <span>{progress}</span>}
+          {taskHighlights(task).map(entry => <span key={entry.key} className={entry.key === 'failed' ? 'text-destructive' : undefined}>{entry.value} 项{entry.label}</span>)}
+          {unsuccessful(task.status) && <span>{failureText(task.error || task.execution?.reason || '') || '任务未全部完成，打开详情查看具体原因'}</span>}
+        </div>
+        {frames && <small className="text-muted-foreground">{frames}</small>}
+      </div>
+    } },
+    { key: 'createdAt', title: '创建时间', width: 146, render: (_, task) => <time className="text-muted-foreground tabular-nums" dateTime={task.createdAt || undefined}>{date(task.createdAt)}</time> },
+    { key: 'actions', title: '操作', width: 92, align: 'right', className: 'justify-self-end', render: (_, task) => (
+      <Button asChild variant="ghost" size="sm" className="max-md:min-h-11"><Link aria-label={`查看${task.name}的详情`} to={detailPath(task.id)}>详情<ArrowRight aria-hidden="true" /></Link></Button>
+    ) },
+  ]
+  return <WorkbenchTable label="任务批次" className="sv-table--two-column" stacked columns={columns} dataSource={list.items} rowKey="id" />
 }
 
 export function BackgroundTasksView({ id }: { id?: string } = {}) {
@@ -291,15 +301,15 @@ export function BackgroundTasksView({ id }: { id?: string } = {}) {
 
   return (
     <AdminPage className="gap-3 sm:gap-4">
-      {id ? <TaskBack to={backPath()} batch={!!parent} /> : <PageHeader title="后台任务"
-        actions={<Button type="button" variant="outline" size="sm" disabled={loading} onClick={refresh}><RefreshCw aria-hidden="true" />刷新</Button>} />}
-      {id && !detail && <PageHeader title="任务详情" />}
+      {id ? <TaskBack to={backPath()} batch={!!parent} /> : <PageActions title="后台任务" />}
+      {id && !detail && <PageActions title="任务详情" />}
       {error && <Alert variant="destructive"><AlertTitle>{error}</AlertTitle><AlertDescription>{priorRows && <p>仍显示上次成功读取的结果。</p>}<Button type="button" size="sm" variant="outline" onClick={refresh}>{id && !detail ? '重新读取任务' : '重试'}</Button></AlertDescription></Alert>}
       {!id ? (
         <section className="grid min-w-0 gap-2" aria-label="后台任务列表">
-          <SearchToolbar label="搜索任务名称或编号" placeholder="任务名称、歌曲或编号" clearLabel="清除搜索关键词" maxLength={200}
+          <SearchToolbar compact label="搜索任务名称或编号" placeholder="任务名称、歌曲或编号" clearLabel="清除搜索关键词" maxLength={200}
             value={keyword} onChange={setKeyword} onClear={clearKeyword}
-            onSubmit={event => { event.preventDefault(); change({ q: keyword.trim() || undefined, page: undefined }, true) }} />
+            onSubmit={event => { event.preventDefault(); change({ q: keyword.trim() || undefined, page: undefined }, true) }}
+            filters={<Button type="button" variant="outline" size="sm" disabled={loading} onClick={refresh}><RefreshCw aria-hidden="true" />刷新</Button>} />
           <DataToolbar className="gap-x-1.5 sm:gap-x-3" actions={<>
             <TaskListSelect value={filter.type} label="任务类型" empty="全部类型" options={typeNames} change={type => change({ type: type || undefined, page: undefined })} />
             <TaskListSelect value={filter.status} label="任务状态" empty="全部状态" options={statusNames} change={status => change({ status: status || undefined, page: undefined })} />

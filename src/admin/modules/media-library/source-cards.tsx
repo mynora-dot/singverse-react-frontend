@@ -14,6 +14,7 @@ import type { Confirm } from './source-editor'
 import { useSourceShare } from './source-share'
 import type { MediaSource, ScanResult, ScanTask } from './types'
 import { displayWebDavLocation } from './webdav-location'
+import { TextArea, WorkbenchForm } from '@/components/workbench/fields'
 
 export interface SourceStatus {
   summary?: EmbeddedSummary
@@ -366,13 +367,13 @@ function WebDavMaintenance({ details, importing, onClose, onCloseAutoFocus }: {
             私有下载代理
             <ChevronRight className="size-4 shrink-0 text-muted-foreground group-open:rotate-90" aria-hidden="true" />
           </summary>
-          <form className="grid gap-2 pb-3" onSubmit={event => { event.preventDefault(); save(false) }}>
+          <WorkbenchForm className="grid gap-2 pb-3" onSubmit={event => { event.preventDefault(); save(false) }}>
             <label className="grid gap-2 text-sm">代理地址（每行一个）
-              <textarea className="rounded-md border border-border bg-background p-2" rows={2} value={values}
+              <TextArea className="rounded-md border border-border bg-background p-2" rows={2} value={values}
                 disabled={busy || !summary} onChange={event => setOrigins(event.currentTarget.value)} />
             </label>
             <Button type="submit" variant="outline" disabled={busy || !summary} className="justify-self-start">保存代理设置</Button>
-          </form>
+          </WorkbenchForm>
         </details>
         <div className="flex flex-wrap gap-2 border-t border-border pt-3" role="group" aria-label="来源操作">
           <Button variant="outline" aria-label="编辑来源" onClick={event => details.onEdit(event.currentTarget)}>编辑</Button>

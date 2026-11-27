@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { AdminPage, DataPanel, SearchToolbar, StatusStrip } from '@/components/admin'
-import { PageHeader } from '@/components/ui/page-header'
+import { PageActions } from '@/components/ui/page-header'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { duration, lx, message, platforms, qualities, type Batch, type Status, type Track } from './api'
 import { downloadConfiguration, useDownloadCatalog } from './catalog'
@@ -14,6 +14,7 @@ import { SourcesDialog } from './sources-dialog'
 import { TargetDialog } from './target-dialog'
 import { TrackPicker } from './track-picker'
 import { DownloadError, PlatformBadge, RadioGroup, TrackArtwork, field, group, muted } from './ui'
+import { TextInput, WorkbenchForm } from '@/components/workbench/fields'
 
 const tabs = [{ id: 'search', label: '搜索歌曲' }, { id: 'preview', label: '导入歌单 / 专辑' }, { id: 'records', label: '下载记录' }] as const
 type Tab = typeof tabs[number]['id']
@@ -34,12 +35,12 @@ function supportsSelection(tracks: Track[], status: Status, quality = 'auto') {
   })
 }
 
-function ClearableInput({ className, clearLabel, value, onChange, ...inputProps }: Omit<ComponentPropsWithoutRef<'input'>, 'value' | 'onChange'> & {
+function ClearableInput({ className, clearLabel, value, onChange, ...inputProps }: Omit<ComponentPropsWithoutRef<typeof TextInput>, 'value' | 'onChange'> & {
   clearLabel: string; value: string; onChange: (value: string) => void
 }) {
   const input = useRef<HTMLInputElement>(null)
   return <div className={`relative min-w-0 ${className ?? ''}`}>
-    <input {...inputProps} ref={input} className="h-8 w-full min-w-0 rounded-md border border-border bg-card px-2 pr-8 lg:h-9 text-base placeholder:text-xs sm:text-sm [&::-webkit-search-cancel-button]:hidden" value={value}
+    <TextInput {...inputProps} ref={input} className="h-8 w-full min-w-0 rounded-md border border-border bg-card px-2 pr-8 lg:h-9 text-base placeholder:text-xs sm:text-sm [&::-webkit-search-cancel-button]:hidden" value={value}
       onChange={event => onChange(event.target.value)} />
     {value && <Button type="button" variant="ghost" size="icon" aria-label={clearLabel} className="absolute top-0 right-0 size-8 lg:size-9" disabled={inputProps.disabled}
       onClick={() => { onChange(''); input.current?.focus() }}><X aria-hidden="true" /></Button>}
@@ -74,9 +75,9 @@ function DownloadConfirmation({ selection, busy, error, close, onQuality, onDown
       </ul>
       <p className={muted}>保存到：{status.target.path || '未设置'}</p><p className={muted}>使用音源：{status.activeSource?.name || '未启用'}{status.activeSource?.version && ' · ' + status.activeSource.version}</p>
       <DownloadError error={error} />
-      <form id="confirm-track-download" className="grid gap-3" onSubmit={event => { event.preventDefault(); onDownload() }}>
+      <WorkbenchForm id="confirm-track-download" className="grid gap-3" onSubmit={event => { event.preventDefault(); onDownload() }}>
         <label className="grid gap-2 text-sm">下载音质<select className={field} aria-label="下载音质" disabled={busy || !supported} value={quality} onChange={event => onQuality(event.target.value)}>{options.map(value => <option key={value} value={value}>{qualities[value]}</option>)}</select></label>
-      </form>
+      </WorkbenchForm>
     </DialogContent>
   </Dialog>
 }
@@ -252,14 +253,15 @@ export function LxDownloadsView() {
     </div>
     {status?.target.id && !status.target.ready && <p role="alert" className="col-span-full text-xs text-destructive wrap-anywhere">{status.target.reason}</p>}
   </StatusStrip>
-  return <AdminPage className="gap-2.5 sm:gap-3">
-    <PageHeader title="下载歌曲" actions={<Button type="button" variant="outline" size="sm" disabled={statusLoading} onClick={() => void refreshStatus(true)}><RefreshCw aria-hidden="true" />刷新状态</Button>} />
-    {configuration}
-    <div role="tablist" aria-label="下载工作区" className="flex flex-wrap gap-x-3 border-b border-border sm:gap-x-5" onKeyDown={switchTabs}>{tabs.map(option => (
+  return <AdminPage>
+    <PageActions title="下载歌曲" className="border-b border-border" context={<div role="tablist" aria-label="下载工作区" className="flex min-w-0 flex-wrap gap-x-3 sm:gap-x-5" onKeyDown={switchTabs}>{tabs.map(option => (
       <button key={option.id} ref={node => { if (node) tabButtons.current.set(option.id, node); else tabButtons.current.delete(option.id) }} type="button" role="tab" id={`tab-${option.id}`} aria-controls={`lx-${option.id}`}
-        className="min-h-9 border-b-2 border-transparent px-1 text-xs text-muted-foreground sm:min-h-10 sm:text-sm aria-selected:border-primary aria-selected:font-semibold aria-selected:text-primary"
+        className="min-h-9 border-b-2 border-transparent px-1 text-xs text-muted-foreground sm:text-sm aria-selected:border-primary aria-selected:font-semibold aria-selected:text-primary"
         aria-selected={tab === option.id} tabIndex={tab === option.id ? 0 : -1} onClick={() => chooseTab(option.id)}>{option.label}{option.id === 'records' && !!status?.activeBatches && ` · ${status.activeBatches} 个进行中`}</button>
-    ))}</div>
+    ))}</div>}>
+      <Button type="button" variant="outline" size="sm" disabled={statusLoading} onClick={() => void refreshStatus(true)}><RefreshCw aria-hidden="true" />刷新状态</Button>
+    </PageActions>
+    {configuration}
     <DownloadError error={statusError} retry={() => void refreshStatus(true)} />
     {notice && <Alert role="status"><AlertTitle>{notice}</AlertTitle><AlertDescription><Button type="button" variant="ghost" size="sm" onClick={() => setNotice('')}>关闭提示</Button></AlertDescription></Alert>}
     <div className="grid min-w-0 gap-1.5">

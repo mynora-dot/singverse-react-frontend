@@ -1,3 +1,4 @@
+import { WorkbenchTable } from '@/components/admin/workbench-table'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { formalArtists, formalTitle, type DifferenceItem, type FormalDocument } from './api'
@@ -35,26 +36,21 @@ export function FormalMetadataDifferences({ document, items, onClose, onEdit }: 
     {items.length ? (
       <>
         <Badge variant="secondary">{items.length} 项待核对</Badge>
-        <div className="overflow-hidden rounded-lg border border-border" role="region" tabIndex={0} aria-label="资料字段差异对照">
-          <table className="w-full table-fixed text-left text-sm">
-            <thead className="bg-muted">
-              <tr><th scope="col" className="w-1/4 p-2">资料字段</th><th scope="col" className="p-2">本机当前值</th><th scope="col" className="p-2">{!shared ? '其他来源的新值' : shared === items.length ? '共享资料的新值' : '来源提供的新值'}</th></tr>
-            </thead>
-            <tbody>
-              {items.map(item => {
+        <div className="min-w-0 overflow-hidden rounded-lg border border-border">
+          <WorkbenchTable label="资料差异" scrollLabel="资料字段差异对照" minWidth={480} tableLayout="fixed" compact
+            className="sv-table--comparison" dataSource={items} rowKey={item => JSON.stringify([item.field_name, item.source_key])} columns={[
+              { key: 'field', title: '资料字段', width: '25%', rowScope: 'row', render: (_, item) => Object.hasOwn(labels, item.field_name) ? labels[item.field_name] : item.field_name },
+              { key: 'local', title: '本机当前值', className: 'whitespace-pre-wrap', render: (_, item) => {
                 const field = item.field_name
                 const local = field === 'parentId' ? document.parentId : document.fields[field]
-                return <tr className="border-t border-border align-top" key={JSON.stringify([field, item.source_key])}>
-                  <th scope="row" className="p-2 wrap-anywhere">{Object.hasOwn(labels, field) ? labels[field] : field}</th>
-                  <td className="p-2 wrap-anywhere whitespace-pre-wrap">{document.states[field]?.status === 'CLEARED' ? '已清空' : formatValue(local)}</td>
-                  <td className="bg-secondary/60 p-2 wrap-anywhere whitespace-pre-wrap">
-                    {incoming(item.incoming_json)}
-                    {shared > 0 && shared < items.length && <small className="mt-1 block text-muted-foreground">{item.source_key.startsWith('SHARED:') ? '共享资料' : '其他来源'}</small>}
-                  </td>
-                </tr>
-              })}
-            </tbody>
-          </table>
+                return document.states[field]?.status === 'CLEARED' ? '已清空' : formatValue(local)
+              } },
+              { key: 'incoming', title: !shared ? '其他来源的新值' : shared === items.length ? '共享资料的新值' : '来源提供的新值',
+                className: 'bg-secondary/60 whitespace-pre-wrap', render: (_, item) => <>
+                  {incoming(item.incoming_json)}
+                  {shared > 0 && shared < items.length && <small className="mt-1 block text-muted-foreground">{item.source_key.startsWith('SHARED:') ? '共享资料' : '其他来源'}</small>}
+                </> },
+            ]} />
         </div>
         <p className="text-sm text-muted-foreground">已保留本机当前值。可前往订正资料确认采用的内容。</p>
       </>

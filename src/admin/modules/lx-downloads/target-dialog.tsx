@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { authRequest } from '@/lib/auth'
 import { message, type Status } from './api'
 import { DownloadError, field, muted } from './ui'
+import { WorkbenchForm } from '@/components/workbench/fields'
 
 interface LocalSource { id: string; name: string; location: string; parserProfileId: string; scanEnabled?: boolean; scanCron?: string | null }
 interface Page { items: LocalSource[]; page: number; size: number; totalElements: number }
@@ -66,7 +67,7 @@ export function TargetDialog({ target, close, restoreFocus, onSaved }: {
       </>}>
       <p className={muted}>原保存位置：{target?.path || '尚未设置'}</p>
       <DownloadError error={error} retry={loadFailed ? () => setRequest({ ...request }) : undefined} />
-      <form id="download-save-location" className="grid min-w-0 gap-3" onSubmit={event => { event.preventDefault(); void save() }}>
+      <WorkbenchForm id="download-save-location" className="grid min-w-0 gap-3" onSubmit={event => { event.preventDefault(); void save() }}>
         <label className="grid gap-2 text-sm">本地歌曲来源<select className={field} aria-label="下载保存来源" value={selectedId} disabled={saving || loading} onChange={event => setSelectedId(event.target.value)}>
           <option value="" disabled>选择本地歌曲来源</option>{selectedId && !selected && <option value={selectedId}>{target?.name || '当前保存位置'}</option>}{sources.map(source => <option key={source.id} value={source.id}>{source.name}</option>)}
         </select></label>
@@ -75,7 +76,7 @@ export function TargetDialog({ target, close, restoreFocus, onSaved }: {
         {pagination.hasMore && <Button type="button" variant="outline" disabled={loading || saving} className="justify-self-start" onClick={() => setRequest({ page: pagination.page + 1 })}>读取更多来源</Button>}
         <p className={muted}>保存前会检查实际写入能力。若原位置仍有未完成任务，请先完成或取消任务，再更换位置。</p>
         {!saving && <Link className="inline-flex min-h-11 items-center justify-self-start text-sm text-primary hover:underline" to="/library/media?add=LOCAL&download=1" onClick={close}>添加本地歌曲来源 ↗</Link>}
-      </form>
+      </WorkbenchForm>
     </DialogContent>
   </Dialog>
 }

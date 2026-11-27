@@ -1,13 +1,14 @@
-import { FolderOpen, Layers, ListChecks, Plus, RefreshCw, SlidersHorizontal } from 'lucide-react'
+import { ArrowLeft, Layers, ListChecks, RefreshCw, SlidersHorizontal } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { detailsApi } from '@/admin/modules/song-detail/api'
 import type { PlayerVolume } from '@/admin/player/playback-controller'
+import { SongPageHeader } from '@/admin/song-page-header'
 import { songTitle, type MediaSong } from '@/admin/songs-api'
 import { ActionsMenu } from '@/components/actions-menu'
 import { AdminPage, DataPanel, DataToolbar, FilterChip, SearchToolbar, StatusDot } from '@/components/admin'
+import { WorkbenchTable } from '@/components/admin/workbench-table'
 import { Button } from '@/components/ui/button'
-import { PageHeader } from '@/components/ui/page-header'
 import { requestId } from '@/lib/request-id'
 import { cn } from '@/lib/utils'
 import { formalArtists, formalLibrary, formalStateLabel, formalTitle, isFormalRevisionConflict, type DifferenceItem, type FormalDetail, type FormalDocument, type FormalLocation } from './api'
@@ -440,13 +441,13 @@ export function FormalSongsView({ searchParams }: { searchParams?: string }) {
 
   return (
     <AdminPage aria-label="歌曲与版本" className="gap-3 sm:gap-4">
-      <PageHeader title="歌曲与版本" badge={
-          <div className="inline-flex items-center gap-0.5 rounded-lg bg-muted p-0.5 text-xs sm:text-sm" role="group" aria-label="曲库视图">
-            <Button variant="ghost" size="sm" className="h-8 px-1.5 text-xs text-muted-foreground hover:text-foreground sm:px-3 sm:text-sm" aria-label="按文件管理与筛选"
-              onClick={() => void navigate(target('songs', page, querySource), { replace: true })}><FolderOpen className="hidden sm:inline" aria-hidden="true" />按文件管理</Button>
-            <span aria-current="page" className="inline-flex min-h-8 items-center rounded-md bg-card px-1.5 font-semibold text-primary sm:px-2.5">歌曲与版本</span>
-          </div>
-        } actions={<Button size="sm" className="max-sm:size-9 max-sm:px-0" asChild><Link to="/library/media" aria-label="添加或导入歌曲" title="添加或导入歌曲"><Plus aria-hidden="true" /><span className="hidden sm:inline">添加或导入歌曲</span></Link></Button>} />
+      <SongPageHeader context={
+        <Button asChild variant="outline" className="sv-song-header-secondary sv-song-header-secondary--labeled">
+          <Link replace to={target('songs', page, querySource)}><ArrowLeft aria-hidden="true" />返回歌曲</Link>
+        </Button>
+      }>
+        <Button type="button" size="icon" variant="outline" className="sv-song-header-secondary" aria-label="刷新歌曲资料" title="刷新歌曲资料" disabled={loading} onClick={refreshList}><RefreshCw aria-hidden="true" /></Button>
+      </SongPageHeader>
       {countsError && <div className="grid justify-items-start gap-2"><ErrorAlert message={countsError} /><Button variant="outline" size="sm" onClick={() => setCountsAttempt(value => value + 1)}>重试全库统计</Button></div>}
       {notice && <p className="text-sm text-primary" role="status">{notice}</p>}
       <div className="grid min-w-0 gap-1.5" aria-label="正式歌曲列表" aria-busy={loading}>
@@ -468,51 +469,40 @@ export function FormalSongsView({ searchParams }: { searchParams?: string }) {
         <ErrorAlert message={actionError} />
         {error && <Button variant="outline" size="sm" className="justify-self-start" onClick={refreshList}>重试读取歌曲列表</Button>}
         {sourceError && <Button variant="outline" size="sm" className="justify-self-start" onClick={() => setSourceAttempt(value => value + 1)}>重试媒体来源</Button>}
-        <DataToolbar className="flex-nowrap gap-x-2" actions={<Button type="button" size="icon" className="size-9" variant="ghost" aria-label="刷新歌曲资料" title="刷新歌曲资料" disabled={loading} onClick={refreshList}><RefreshCw aria-hidden="true" /></Button>}>
-          <h2 className="text-sm font-semibold">搜索结果</h2>
+        <DataToolbar className="flex-nowrap gap-x-2">
+          <h2 className="sr-only">搜索结果</h2>
           <p className="text-xs text-muted-foreground" role="status">{loading ? '正在读取…' : `共 ${total} 首`}</p>
           <p className="text-xs text-muted-foreground" aria-live="polite">全库 {counts.SONG ?? '—'} 首歌曲 · {counts.VARIANT ?? '—'} 个版本 · {counts.MEDIA ?? '—'} 个媒体文件</p>
         </DataToolbar>
         <DataPanel loading={loading && !items.length} loadingLabel="正在读取歌曲资料"
           empty={!items.length && !error && <><p>还没有符合条件的歌曲资料</p><Button variant="outline" asChild><Link to="/library/media">添加媒体来源或导入资料包</Link></Button></>}
           pagination={total > 0 && <PageControls page={page} total={total} loading={loading} onPage={next => searchCatalog(next)} />}>
-          {!!items.length && <table role="table" aria-label="歌曲与版本" className="block w-full text-sm md:table md:table-fixed">
-          <thead role="rowgroup" className="hidden bg-muted/70 md:table-header-group">
-            <tr role="row" className="border-b border-border text-left text-xs text-muted-foreground">
-              <th scope="col" className="px-4 py-1.5 font-medium">歌曲 / 演唱者</th>
-              <th scope="col" className="w-[17%] px-3 font-medium">资料来源</th>
-              <th scope="col" className="w-[15%] px-3 font-medium">状态</th>
-              <th scope="col" className="w-67 px-4 text-right font-medium">操作</th>
-            </tr>
-          </thead>
-          <tbody role="rowgroup" className="block divide-y divide-border md:table-row-group">
-            {items.map(item => <tr role="row" key={item.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1 px-2.5 py-2 hover:bg-muted/40 md:table-row">
-              <td role="cell" className="min-w-0 md:px-4 md:py-2">
+          {!!items.length && <WorkbenchTable label="歌曲与版本" className="sv-table--two-column" stacked
+            tableLayout="fixed" dataSource={items} rowKey="id" columns={[
+              { key: 'song', title: '歌曲 / 演唱者', render: (_, item) => (
                 <div className="flex items-center gap-2">
                   <Artwork cover={item.fields.cover} className="size-9 sm:size-10" />
                   <div className="grid min-w-0">
-                    <button type="button" className="rounded-sm text-left text-[15px] font-semibold wrap-anywhere hover:text-primary sm:text-base" onClick={() => void openSong(item.id)}>{formalTitle(item)}</button>
+                    <button type="button" className="rounded-sm text-left text-[15px] font-semibold wrap-anywhere hover:text-primary max-md:min-h-11 sm:text-base" onClick={() => void openSong(item.id)}>{formalTitle(item)}</button>
                     <p className="text-xs text-muted-foreground wrap-anywhere">{formalArtists(item)}</p>
                     <StatusDot className="md:hidden" tone={differenceCounts[item.id] ? 'warning' : 'success'}>{differenceCounts[item.id] ? `${differenceCounts[item.id]} 项待核对` : '资料已保存'}</StatusDot>
                   </div>
                 </div>
-              </td>
-              <td role="cell" className="hidden text-muted-foreground wrap-anywhere md:table-cell md:px-3">{formalStateLabel(item.states.title)}</td>
-              <td role="cell" className="hidden md:table-cell md:px-3">
+              ) },
+              { key: 'source', title: '资料来源', width: '17%', className: 'sv-table-desktop-cell text-muted-foreground', render: (_, item) => formalStateLabel(item.states.title) },
+              { key: 'status', title: '状态', width: '15%', className: 'sv-table-desktop-cell', render: (_, item) => (
                 <StatusDot tone={differenceCounts[item.id] ? 'warning' : 'success'}>{differenceCounts[item.id] ? `${differenceCounts[item.id]} 项待核对` : '资料已保存'}</StatusDot>
-              </td>
-              <td role="cell" className="md:px-3">
-                <div className="flex items-center justify-end">
-                  <Button size="sm" className="max-md:size-10 max-md:px-0" variant="ghost" aria-label="查看版本与文件" title="查看版本与文件" onClick={() => void openSong(item.id)}><Layers aria-hidden="true" /><span className="hidden md:inline">查看版本与文件</span></Button>
-                  <Button size="sm" className="max-md:size-10 max-md:px-0" variant="ghost" aria-label="查看差异" title="查看差异" disabled={differenceId === item.id} onClick={() => void inspect(item)}><ListChecks className="md:hidden" aria-hidden="true" /><span className="hidden md:inline">查看差异</span></Button>
-                  <ActionsMenu floating label={`${formalTitle(item)}的更多操作`} triggerClassName="border-transparent bg-transparent md:size-9 max-md:size-10">
+              ) },
+              { key: 'actions', title: '操作', width: 268, align: 'right', render: (_, item) => (
+                <div className="flex flex-wrap items-center justify-end">
+                  <Button size="sm" className="max-md:size-11 max-md:px-0" variant="ghost" aria-label="查看版本与文件" title="查看版本与文件" onClick={() => void openSong(item.id)}><Layers aria-hidden="true" /><span className="hidden md:inline">查看版本与文件</span></Button>
+                  <Button size="sm" className="max-md:size-11 max-md:px-0" variant="ghost" aria-label="查看差异" title="查看差异" disabled={differenceId === item.id} onClick={() => void inspect(item)}><ListChecks className="md:hidden" aria-hidden="true" /><span className="hidden md:inline">查看差异</span></Button>
+                  <ActionsMenu floating label={`${formalTitle(item)}的更多操作`} triggerClassName="border-transparent bg-transparent md:size-9">
                     <Button variant="ghost" size="sm" className="justify-start" onClick={() => setEditing(item)}>订正资料</Button>
                   </ActionsMenu>
                 </div>
-              </td>
-            </tr>)}
-          </tbody>
-        </table>}
+              ) },
+            ]} />}
         </DataPanel>
       </div>
       {selectedSong && <Versions detail={detail} variant={variant} selectedVariant={selectedVariant} songLoading={songLoading} variantLoading={variantLoading}
