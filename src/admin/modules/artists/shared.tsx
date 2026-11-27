@@ -31,19 +31,19 @@ export function ErrorAlert({ error, children }: { error: string; children?: Reac
     {children && <AlertDescription>{children}</AlertDescription>}</Alert> : null
 }
 
-export function Modal({ title, description, busy = false, className, onClose, children }: {
-  title: string; description: string; busy?: boolean; className?: string; onClose: () => void; children: ReactNode
+export function Modal({ title, description, busy = false, className, footer, onClose, children }: {
+  title: string; description: string; busy?: boolean; className?: string; footer?: ReactNode; onClose: () => void; children: ReactNode
 }) {
   const opener = useRef<HTMLElement | null>(null)
   return <Dialog open onOpenChange={open => { if (!open && !busy) onClose() }}>
-    <DialogContent showCloseButton={!busy} className={className} onPointerDownOutside={event => event.preventDefault()}
+    <DialogContent showCloseButton={!busy} className={className} footer={footer} header={<DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription className="sr-only">{description}</DialogDescription></DialogHeader>}
+      onPointerDownOutside={event => event.preventDefault()}
       onOpenAutoFocus={() => { if (document.activeElement instanceof HTMLElement) opener.current = document.activeElement }}
       onCloseAutoFocus={event => {
         if (!opener.current?.isConnected) return
         event.preventDefault()
         opener.current.focus()
       }}>
-      <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription className="sr-only">{description}</DialogDescription></DialogHeader>
       {children}
     </DialogContent>
   </Dialog>
@@ -62,11 +62,10 @@ export function Pages({ page, size, total, busy, onPage }: { page: number; size:
 
 export interface Confirmation { title: string; text: string; approve: string; cancel?: string; action: () => void }
 export function Confirm({ value, onClose }: { value: Confirmation; onClose: () => void }) {
-  return <Modal title={value.title} description={value.text} onClose={onClose}>
-    <p className="text-sm text-muted-foreground">{value.text}</p>
-    <footer className="flex flex-wrap justify-end gap-2">
+  return <Modal title={value.title} description={value.text} onClose={onClose} footer={<>
       <Button variant="outline" onClick={onClose}>{value.cancel || '取消'}</Button>
-      <Button variant="outline" className="text-destructive" onClick={() => { onClose(); value.action() }}>{value.approve}</Button>
-    </footer>
+      <Button variant="destructive-outline" onClick={() => { onClose(); value.action() }}>{value.approve}</Button>
+    </>}>
+    <p className="text-sm text-muted-foreground">{value.text}</p>
   </Modal>
 }

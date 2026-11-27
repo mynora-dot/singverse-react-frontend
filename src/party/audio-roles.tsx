@@ -99,7 +99,7 @@ export function AudioRolesEditor({ songId, session }: { songId: string; session:
       <PartyIcon name="filter" />
       <h3>还没有可订正的音轨</h3>
       <p>请先在电视或管理后台完成媒体探测。单音轨歌曲可在电视音轨设置中试听左右声道。</p>
-      <button className="outline" disabled={busy} onClick={() => setRetries(value => value + 1)}>重新读取</button>
+      <button className="btn-glass" disabled={busy} onClick={() => setRetries(value => value + 1)}>重新读取</button>
     </div>}
     {detail && streams.length >= 2 && <>
       {streams.length === 2 && original && backing && <div className="swap-panel">
@@ -121,7 +121,7 @@ export function AudioRolesEditor({ songId, session }: { songId: string; session:
       <strong>{result?.status === 'EXECUTED' ? '标记已保存，电视已应用' : applicationFailure ? '标记已保存，电视尚未应用'
         : awaiting ? '标记已保存，等待电视应用' : '原伴标记已保存到本 NAS'}</strong>
       {applicationFailure && <p className="muted">{applicationFailure}。保存的标记会保留。</p>}
-      {current && applicationFailure && <button className="outline" disabled={busy || state.busy || pending} onClick={() => { void apply() }}>重新应用到电视</button>}
+      {current && applicationFailure && <button className="btn-glass" disabled={busy || state.busy || pending} onClick={() => { void apply() }}>重新应用到电视</button>}
     </div>}
   </div>
 }

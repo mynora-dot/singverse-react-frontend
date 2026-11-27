@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { DataPanel, DataToolbar } from '@/components/admin'
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import type { Batch, BatchItem } from './api'
 import { audioFailureMessage, backendName, batchProgress, batchStates, batchTones, executionStage, failure, isRecognition, itemStates, itemTones, profileName, recognitionName, time } from './presentation'
 import { audioWorkbench, type BatchPage } from './workbench-api'
@@ -152,11 +153,13 @@ export function BatchesTab({ result, batchPage, focus, visible, recognizing = fa
     })
   }
 
-  return <section hidden={!visible} className="grid gap-4" aria-label={recognizing ? '识别任务' : '生成任务'}>
+  return <section hidden={!visible} className="grid min-w-0 gap-1.5" aria-label={recognizing ? '识别任务' : '生成任务'}>
     {!selectionOpen && <ErrorNotice error={actionError} />}
-    {!result ? <p role="status" className={muted}>正在读取批量任务…</p> : !list.length ? <div className="grid justify-items-center gap-3 py-6"><p className={muted}>{recognizing ? '还没有批量识别任务' : '还没有生成过伴奏'}</p><Button type="button" onClick={onSongs}>去选择歌曲</Button></div> : (
+    <DataToolbar><h2 className="font-semibold">{recognizing ? '识别任务' : '生成任务'}</h2>{result && <span className="text-sm text-muted-foreground">共 {result.totalElements} 批</span>}</DataToolbar>
+    <DataPanel loading={!result} loadingLabel="正在读取批量任务…" empty={result && !list.length && <><p>{recognizing ? '还没有批量识别任务' : '还没有生成过伴奏'}</p><Button type="button" onClick={onSongs}>去选择歌曲</Button></>}
+      pagination={result && result.totalElements > 20 && <PageNav label="批量任务分页" page={batchPage} total={result.totalElements} size={20} pagerCount={7} onSelect={onPage} />}>
       <ul className="divide-y divide-border" aria-label={recognizing ? '识别任务' : '生成任务'}>{list.map(batch => (
-        <li key={batch.id} className="grid gap-3 py-4 lg:grid-cols-[1fr_auto] lg:items-center">
+        <li key={batch.id} className="grid min-w-0 gap-2 px-3 py-2.5 hover:bg-muted/40 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:px-4">
           <div className="grid min-w-0 gap-2">
             <div className={group}><StatusBadge tone={batchTones[batch.state]}>{batchStates[batch.state] || batch.state}</StatusBadge><h3 className="font-semibold">{headline(batch)}</h3><span className={muted}>{time(batch.createdAt)}{batch.backend && ' · ' + backendName(batch.backend)}</span></div>
             {batch.state !== 'PREVIEW' && !!batch.total && <Progress value={batchProgress(batch).percent} label={headline(batch) + ' 处理进度'} />}
@@ -167,15 +170,19 @@ export function BatchesTab({ result, batchPage, focus, visible, recognizing = fa
             {!!(batch.counts.FAILED || batch.counts.REVIEW) && <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => retry(batch)}>{recognizing ? '重试未识别的歌曲' : '重试失败的歌曲'}</Button>}
             {recognizing && batch.kind === 'FAST' && !!(batch.counts.REVIEW || batch.counts.FAILED) && <Button type="button" size="sm" variant="outline" disabled={busy || !canAnalyze} onClick={() => retry(batch, 'ANALYZE')}>改用深度识别</Button>}
             <Button type="button" size="sm" variant="outline" disabled={busy} onClick={event => open(batch.id, event.currentTarget)}>查看详情</Button>
-            {['PREPARING', 'QUEUED'].includes(batch.state) && <Button type="button" size="sm" variant="outline" className="text-destructive" disabled={busy} onClick={() => requestCancel(batch)}>停止</Button>}
-            {batch.state === 'PREVIEW' && <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => requestCancel(batch)}>放弃</Button>}
+            {['PREPARING', 'QUEUED'].includes(batch.state) && <Button type="button" size="sm" variant="destructive-outline" disabled={busy} onClick={() => requestCancel(batch)}>停止</Button>}
+            {batch.state === 'PREVIEW' && <Button type="button" size="sm" variant="destructive-outline" disabled={busy} onClick={() => requestCancel(batch)}>放弃</Button>}
           </div>
         </li>
       ))}</ul>
-    )}
-    {result && <PageNav label="批量任务分页" page={batchPage} total={result.totalElements} size={20} pagerCount={7} onSelect={onPage} />}
-    <Dialog open={selectionOpen} onOpenChange={open => { if (!open && !busy) setSelected('') }}>
-      <DialogContent className="inset-y-0 right-0 left-auto h-dvh max-h-dvh w-full max-w-[620px] translate-none content-start rounded-none sm:max-w-[620px]" aria-describedby={undefined} onCloseAutoFocus={event => {
+    </DataPanel>
+    <Sheet open={selectionOpen} onOpenChange={open => { if (!open && !busy) setSelected('') }}>
+      <SheetContent className="max-w-[620px]"
+        header={<SheetHeader><SheetTitle>任务详情</SheetTitle></SheetHeader>}
+        footer={<>
+          <Button variant="outline" size="sm" disabled={busy} onClick={() => setSelected('')}>返回任务</Button>
+          {show && <PageNav label="任务歌曲分页" page={page} total={show.total} size={50} pagerCount={7} disabled={busy || loading} onSelect={setPage} />}
+        </>} aria-describedby={undefined} onCloseAutoFocus={event => {
         // Closing an older dialog can finish after another detail has opened.
         const opener = detailOpener.current
         if (!detailVisible.current && opener?.isConnected && !opener.closest('[hidden]')) {
@@ -183,7 +190,6 @@ export function BatchesTab({ result, batchPage, focus, visible, recognizing = fa
           opener.focus({ preventScroll: true })
         }
       }}>
-        <DialogHeader><DialogTitle>任务详情</DialogTitle></DialogHeader>
         <ErrorNotice error={actionError} />
         <ErrorNotice error={readError} retryLabel="重试明细" retry={() => setRequest(value => value + 1)} />
         {readError && !!items?.length && <p role="status" className={muted}>正在显示本页上次读取的歌曲状态。</p>}
@@ -193,17 +199,16 @@ export function BatchesTab({ result, batchPage, focus, visible, recognizing = fa
           {!!show.total && show.state !== 'PREVIEW' && <Progress value={batchProgress(show).percent} label="任务处理进度" />}
           <p className={muted}>{summary(show)}</p>
           {items && <ul className="divide-y divide-border" aria-label="任务中的歌曲">{items.map(item => (
-            <li key={item.song_id} className={group + ' py-3'}><div className="min-w-0 grow wrap-anywhere"><strong>{item.title}</strong>{item.error && <p className={item.state === 'FAILED' ? 'text-sm text-destructive' : muted}>{audioFailureMessage(item.error)}</p>}</div>
+            <li key={item.song_id} className={group + ' py-2'}><div className="min-w-0 grow wrap-anywhere"><strong>{item.title}</strong>{item.error && <p className={item.state === 'FAILED' ? 'text-sm text-destructive' : muted}>{audioFailureMessage(item.error)}</p>}</div>
               {item.execution?.backend && <span className={muted}>{backendName(item.execution.backend)}</span>}
               <StatusBadge tone={itemTones[item.state]}>{itemState(item, recognizing)}</StatusBadge>
               <Button type="button" size="sm" variant="ghost" disabled={busy || loading} onClick={() => { setSelected(''); onSong(item.song_id) }}>{recognizing && item.state === 'REVIEW' ? '去确认' : '查看歌曲'}</Button>
-              {show.state !== 'CANCELLED' && ['PENDING', 'PROBING', 'PROCESSING'].includes(item.state) && <Button type="button" size="sm" variant="ghost" disabled={busy || loading || !!readError} aria-label={'停止' + item.title} onClick={() => cancelItem(item)}>停止</Button>}
+              {show.state !== 'CANCELLED' && ['PENDING', 'PROBING', 'PROCESSING'].includes(item.state) && <Button type="button" size="sm" variant="destructive-outline" disabled={busy || loading || !!readError} aria-label={'停止' + item.title} onClick={() => cancelItem(item)}>停止</Button>}
             </li>
           ))}</ul>}
-          <PageNav label="任务歌曲分页" page={page} total={show.total} size={50} pagerCount={7} disabled={busy || loading} onSelect={setPage} />
         </>}
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
     {visible && confirm && <ConfirmStop title={confirm.title} description={confirm.description} confirm={confirm.confirm} cancel={confirm.cancel} onClose={() => setConfirm(undefined)} onConfirm={() => { setConfirm(undefined); confirm.action() }} />}
   </section>
 }

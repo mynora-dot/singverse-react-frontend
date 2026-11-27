@@ -17,6 +17,11 @@
   --color-input: var(--border);
   --color-ring: var(--primary);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-surface: var(--success-surface);
+  --color-warning: var(--warning);
+  --color-warning-surface: var(--warning-surface);
   --radius-lg: 1rem;
   --radius-xl: 1.25rem;
 }
@@ -33,6 +38,11 @@
   --muted-foreground: #505d72;
   --border: #d7dfeb;
   --destructive: #b4232a;
+  --destructive-foreground: #fff;
+  --success: #187044;
+  --success-surface: #edf7f0;
+  --warning: #925600;
+  --warning-surface: #fff5e3;
   --panel: rgb(255 255 255 / 88%);
 }
 
@@ -48,6 +58,11 @@
   --muted-foreground: #aab7cc;
   --border: #3b485c;
   --destructive: #ff9ba3;
+  --destructive-foreground: #2a090d;
+  --success: #74d6a1;
+  --success-surface: #192b22;
+  --warning: #efbd67;
+  --warning-surface: #30291d;
   --panel: rgb(29 36 48 / 92%);
 }
 
@@ -65,6 +80,40 @@
     outline: 2px solid var(--primary);
     outline-offset: 3px;
   }
+
+  html[data-entry="admin"] {
+    scroll-padding-block-start: 5rem;
+    scroll-padding-block-end: 4.25rem;
+  }
+
+  html[data-entry="admin"] :where(input, textarea)::placeholder {
+    color: var(--muted-foreground);
+    opacity: 1;
+  }
+
+  @media (max-width: 761px) {
+    html[data-entry="admin"] { scroll-padding-block-start: 6rem; }
+  }
+
+  @media (max-height: 500px) {
+    html[data-entry="admin"] { scroll-padding-block-start: 1rem; }
+  }
+}
+
+@media (forced-colors: none) {
+  /* Reserve space for the indicator even on compact selects with horizontal padding utilities. */
+  select:not([multiple], [size]:not([size="1"])) {
+    appearance: none;
+    padding-inline-end: 1.625rem;
+    background-image: url("/assets/chevron-down.svg");
+    background-repeat: no-repeat;
+    background-size: 1rem;
+    background-position: right 0.5rem center;
+  }
+
+  select:not([multiple], [size]:not([size="1"])):dir(rtl) {
+    background-position: left 0.5rem center;
+  }
 }
 
 @utility sv-panel {
@@ -77,6 +126,21 @@
     background: var(--card);
     backdrop-filter: none;
   }
+}
+
+@keyframes sv-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes sv-zoom-in {
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes sv-slide-in-right {
+  from { opacity: 0; transform: translateX(1.5rem); }
+  to { opacity: 1; transform: translateX(0); }
 }
 
 @media (prefers-reduced-motion: reduce) {

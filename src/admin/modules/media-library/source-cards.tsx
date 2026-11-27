@@ -4,7 +4,7 @@ import { ActionsMenu } from '@/components/actions-menu'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
+import { StatusDot } from '@/components/admin'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useVisiblePolling } from '../../use-visible-polling'
 import { media } from './api'
@@ -49,9 +49,9 @@ interface SourceDetails extends SourceActions {
 }
 
 function Metrics({ metrics, label }: { metrics: { label: string; value: ReactNode }[]; label: string }) {
-  return <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4" aria-label={label}>
-    {metrics.map(item => <div className="rounded-md bg-muted p-2" key={item.label}>
-      <dt className="text-muted-foreground">{item.label}</dt><dd className="mt-1 wrap-anywhere font-medium">{typeof item.value === 'number' ? item.value.toLocaleString('zh-CN') : item.value}</dd>
+  return <dl className="flex min-w-0 flex-wrap gap-x-5 gap-y-1 text-xs sm:text-sm" aria-label={label}>
+    {metrics.map(item => <div className="flex min-w-0 items-baseline gap-1.5" key={item.label}>
+      <dt className="text-muted-foreground">{item.label}</dt><dd className="font-medium tabular-nums wrap-anywhere">{typeof item.value === 'number' ? item.value.toLocaleString('zh-CN') : item.value}</dd>
     </div>)}
   </dl>
 }
@@ -81,22 +81,28 @@ export function LocalSourceCard({ source, status, profileName, profilesLoading, 
   const locationStatus = summary?.importProcessing ? '正在处理曲库资料' : active ? ingest?.state === 'QUEUED' ? '等待后台入库' : '正在后台入库'
     : result ? '扫描完成' : '已配置 · 可扫描歌曲'
 
-  return <article aria-labelledby={'media-source-' + source.id}><Card><CardContent className="grid min-w-0 gap-4">
-    <header className="flex min-w-0 items-start gap-3">
-      <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-secondary text-primary"><FolderOpen className="size-5" aria-hidden="true" /></span>
+  return <article aria-labelledby={'media-source-' + source.id} className="grid min-w-0 gap-2.5 rounded-[0.625rem] border border-border bg-card p-3 sm:p-4">
+    <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
+    <header className="flex min-w-0 flex-1 basis-48 items-start gap-2.5">
+      <span className="grid size-9 shrink-0 place-items-center rounded-md bg-secondary text-primary"><FolderOpen className="size-5" aria-hidden="true" /></span>
       <div className="grid min-w-0 gap-1">
-        <div className="flex flex-wrap items-center gap-2"><h2 id={'media-source-' + source.id} className="wrap-anywhere text-lg font-semibold">{source.name}</h2>
-          {source.useForLxDownloads && <Badge variant="outline">下载保存位置</Badge>}
-          <Badge role="status" variant="secondary">{locationStatus}</Badge>
+        <div className="flex flex-wrap items-center gap-2"><h2 id={'media-source-' + source.id} className="text-[15px] font-semibold wrap-anywhere sm:text-base">{source.name}</h2>
+          {source.useForLxDownloads && <Badge variant="secondary">下载保存位置</Badge>}
+          <StatusDot role="status" tone={error || scanErrors.length ? 'warning' : active ? 'neutral' : 'success'}>{locationStatus}</StatusDot>
         </div>
         <p className="wrap-anywhere text-sm text-muted-foreground">{source.location}</p>
-        <Button size="sm" variant="ghost" className="justify-self-start px-0 text-primary" disabled={profilesLoading} onClick={() => onRecognition()}>
-          文件名识别：{profilesLoading ? '读取中…' : profileName}<ArrowRight aria-hidden="true" />
-        </Button>
       </div>
     </header>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Button size="sm" disabled={scanDisabled || active} onClick={() => onScan()}>扫描歌曲</Button>
+        <ActionsMenu label={source.name + '的更多操作'}>
+          <Button variant="ghost" className={menuItem} onClick={event => onEdit(event.currentTarget)}>编辑</Button>
+          <Button variant="ghost" className={menuItem + ' text-destructive hover:bg-destructive/10 hover:text-destructive'} onClick={onRemove}>移除</Button>
+        </ActionsMenu>
+      </div>
+    </div>
     {quality && <Metrics label="歌曲与资料统计" metrics={metrics} />}
-    {issues.length > 0 && <div className="flex flex-wrap items-center gap-3 rounded-md border border-border p-2 text-sm">
+    {issues.length > 0 && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
       {issues.map(([value, text]) => <span key={text}><strong>{value}</strong> {text}</span>)}
       <Button size="sm" variant="ghost" onClick={event => onMetadata(event.currentTarget)}>去完善<ArrowRight aria-hidden="true" /></Button>
     </div>}
@@ -105,21 +111,21 @@ export function LocalSourceCard({ source, status, profileName, profilesLoading, 
     {scanErrors.map(message => <p key={message} role="alert" className={warnings}>{message}</p>)}
     {error && <p role="alert" className={warnings}>状态读取失败：{error}，正在重试</p>}
     {result && <p aria-live="polite" className="text-sm">扫描完成：{result.totalSongs} 首，{result.needsReviewSongs} 首文件名识别不完整</p>}
-    <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
-      <p className="inline-flex flex-wrap items-center gap-2 text-sm text-muted-foreground"><Clock className="size-4" aria-hidden="true" />
-        {source.scanEnabled ? '自动扫描已开启' : '自动扫描未开启'}{source.nextScanAt && <span>下次：{new Date(source.nextScanAt).toLocaleString('zh-CN', supportDate)}</span>}
-      </p>
-      <div className="flex flex-wrap gap-2">
-        <Button onClick={onSongs}>查看歌曲</Button>
-        <Button variant="outline" onClick={event => onMetadata(event.currentTarget)}>资料管理</Button>
-        <ActionsMenu label={source.name + '的更多操作'}>
-          <Button variant="ghost" className={menuItem} disabled={scanDisabled || active} onClick={() => onScan()}>扫描歌曲</Button>
-          <Button variant="ghost" className={menuItem} onClick={() => onEdit()}>编辑</Button>
-          <Button variant="ghost" className={menuItem + ' text-destructive'} onClick={onRemove}>移除</Button>
-        </ActionsMenu>
+    <footer className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-border pt-1.5">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
+        <p className="inline-flex flex-wrap items-center gap-1.5"><Clock className="size-3.5" aria-hidden="true" />
+          {source.scanEnabled ? '自动扫描已开启' : '自动扫描未开启'}{source.nextScanAt && <span>下次：{new Date(source.nextScanAt).toLocaleString('zh-CN', supportDate)}</span>}
+        </p>
+        <Button size="sm" variant="ghost" className="px-1.5 text-xs text-primary" disabled={profilesLoading} onClick={event => onRecognition(event.currentTarget)}>
+          文件名识别：{profilesLoading ? '读取中…' : profileName}<ArrowRight aria-hidden="true" />
+        </Button>
+      </div>
+      <div className="flex flex-wrap gap-1">
+        <Button size="sm" variant="ghost" onClick={onSongs}>查看歌曲</Button>
+        <Button size="sm" variant="outline" onClick={event => onMetadata(event.currentTarget)}>资料管理</Button>
       </div>
     </footer>
-  </CardContent></Card></article>
+  </article>
 }
 
 function exportButton(state: ReturnType<typeof useSourceShare>, total?: number, webdav = false) {
@@ -184,13 +190,14 @@ export function LocalMetadataDialog({ source, opener, ingest, onClose, onSongs, 
   }
 
   return <Dialog open onOpenChange={open => { if (!open) onClose() }}>
-    <DialogContent className="sm:max-w-xl" aria-describedby={undefined} onPointerDownOutside={event => event.preventDefault()}
+    <DialogContent className="sm:max-w-xl" aria-describedby={undefined}
+      header={<DialogHeader><DialogTitle>{source.name} · 资料管理</DialogTitle></DialogHeader>}
+      footer={<Button variant="outline" onClick={onClose}>关闭</Button>} onPointerDownOutside={event => event.preventDefault()}
       onCloseAutoFocus={event => {
         if (!opener?.isConnected) return
         event.preventDefault()
         opener.focus({ preventScroll: true })
       }}>
-      <DialogHeader><DialogTitle>{source.name} · 资料管理</DialogTitle></DialogHeader>
       {readError && <Alert variant="destructive"><AlertTitle>{readError}</AlertTitle><AlertDescription>
         <Button size="sm" variant="outline" onClick={() => { void read() }}>重试读取状态</Button>
       </AlertDescription></Alert>}
@@ -227,7 +234,6 @@ export function LocalMetadataDialog({ source, opener, ingest, onClose, onSongs, 
         {summary?.files && <p className="text-sm text-muted-foreground">衍生文件：{summary.files.pending ? '等待处理 ' + summary.files.pending + ' 首' : '已完成'}
           {!!summary.files.failed && `，${summary.files.failed} 首待重新生成`}{!!summary.files.attachments && '，封面待补齐'}。</p>}
       </details>
-      <Button className="justify-self-end" variant="outline" onClick={onClose}>关闭</Button>
     </DialogContent>
   </Dialog>
 }
@@ -328,12 +334,10 @@ function WebDavMaintenance({ details, importing, onClose, onCloseAutoFocus }: {
   }
 
   return <Dialog open onOpenChange={open => { if (!open) onClose() }}>
-    <DialogContent ref={dialog} className="grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-[560px] sm:p-0"
-      aria-describedby={undefined} onCloseAutoFocus={onCloseAutoFocus} onPointerDownOutside={event => event.preventDefault()}>
-      <DialogHeader className="border-b border-border py-4 pr-12 pl-5 sm:pl-6">
-        <DialogTitle className="wrap-anywhere">{source.name} · 维护与设置</DialogTitle>
-      </DialogHeader>
-      <div className="grid min-h-0 min-w-0 content-start gap-4 overflow-y-auto overscroll-contain p-5 sm:p-6">
+    <DialogContent ref={dialog} className="sm:max-w-[560px]"
+      aria-describedby={undefined} onCloseAutoFocus={onCloseAutoFocus} onPointerDownOutside={event => event.preventDefault()}
+      header={<DialogHeader><DialogTitle className="wrap-anywhere">{source.name} · 维护与设置</DialogTitle></DialogHeader>}
+      footer={<Button variant="outline" onClick={onClose}>完成</Button>}>
         <div className="flex flex-wrap gap-2" role="group" aria-label="曲库操作">
           <Button disabled={scanDisabled || importing || active || ingestActive(status?.ingest) || busy} onClick={startScan}>重新扫描歌曲</Button>
           <Button variant="outline" disabled={extractionDisabled} onClick={() => save(true)}>{summary?.paused ? '继续自动提取' : summary?.enabled ? '暂停自动提取' : '开始自动提取'}</Button>
@@ -354,7 +358,7 @@ function WebDavMaintenance({ details, importing, onClose, onCloseAutoFocus }: {
           </summary>
           <div className="pb-3"><Metrics metrics={metrics} label="曲库运行数据" /></div>
         </details>
-        <Button type="button" variant="ghost" className="justify-between" disabled={profilesLoading} onClick={event => details.onRecognition(event.currentTarget)}>
+        <Button type="button" variant="outline" className="min-h-12 w-full justify-between rounded-lg border-border bg-card px-3 font-medium" disabled={profilesLoading} onClick={event => details.onRecognition(event.currentTarget)}>
           文件名识别 <ArrowRight aria-hidden="true" />
         </Button>
         <details className="group rounded-lg border border-border px-3">
@@ -371,11 +375,10 @@ function WebDavMaintenance({ details, importing, onClose, onCloseAutoFocus }: {
           </form>
         </details>
         <div className="flex flex-wrap gap-2 border-t border-border pt-3" role="group" aria-label="来源操作">
-          <Button variant="ghost" aria-label="编辑来源" onClick={event => details.onEdit(event.currentTarget)}>编辑</Button>
-          {summary?.canConfirmEmpty && <Button variant="outline" className="text-destructive" disabled={busy || importing} onClick={() => { void confirmEmpty() }}>确认空库同步</Button>}
-          <Button variant="ghost" className="text-destructive" aria-label="移除来源" onClick={details.onRemove}>移除</Button>
+          <Button variant="outline" aria-label="编辑来源" onClick={event => details.onEdit(event.currentTarget)}>编辑</Button>
+          {summary?.canConfirmEmpty && <Button variant="destructive-outline" disabled={busy || importing} onClick={() => { void confirmEmpty() }}>确认空库同步</Button>}
+          <Button variant="destructive-outline" aria-label="移除来源" onClick={details.onRemove}>移除</Button>
         </div>
-      </div>
     </DialogContent>
   </Dialog>
 }
@@ -427,22 +430,24 @@ export function WebDavSourceCard(details: SourceDetails) {
 
   return <>
     <article ref={row} id={'webdav-source-' + source.id} tabIndex={-1} aria-labelledby={'media-source-' + source.id}
+      className="grid min-w-0 gap-2.5 rounded-[0.625rem] border border-border bg-card p-3 sm:p-4"
       inert={maintenance} onFocus={() => setSeen(true)}>
-      <Card><CardContent className="grid min-w-0 gap-3">
         <ShareImportPanel key={source.location + ':' + (jobId ?? '')} source={source} summary={summary} activity={activity}
           loadJobs={seen || !!jobId} jobId={jobId} onUpdated={onUpdated} onActive={setImporting} onSongs={onSongs} onMaintenance={openMaintenance}
-          toolbar={({ choose, selected, disabled }) => <div className="grid min-w-0 items-start gap-3 md:grid-cols-[minmax(0,1fr)_auto]">
-            <header className="flex min-w-0 gap-3">
-              <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-secondary text-primary"><FolderOpen className="size-5" aria-hidden="true" /></span>
-              <div className="grid min-w-0 gap-1"><h2 id={'media-source-' + source.id} className="wrap-anywhere text-lg font-semibold">{source.name}</h2>
+          toolbar={({ choose, selected, disabled }) => <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-3 gap-y-2">
+            <header className="flex min-w-0 flex-1 basis-48 gap-2.5">
+              <span className="grid size-9 shrink-0 place-items-center rounded-md bg-secondary text-primary"><FolderOpen className="size-5" aria-hidden="true" /></span>
+              <div className="grid min-w-0 gap-0.5"><div className="flex flex-wrap items-center gap-2"><h2 id={'media-source-' + source.id} className="text-[15px] font-semibold wrap-anywhere sm:text-base">{source.name}</h2>
+                <StatusDot tone={error || scanError ? 'warning' : activity ? 'neutral' : 'success'}>{error || scanError ? '待检查' : activity ? '任务进行中' : '已配置'}</StatusDot></div>
                 <p className="wrap-anywhere text-sm text-muted-foreground" role="group" aria-label="媒体目录">{displayWebDavLocation(source.location)}</p>
               </div>
             </header>
-            <div className="flex flex-wrap gap-2">
-              <Button variant="ghost" aria-label="查看歌曲" aria-describedby={count != null ? countId : undefined} onClick={onSongs}>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Button size="sm" variant="ghost" aria-label="查看歌曲" aria-describedby={count != null ? countId : undefined} onClick={onSongs}>
                 查看歌曲{count != null && <Badge id={countId} variant="secondary">{count.toLocaleString('zh-CN')} 首</Badge>}<ArrowRight aria-hidden="true" />
               </Button>
-              <Button variant={selected ? 'outline' : 'default'} disabled={disabled} onClick={event => choose(event.currentTarget)}>
+              <Button size="sm" disabled={details.scanDisabled || importing || taskActive(task) || ingestActive(ingest) || !!summary?.importProcessing} onClick={() => details.onScan()}>扫描歌曲</Button>
+              <Button size="sm" variant="outline" disabled={disabled} onClick={event => choose(event.currentTarget)}>
                 <Upload aria-hidden="true" />{selected ? '更换资料包' : '导入资料包'}
               </Button>
               <ActionsMenu label={source.name + '的更多操作'} triggerRef={menu}>
@@ -459,7 +464,6 @@ export function WebDavSourceCard(details: SourceDetails) {
           <Button size="sm" variant="ghost" disabled={share.busy} onClick={() => { void share.start() }}>重试导出</Button>
         </div>}
         <ExportError share={share} />
-      </CardContent></Card>
     </article>
     {maintenance && <WebDavMaintenance key={source.location} details={details} importing={importing || !!summary?.importProcessing}
       onClose={() => setMaintenance(false)} onCloseAutoFocus={restoreMaintenanceFocus} />}

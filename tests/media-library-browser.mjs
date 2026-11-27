@@ -729,9 +729,9 @@ try {
   await editor.getByLabel('新歌曲来源资料包').setInputFiles({ name:'sample.zip', mimeType:'application/zip',buffer: Buffer.from('tests only') })
   await editor.getByRole('checkbox', { name:'预览并调整目录' }).check()
   await app.setViewportSize({ width: 390, height: 360 })
-  assert.ok(await editor.evaluate(dialog => {
-    dialog.scrollTop = 0
-    return dialog.scrollHeight > dialog.clientHeight
+  assert.ok(await editor.locator('[data-slot="dialog-scroll-body"]').evaluate(body => {
+    body.scrollTop = 0
+    return body.scrollHeight > body.clientHeight
   }), 'The source wizard must overflow in a short viewport')
   const nextStep = editor.getByRole('button', { name:'下一步' })
   const nextLocation = await nextStep.boundingBox()

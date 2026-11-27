@@ -71,9 +71,9 @@ export function AccompanimentPreview({ songId, version, originalDuration, ref }:
     else player.current?.play(source)
   }
 
-  return <section className="grid gap-3 rounded-xl border border-border bg-muted p-4" aria-label="试听当前伴奏">
+  return <section className="grid min-w-0 gap-2.5 rounded-[0.625rem] bg-muted/70 px-3 py-2.5" aria-label="试听当前伴奏">
     <header className="flex flex-wrap items-center justify-between gap-2">
-      <h3 className="flex flex-wrap items-center gap-2 font-semibold">试听当前伴奏 <Badge variant="outline">当前使用</Badge></h3>
+      <h3 className="flex flex-wrap items-center gap-2 font-semibold">试听当前伴奏 <Badge variant="success">当前使用</Badge></h3>
       <div className="flex flex-wrap gap-1" role="group" aria-label="切换试听音轨">
         <Button type="button" variant={track === 'original' ? 'secondary' : 'outline'} aria-pressed={track === 'original'} onClick={() => select('original')}>原唱</Button>
         <Button type="button" variant={track === 'backing' ? 'secondary' : 'outline'} aria-pressed={track === 'backing'} onClick={() => select('backing')}>伴奏</Button>
@@ -84,7 +84,7 @@ export function AccompanimentPreview({ songId, version, originalDuration, ref }:
         aria-label={state.loading ? '正在准备试听' : state.playing ? '暂停试听' : '播放试听'} onClick={toggle}>
         {state.loading ? <LoaderCircle className="motion-safe:animate-spin" aria-hidden="true" /> : state.playing ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
       </Button>
-      <label className="grid min-w-44 flex-1 gap-1 text-xs text-muted-foreground">
+      <label className="grid min-w-28 flex-1 gap-1 text-xs text-muted-foreground">
         {track === 'original' ? '原唱' : '当前伴奏'}播放进度
         <input className="min-h-8 w-full accent-primary" type="range" min="0" max={total || 1} step="0.1" value={Math.min(state.elapsed, total || 1)}
           aria-label="试听进度" disabled={!state.key || state.loading} onChange={event => player.current?.seek(source, event.target.valueAsNumber)} />

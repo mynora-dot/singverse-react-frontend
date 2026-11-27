@@ -1,12 +1,14 @@
 import { Settings2 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
+import { AdminPage, DataToolbar, StatusDot, StatusStrip } from '@/components/admin'
 import { Button } from '@/components/ui/button'
+import { PageHeader } from '@/components/ui/page-header'
 import { ApiError } from '@/lib/auth'
 import { requestId } from '@/lib/request-id'
 import { classification } from './api'
 import { ClassificationEditor } from './classification-editor'
-import { Check, Confirm, ErrorAlert, aiDimensions, panel, problem, toggle, type Confirmation } from './controls'
+import { Check, Confirm, ErrorAlert, aiDimensions, problem, toggle, type Confirmation } from './controls'
 import { ClassificationSongPicker } from './song-picker'
 import { TagCoverEditor } from './tag-cover-editor'
 import { dimensionNames, type ClassState, type Dimension, type Item, type Preview, type Settings, type Start, type Tag, type Task } from './types'
@@ -398,27 +400,28 @@ export function ClassificationView() {
   }
 
   return (
-    <section className="grid gap-4" aria-label="歌曲分类">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">歌曲分类</h1>
-        <div className="flex gap-2">
-          <Button variant="ghost" asChild><Link to="/library/songs">返回曲库</Link></Button>
-          <Button variant="outline" asChild><Link to="/system/ai/features"><Settings2 aria-hidden="true" />模型设置</Link></Button>
-        </div>
-      </header>
-      <div className={panel}>
-        <nav className="flex flex-wrap gap-2 border-b border-border pb-3" aria-label="歌曲分类分区">
-          {tabs.map(entry => <Button key={entry.id} variant={tab === entry.id ? 'secondary' : 'ghost'} aria-current={tab === entry.id ? 'page' : undefined} onClick={() => setTab(entry.id)}>{entry.label}</Button>)}
+    <AdminPage aria-label="歌曲分类" className="gap-2.5 sm:gap-3">
+      <PageHeader title="歌曲分类" actions={<>
+        <Button variant="ghost" size="sm" asChild><Link to="/library/songs">返回曲库</Link></Button>
+        <Button variant="outline" size="sm" asChild><Link to="/system/ai/features"><Settings2 aria-hidden="true" />模型设置</Link></Button>
+      </>} />
+      {tab === 'start' && <StatusStrip aria-label="当前分类模型">
+        <StatusDot tone={enabled ? 'success' : settings ? 'warning' : 'neutral'}>{!settings ? '正在检查分类服务…' : enabled ? '分类服务已启用' : '分类服务未启用'}</StatusDot>
+        <span className="text-muted-foreground wrap-anywhere">{settings?.serviceName && settings.serviceName !== settings.model ? `${settings.serviceName} · ` : ''}{settings ? settings.model || '尚未配置' : '检查中…'}</span>
+        {enabled && <span className="text-muted-foreground">间隔 {settings?.intervalSeconds} 秒</span>}
+      </StatusStrip>}
+      <div className="grid min-w-0 gap-1.5">
+        <nav className="flex flex-wrap gap-3 border-b border-border sm:gap-4" aria-label="歌曲分类分区">
+          {tabs.map(entry => <Button key={entry.id} variant="ghost" size="sm" className="rounded-none border-b-2 border-transparent px-1 aria-current:border-primary aria-current:text-primary"
+            aria-current={tab === entry.id ? 'page' : undefined} onClick={() => setTab(entry.id)}>{entry.label}</Button>)}
         </nav>
         {!(preview || reviewing || tagEdit) && <ErrorAlert error={error || readError}>
           <Button variant="outline" size="sm" disabled={busy} onClick={reload}>重新加载</Button>
         </ErrorAlert>}
         {notice && <p className="text-sm text-primary" role="status">{notice}</p>}
         {tab === 'start' && (
-          <div className="grid divide-y divide-border">
-            {!settings ? <p className="pb-3 text-sm text-muted-foreground" role="status">正在检查分类服务…</p>
-              : !enabled && <p className="pb-3 text-sm text-muted-foreground" role="status">分类服务未启用</p>}
-            <section className="grid gap-2 py-4">
+          <div className="grid min-w-0 rounded-[0.625rem] border border-border bg-card sm:grid-cols-2">
+            <section className="grid content-start gap-2 px-3 py-3 sm:px-4">
               <h2 className="font-semibold" id="classification-scope-title">歌曲范围</h2>
               <div className="flex flex-wrap items-center gap-2" role="group" aria-labelledby="classification-scope-title">
                 <Button variant={!all ? 'secondary' : 'outline'} aria-pressed={!all} disabled={busy} onClick={() => { setAll(false); if (!selectedIds.length) setPicker(true) }}>选择歌曲</Button>
@@ -429,7 +432,7 @@ export function ClassificationView() {
                 </>}
               </div>
             </section>
-            <section className="grid gap-2 py-4">
+            <section className="grid content-start gap-1 border-t border-border px-3 py-3 sm:border-t-0 sm:border-l sm:px-4">
               <h2 className="font-semibold" id="classification-dimensions-title">分类内容</h2>
               <div className="flex flex-wrap gap-x-5" role="group" aria-labelledby="classification-dimensions-title">
                 {aiDimensions.map(dim => <Check key={dim} checked={generation.includes(dim)} disabled={busy} onChange={event => {
@@ -440,7 +443,7 @@ export function ClassificationView() {
               </div>
               {!generation.length && <p className="text-sm text-destructive" role="alert">至少选择一项分类</p>}
             </section>
-            <section className="grid gap-2 py-4">
+            <section className="grid gap-1 border-t border-border px-3 py-2.5 sm:col-span-2 sm:px-4">
               <h2 className="sr-only" id="classification-save-title">生成后自动保存</h2>
               <Check role="switch" checked={auto} disabled={busy} onChange={event => setAuto(event.target.checked)}>生成后自动保存</Check>
               <div className="flex flex-wrap gap-x-5" role="group" aria-labelledby="classification-save-title">
@@ -449,11 +452,7 @@ export function ClassificationView() {
               </div>
               {auto && !eligibleAuto.length && <p className="text-sm text-destructive" role="alert">请选择自动保存分类</p>}
             </section>
-            <footer className="flex flex-wrap items-center justify-between gap-3 py-4">
-              <div className="grid gap-1 text-sm" aria-label="当前分类模型">
-                <span>{settings?.serviceName && settings.serviceName !== settings.model ? `${settings.serviceName} · ` : ''}{settings ? settings.model || '尚未配置' : '检查中…'}</span>
-                {enabled && <span className="text-muted-foreground">间隔 {settings.intervalSeconds} 秒</span>}
-              </div>
+            <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-border px-3 py-2.5 sm:col-span-2 sm:px-4">
               {!all && !selectedIds.length && enabled
                 ? <Button disabled={busy} onClick={() => setPicker(true)}>选择歌曲</Button>
                 : <Button disabled={!canPreview} onClick={prepare}>确认分类</Button>}
@@ -461,14 +460,11 @@ export function ClassificationView() {
           </div>
         )}
         {tab === 'history' && <>
-          <header className="flex flex-wrap items-center justify-between gap-3">
-            <TaskHeading task={task} />
-            <div className="flex flex-wrap gap-2">
-              {taskId && <Button variant="ghost" onClick={() => showHistory()}>全部记录</Button>}
-              <Button variant="outline" disabled={loading} onClick={refreshHistory}>刷新</Button>
-              {!task && !openingTask && <Button onClick={() => setTab('start')}>开始新的分类</Button>}
-            </div>
-          </header>
+          <DataToolbar actions={<>
+            {taskId && <Button variant="ghost" size="sm" onClick={() => showHistory()}>全部记录</Button>}
+            <Button variant="outline" size="sm" disabled={loading} onClick={refreshHistory}>刷新</Button>
+            {!task && !openingTask && <Button size="sm" onClick={() => setTab('start')}>开始新的分类</Button>}
+          </>}><TaskHeading task={task} /></DataToolbar>
           {task ? <TaskResults task={task} enabled={enabled} tags={tags} loading={loading} busy={busy} hasResultPage={hasResultPage}
             filter={resultFilter} page={resultPage} loadedAt={loadedAt} onControl={control} onFilter={filter => selectResults(1, filter)}
             onPage={page => selectResults(page, resultFilter)} onReview={review} onRetry={retry} onEdit={id => setEditing([id])} />
@@ -488,6 +484,6 @@ export function ClassificationView() {
       {picker && <ClassificationSongPicker selectedIds={selectedIds} onClose={() => setPicker(false)} onConfirm={choose} />}
       {!!editing.length && <ClassificationEditor songIds={editing} onClose={() => setEditing([])} onChanged={onClassificationChange} />}
       {confirm && <Confirm value={confirm} onClose={() => setConfirm(null)} />}
-    </section>
+    </AdminPage>
   )
 }

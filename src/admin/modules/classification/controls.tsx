@@ -9,7 +9,6 @@ import { dimensionNames, type Dimension, type Tag } from './types'
 export const dimensions = Object.keys(dimensionNames) as Dimension[]
 export const aiDimensions = dimensions.filter(dim => dim !== 'CUSTOM')
 export const field = 'min-h-11 min-w-0 rounded-md border border-border bg-card px-3 text-sm'
-export const panel = 'sv-panel grid gap-4 rounded-xl border border-border p-4 sm:p-5'
 
 export function toggle<T>(items: T[], item: T, checked: boolean) {
   return checked ? [...new Set([...items, item])] : items.filter(value => value !== item)
@@ -40,12 +39,12 @@ export function ErrorAlert({ error, children }: { error: string; children?: Reac
   </Alert> : null
 }
 
-export function Modal({ title, description, busy = false, onClose, wide, children }: {
-  title: string; description: string; busy?: boolean; onClose: () => void; wide?: boolean; children: ReactNode
+export function Modal({ title, description, busy = false, onClose, wide, footer, children }: {
+  title: string; description: string; busy?: boolean; onClose: () => void; wide?: boolean; footer?: ReactNode; children: ReactNode
 }) {
   return <Dialog open onOpenChange={open => { if (!open && !busy) onClose() }}>
-    <DialogContent className={cn(wide && 'sm:max-w-[820px]')} showCloseButton={!busy} onPointerDownOutside={event => event.preventDefault()}>
-      <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription className="sr-only">{description}</DialogDescription></DialogHeader>
+    <DialogContent className={cn(wide && 'sm:max-w-[820px]')} showCloseButton={!busy} onPointerDownOutside={event => event.preventDefault()}
+      header={<DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription className="sr-only">{description}</DialogDescription></DialogHeader>} footer={footer}>
       {children}
     </DialogContent>
   </Dialog>
@@ -59,11 +58,10 @@ export interface Confirmation {
 }
 
 export function Confirm({ value, onClose }: { value: Confirmation; onClose: () => void }) {
-  return <Modal title={value.title} description={value.description} onClose={onClose}>
-    <p className="text-sm text-muted-foreground">{value.description}</p>
-    <div className="flex flex-wrap justify-end gap-2">
+  return <Modal title={value.title} description={value.description} onClose={onClose} footer={<>
       <Button variant="outline" onClick={onClose}>取消</Button>
-      <Button variant="outline" className="text-destructive" onClick={() => { onClose(); value.run() }}>{value.label}</Button>
-    </div>
+      <Button variant="destructive-outline" onClick={() => { onClose(); value.run() }}>{value.label}</Button>
+    </>}>
+    <p className="text-sm text-muted-foreground">{value.description}</p>
   </Modal>
 }

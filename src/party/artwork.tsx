@@ -5,13 +5,22 @@ import type { Song } from './api'
 const supportedPath = /^\/api\/v1\/(tv|party)\/library\/(songs\/[^/?#]+\/cover|artists\/[^/?#]+\/images\/(portrait|background))(\?[^#]*)?$/
 const supportedTypes = new Set(['image/jpeg', 'image/png', 'image/webp'])
 
-export function SongArtwork({ song, path, version, token, alt = '歌曲封面', fallback }: {
-  song?: Pick<Song, 'coverPath' | 'coverVersion' | 'revision'>
+function gradientIndex(seed: string) {
+  let hash = 0
+  for (let i = 0; i < seed.length; i++) {
+    hash = (hash * 31 + seed.charCodeAt(i)) | 0
+  }
+  return Math.abs(hash) % 6
+}
+
+export function SongArtwork({ song, path, version, token, alt = '歌曲封面', fallback, playing }: {
+  song?: Pick<Song, 'coverPath' | 'coverVersion' | 'revision'> & { id?: string; title?: string }
   path?: string
   version?: string
   token?: string
   alt?: string
   fallback?: string
+  playing?: boolean
 }) {
   const artworkPath = song?.coverPath ?? path
   const artworkVersion = song?.coverVersion || song?.revision || version
@@ -45,10 +54,27 @@ export function SongArtwork({ song, path, version, token, alt = '歌曲封面', 
       if (url) URL.revokeObjectURL(url)
     }
   }, [source, token])
-  if (image && image.source === source && image.token === token) {
-    return <img src={image.url} className="cover" alt={alt} onError={() => setImage(current => current === image ? undefined : current)} />
-  }
-  return <span className="cover artwork-placeholder" aria-hidden="true">
-    {fallback ? <strong className="artist-initial">{[...fallback].slice(0, 2).join('')}</strong> : <Disc3 aria-hidden="true" />}
-  </span>
+
+  const seed = song?.id || song?.title || fallback || 'singverse'
+  const gradClass = `lg-grad-${gradientIndex(seed)}`
+  const initial = fallback ? [...fallback].slice(0, 2).join('') : song?.title ? [...song.title].slice(0, 1).join('') : ''
+
+  const media = image && image.source === source && image.token === token
+    ? <img src={image.url} className="cover" alt={alt} onError={() => setImage(current => current === image ? undefined : current)} />
+    : <span className={`cover artwork-placeholder ${gradClass}`} aria-hidden="true">
+        {initial ? <strong className="artist-initial">{initial}</strong> : <Disc3 aria-hidden="true" />}
+      </span>
+
+  if (!playing) return media
+
+  return (
+    <span className="cover-box">
+      {media}
+      <span className="eq-overlay" aria-hidden="true">
+        <span className="eq-bar eq-1" />
+        <span className="eq-bar eq-2" />
+        <span className="eq-bar eq-3" />
+      </span>
+    </span>
+  )
 }

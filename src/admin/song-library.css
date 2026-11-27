@@ -1,0 +1,22 @@
+.sv-song-tag {
+  --tag-tone: var(--muted-foreground);
+  background: color-mix(in srgb, var(--tag-tone) 10%, var(--card));
+  border-color: color-mix(in srgb, var(--tag-tone) 22%, var(--card));
+  color: var(--tag-tone);
+}
+
+.sv-song-tag[data-dimension="LANGUAGE"] { --tag-tone: light-dark(#36576d, #b3d1e6); }
+.sv-song-tag[data-dimension="GENRE"] { --tag-tone: light-dark(#2d6047, #a7d5b7); }
+.sv-song-tag[data-dimension="DECADE"] { --tag-tone: light-dark(#70522a, #efcb9a); }
+.sv-song-tag[data-dimension="MOOD"] { --tag-tone: light-dark(#854758, #efb4c2); }
+.sv-song-tag[data-dimension="SCENE"] { --tag-tone: light-dark(#266160, #94d7d5); }
+.sv-song-tag[data-dimension="CUSTOM"] { --tag-tone: light-dark(#684b73, #dfb7e8); }
+
+.sv-song-tag[data-selected] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.sv-song-status[data-state="ready"] { color: light-dark(#246447, #a7d5b7); }
+.sv-song-status[data-state="review"] { color: light-dark(#8a471b, #f5c48f); }

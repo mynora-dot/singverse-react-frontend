@@ -113,9 +113,13 @@ export function RuleEditor({ options, workspace, format, disabled, workspaceConf
         if (!opener?.isConnected) return
         event.preventDefault()
         opener.focus({ preventScroll: true })
-      }}>
-      <DialogHeader><DialogTitle>{format ? id ? '编辑自定义格式' : '自定义格式' : '编辑解析规则'}</DialogTitle></DialogHeader>
-      <form onSubmit={event => { event.preventDefault(); void save() }} className="grid gap-4">
+      }} header={<DialogHeader><DialogTitle>{format ? id ? '编辑自定义格式' : '自定义格式' : '编辑解析规则'}</DialogTitle></DialogHeader>}
+      footer={<>
+        {conflict && <Button type="button" variant="outline" disabled={busy || disabled} onClick={() => { void reload() }}>{format ? '加载最新配置，保留编辑内容' : '加载最新规则库，保留编辑内容'}</Button>}
+        <Button type="button" variant="outline" disabled={busy || disabled} onClick={close}>取消</Button>
+        <Button type="submit" form="filename-rule-editor" disabled={busy || disabled || conflict}>{busy ? '保存中…' : format ? '保存格式' : '保存规则'}</Button>
+      </>}>
+      <form id="filename-rule-editor" onSubmit={event => { event.preventDefault(); void save() }} className="grid gap-4">
         <fieldset disabled={busy || disabled} className="grid min-w-0 gap-3">
           <label className="grid gap-2 text-sm">{display}名称
             <input className={inputClass} aria-label={display + '名称'} placeholder={format ? '例如：歌名_歌手' : undefined} maxLength={100} value={draft.name} onChange={event => {
@@ -134,11 +138,6 @@ export function RuleEditor({ options, workspace, format, disabled, workspaceConf
             <Button key={name} type="button" size="sm" variant="outline" onClick={() => insert(name)}>{format && title + ' '}{'{'+name+'}'}</Button>)}</div>}
           {affected.length > 0 && <Alert><AlertTitle>保存{format ? '格式' : ''}会{format ? '立即' : ''}影响 {affected.length} 个引用方案：{affected.map(item => item.name).join('、')}</AlertTitle></Alert>}
           {error && <Alert variant="destructive"><AlertTitle>{error}</AlertTitle></Alert>}
-          <footer className="flex flex-wrap justify-end gap-2">
-            {conflict && <Button type="button" variant="outline" onClick={() => { void reload() }}>{format ? '加载最新配置，保留编辑内容' : '加载最新规则库，保留编辑内容'}</Button>}
-            <Button type="button" variant="ghost" onClick={close}>取消</Button>
-            <Button type="submit" disabled={conflict}>{busy ? '保存中…' : format ? '保存格式' : '保存规则'}</Button>
-          </footer>
         </fieldset>
       </form>
     </DialogContent>

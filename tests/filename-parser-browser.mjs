@@ -277,14 +277,14 @@ try {
   await app.getByRole('heading',{name:'自定义规则'}).waitFor()
   const openSharedRule = app.getByRole('button', { name:'编辑 共享格式', exact:true })
   const ruleEditor = app.getByRole('dialog',{name:'编辑解析规则'})
-  await app.setViewportSize({ width:390, height:844 })
+  await app.setViewportSize({ width:320, height:700 })
   await openSharedRule.waitFor({ state:'attached' })
   const ruleActions = app.getByRole('row').filter({ has: openSharedRule })
   const actions = await ruleActions.evaluate(row => {
     const scroller = row.closest('table').parentElement
     const clip = scroller.getBoundingClientRect()
     return {
-      scrollLeft: scroller.scrollLeft,
+      fits: scroller.scrollWidth <= scroller.clientWidth,
       left: Math.max(0, clip.left),
       right: Math.min(innerWidth, clip.right),
       bounds: [...row.querySelectorAll('td:last-child button')].map(button => {
@@ -293,11 +293,16 @@ try {
       }),
     }
   })
-  assert.equal(actions.scrollLeft, 0)
+  assert.equal(actions.fits, true)
   assert.equal(actions.bounds.length, 3)
   for (const bounds of actions.bounds) {
     assert.ok(bounds.left >= actions.left && bounds.right <= actions.right, JSON.stringify({ bounds, actions }))
   }
+  const expression = ruleActions.locator('details')
+  await expression.locator('summary').click()
+  await expression.locator('code').waitFor()
+  assert.match((await expression.locator('code').textContent()).trim(), /\S/)
+  await openSharedRule.scrollIntoViewIfNeeded()
   const editRuleBounds = await openSharedRule.boundingBox()
   await app.mouse.click(editRuleBounds.x + editRuleBounds.width / 2, editRuleBounds.y + editRuleBounds.height / 2)
   await ruleEditor.waitFor()

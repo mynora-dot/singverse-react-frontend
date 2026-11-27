@@ -28,7 +28,10 @@ export function FormalMetadataDifferences({ document, items, onClose, onEdit }: 
   document: FormalDocument; items: DifferenceItem[]; onClose: () => void; onEdit: () => void;
 }) {
   const shared = items.filter(item => item.source_key.startsWith('SHARED:')).length
-  return <FormalDialog title="待核对的资料差异" description={formalTitle(document) + ' · ' + formalArtists(document)} visibleDescription className="sm:max-w-[740px]" onClose={onClose} outside>
+  return <FormalDialog title="待核对的资料差异" description={formalTitle(document) + ' · ' + formalArtists(document)} visibleDescription className="sm:max-w-[740px]" onClose={onClose} outside footer={<>
+    <Button variant="outline" onClick={onClose}>关闭</Button>
+    <Button onClick={onEdit}>订正正式资料</Button>
+  </>}>
     {items.length ? (
       <>
         <Badge variant="secondary">{items.length} 项待核对</Badge>
@@ -56,9 +59,5 @@ export function FormalMetadataDifferences({ document, items, onClose, onEdit }: 
         <p className="text-sm text-muted-foreground">已保留本机当前值。可前往订正资料确认采用的内容。</p>
       </>
     ) : <p className="py-8 text-center text-sm text-muted-foreground">当前没有待核对的资料差异</p>}
-    <footer className="flex flex-wrap justify-end gap-2">
-      <Button variant="outline" onClick={onClose}>关闭</Button>
-      <Button onClick={onEdit}>订正正式资料</Button>
-    </footer>
   </FormalDialog>
 }

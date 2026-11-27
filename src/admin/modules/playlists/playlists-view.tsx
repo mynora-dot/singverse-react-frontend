@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, CircleAlert, Headphones, Plus, Search, Trash2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CircleAlert, Headphones, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { useAdminNavigationBlocker } from '@/admin/navigation-blocker'
@@ -6,7 +6,8 @@ import { NumberedPages } from '@/admin/modules/classification/numbered-pages'
 import { SongCover } from '@/components/song-cover'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
+import { AdminPage, DataPanel, DataToolbar, SearchToolbar } from '@/components/admin'
+import { PageHeader } from '@/components/ui/page-header'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ApiError } from '@/lib/auth'
 import { requestId } from '@/lib/request-id'
@@ -15,7 +16,6 @@ import { maxPlaylistSongs, playlistPageSize, playlists, type Draft, type Generat
 import { PlaylistEditor, SongMetadata } from './playlist-editor'
 import { fieldClass, problem } from './presentation'
 import { PlaylistSongPicker } from './song-picker'
-import { CollectionSearchInput } from './search-input'
 
 interface EditorSession {
   id?: string
@@ -417,11 +417,8 @@ export function PlaylistsView({ searchParams = '' }: { searchParams?: string }) 
   }
 
   return (
-    <section className="grid min-w-0 gap-4" aria-label="歌单">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-end gap-3"><h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">歌单</h1><span className="pb-1 text-sm text-muted-foreground" aria-live="polite">{total} 张</span></div>
-        <Button ref={createButton} disabled={busy} onClick={event => { opener.current = event.currentTarget; showEditor() }}><Plus aria-hidden="true" />创建歌单</Button>
-      </header>
+    <AdminPage aria-label="歌单">
+      <PageHeader title="歌单" actions={<Button ref={createButton} disabled={busy} onClick={event => { opener.current = event.currentTarget; showEditor() }}><Plus aria-hidden="true" />创建歌单</Button>} />
       {readError && <Alert variant="destructive">
         <CircleAlert aria-hidden="true" />
         <AlertTitle>{readError}</AlertTitle>
@@ -431,41 +428,41 @@ export function PlaylistsView({ searchParams = '' }: { searchParams?: string }) 
         </AlertDescription>
       </Alert>}
       {!detail && pageActionError && <Alert variant="destructive"><CircleAlert aria-hidden="true" /><AlertTitle>{pageActionError}</AlertTitle></Alert>}
-      <form className="sv-panel flex flex-wrap items-center gap-2 rounded-xl border border-border p-4" onSubmit={event => {
-        event.preventDefault()
-        setFilter({ ...filter, q: query, page: 1 })
-      }}>
-        <CollectionSearchInput className="w-full sm:w-auto sm:grow" label="搜索歌单" placeholder="搜索歌单名称或简介"
-          value={query} onChange={setQuery} onClear={() => { setQuery(''); setFilter({ ...filter, q: '', page: 1 }) }} />
-        <label className="flex items-center gap-2 text-sm">排序
-          <select className={fieldClass} aria-label="歌单排序" value={filter.sort} onChange={event => setFilter({ q: query, page: 1, sort: event.target.value })}>
+      <div className="grid min-w-0 gap-2">
+        <SearchToolbar label="搜索歌单" placeholder="歌单名称或简介" clearLabel="清除搜索" maxLength={200} submitLabel="搜索 / 刷新"
+          value={query} onChange={setQuery} onClear={() => { setQuery(''); setFilter({ ...filter, q: '', page: 1 }) }}
+          onSubmit={event => { event.preventDefault(); setFilter({ ...filter, q: query, page: 1 }) }} />
+        <DataToolbar actions={<>
+          <select className={cn(fieldClass, 'min-h-9')} aria-label="歌单排序" value={filter.sort} onChange={event => setFilter({ q: query, page: 1, sort: event.target.value })}>
             <option value="UPDATED_DESC">最近更新</option><option value="NAME_ASC">名称排序</option><option value="SONGS_DESC">歌曲最多</option>
           </select>
-        </label>
-        <Button type="submit" variant="outline"><Search aria-hidden="true" />搜索 / 刷新</Button>
-      </form>
-      {loading && items.length > 0 && <p className="text-sm text-muted-foreground" role="status">正在刷新歌单…</p>}
-      {loading && !items.length ? <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4" role="status" aria-label="正在读取歌单">
-        {Array.from({ length: 4 }, (_, index) => <Card key={index} className="sv-panel gap-3 p-3"><span className="aspect-square w-full rounded-lg bg-muted motion-safe:animate-pulse" /><span className="h-4 w-3/5 rounded bg-muted motion-safe:animate-pulse" /><span className="h-3 w-2/5 rounded bg-muted motion-safe:animate-pulse" /></Card>)}
-      </div> : !items.length && !readError ? <div className="grid min-h-64 place-content-center justify-items-center gap-4 text-center">
+          <Button variant="ghost" size="icon" className="size-9" aria-label="刷新歌单" title="刷新歌单" disabled={loading} onClick={refresh}><RefreshCw aria-hidden="true" /></Button>
+        </>}>
+          <h2 className="font-semibold">歌单列表</h2><p role="status" className="text-sm text-muted-foreground">{loading ? '正在刷新歌单…' : `共 ${total} 张`}</p>
+        </DataToolbar>
+        {loading && !items.length ? <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4" role="status" aria-label="正在读取歌单">
+          {Array.from({ length: 4 }, (_, index) => <div key={index} className="grid gap-2 rounded-[0.625rem] border border-border bg-card p-2.5">
+            <span className="aspect-square w-full rounded-md bg-muted motion-safe:animate-pulse" /><span className="h-3 w-3/5 rounded bg-muted motion-safe:animate-pulse" />
+          </div>)}
+      </div> : !items.length && !readError ? <DataPanel empty={<>
         <Headphones className="size-10 text-muted-foreground" aria-hidden="true" /><h2 className="text-lg font-semibold">{filter.q ? '没有找到歌单' : '暂无歌单'}</h2>
         <Button variant="outline" disabled={busy} onClick={event => { opener.current = event.currentTarget; showEditor() }}>创建第一张歌单</Button>
-      </div> : items.length > 0 && (
-        <div className="grid grid-cols-1 gap-4 min-[440px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      </>} /> : items.length > 0 && (
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4">
           {items.map(item => (
-            <article key={item.id} className="sv-panel grid min-w-0 overflow-hidden rounded-xl border border-border">
-              <button type="button" className="grid min-w-0 gap-3 rounded-lg p-3 text-left hover:bg-muted/60" aria-label={`查看歌单 ${item.name}`}
+            <article key={item.id} className="grid min-w-0 overflow-hidden rounded-[0.625rem] border border-border bg-card">
+              <button type="button" className="grid min-w-0 gap-2 rounded-lg p-2.5 text-left hover:bg-muted/60" aria-label={`查看歌单 ${item.name}`}
                 disabled={busy} onClick={event => { opener.current = event.currentTarget; void loadPlaylist(item, false) }}>
                 <PlaylistCover item={item} />
-                <div className="grid min-w-0 gap-1 px-1">
-                  <h2 className="truncate font-semibold" title={item.name}>{item.name}</h2>
+                <div className="grid min-w-0 gap-0.5">
+                  <h2 className="truncate text-[15px] font-semibold sm:text-base" title={item.name}>{item.name}</h2>
                   <p className="text-sm text-muted-foreground">{item.count} 首可用歌曲{item.missingCount ? ` · ${item.missingCount} 首已移除` : ''}</p>
                   {item.description && <p className="truncate text-xs text-muted-foreground" title={item.description}>{item.description}</p>}
                 </div>
               </button>
               <div className="flex flex-wrap items-center justify-between gap-1 border-t border-border px-2 py-1">
-                <Button variant="ghost" size="sm" disabled={busy} onClick={event => { opener.current = event.currentTarget; void loadPlaylist(item, true) }}>编辑歌单</Button>
-                <Button variant="ghost" size="sm" className="text-destructive" disabled={busy} onClick={event => { opener.current = event.currentTarget; setRemoving(item); setRemoveError(''); setRemoveConflict(false) }}><Trash2 aria-hidden="true" />删除</Button>
+                <Button variant="ghost" size="sm" className="px-1.5 sm:px-2.5" disabled={busy} onClick={event => { opener.current = event.currentTarget; void loadPlaylist(item, true) }}>编辑歌单</Button>
+                <Button variant="ghost" size="sm" className="px-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive sm:px-2.5" disabled={busy} onClick={event => { opener.current = event.currentTarget; setRemoving(item); setRemoveError(''); setRemoveConflict(false) }}><Trash2 className="hidden sm:inline" aria-hidden="true" />删除</Button>
               </div>
             </article>
           ))}
@@ -480,17 +477,20 @@ export function PlaylistsView({ searchParams = '' }: { searchParams?: string }) 
         </nav>
       )}
 
+      </div>
+
       {detail && (
         <Dialog open onOpenChange={open => { if (!open && !busy) closeDetail() }}>
-          <DialogContent className="sm:max-w-[760px]" onCloseAutoFocus={event => editor ? event.preventDefault() : restoreFocus(event)}>
-            <DialogHeader>
+          <DialogContent className="sm:max-w-[760px]" onCloseAutoFocus={event => editor ? event.preventDefault() : restoreFocus(event)}
+            header={<DialogHeader>
               <DialogTitle>{detail.name}</DialogTitle>
               <DialogDescription className="wrap-anywhere whitespace-pre-wrap">{detail.description || '歌单详情'}</DialogDescription>
-            </DialogHeader>
+            </DialogHeader>}
+            footer={<><Button variant="outline" disabled={busy} onClick={closeDetail}>关闭</Button><Button disabled={busy} onClick={() => void loadPlaylist(detail, true)}>编辑歌单</Button></>}>
             <p className="text-sm text-muted-foreground">{detail.count} 首可用歌曲{detail.missingCount ? ` · ${detail.missingCount} 首歌曲已移除` : ''}</p>
             {actionError && <Alert variant="destructive"><CircleAlert aria-hidden="true" /><AlertTitle>{actionError}</AlertTitle></Alert>}
             {detail.songs.length > 0 ? (
-              <ol className="max-h-[55dvh] divide-y divide-border overflow-y-auto" aria-label="歌单歌曲">
+              <ol className="divide-y divide-border" aria-label="歌单歌曲">
                 {detail.songs.map(song => (
                   <li key={song.id} className="flex min-w-0 items-center gap-3 py-3">
                     <SongCover songId={song.id} title={song.title} coverVersion={song.coverVersion} fallbackOnly={!song.coverPath} />
@@ -503,10 +503,6 @@ export function PlaylistsView({ searchParams = '' }: { searchParams?: string }) 
                 ))}
               </ol>
             ) : <p className="py-8 text-center text-muted-foreground">这张歌单还没有可用歌曲</p>}
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" disabled={busy} onClick={closeDetail}>关闭</Button>
-              <Button disabled={busy} onClick={() => void loadPlaylist(detail, true)}>编辑歌单</Button>
-            </div>
           </DialogContent>
         </Dialog>
       )}
@@ -530,32 +526,25 @@ export function PlaylistsView({ searchParams = '' }: { searchParams?: string }) 
           if (!discardOpener.current?.isConnected) return
           event.preventDefault()
           discardOpener.current.focus()
-        }}>
-          <DialogHeader>
+        }}
+          header={<DialogHeader>
             <DialogTitle>{discarding === 'page' ? '有未保存的歌单' : '关闭编辑'}</DialogTitle>
             <DialogDescription>{discarding === 'page' ? '离开将放弃尚未保存的歌单编辑。' : '关闭将放弃未保存的歌单编辑。'}</DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button variant="outline" onClick={() => confirmDiscard(false)}>继续编辑</Button>
-            <Button variant="outline" className="text-destructive" onClick={() => confirmDiscard(true)}>放弃编辑</Button>
-          </div>
+          </DialogHeader>}
+          footer={<><Button variant="outline" onClick={() => confirmDiscard(false)}>继续编辑</Button><Button variant="destructive-outline" onClick={() => confirmDiscard(true)}>放弃编辑</Button></>}>
         </DialogContent>
       </Dialog>
 
       <Dialog open={!!removing} onOpenChange={open => { if (!open && !busy) setRemoving(null) }}>
-        <DialogContent showCloseButton={!busy} onCloseAutoFocus={restoreFocus} onPointerDownOutside={event => event.preventDefault()}>
-          <DialogHeader>
+        <DialogContent showCloseButton={!busy} onCloseAutoFocus={restoreFocus} onPointerDownOutside={event => event.preventDefault()}
+          header={<DialogHeader>
             <DialogTitle>删除歌单</DialogTitle>
             <DialogDescription>删除歌单“{removing?.name}”？歌曲文件和聚会队列会保留。</DialogDescription>
-          </DialogHeader>
+          </DialogHeader>}
+          footer={<><Button variant="outline" disabled={busy} onClick={() => setRemoving(null)}>保留</Button>{removeConflict && <Button variant="outline" disabled={busy} onClick={() => void reloadRemoval()}>{busy ? '正在读取歌单…' : '读取最新歌单'}</Button>}<Button variant="destructive" disabled={busy || removeConflict} onClick={() => void removePlaylist()}>{busy && !removeConflict ? '正在删除…' : '删除歌单'}</Button></>}>
           {removeError && <Alert variant="destructive"><CircleAlert aria-hidden="true" /><AlertTitle>{removeError}</AlertTitle></Alert>}
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button variant="outline" disabled={busy} onClick={() => setRemoving(null)}>保留</Button>
-            {removeConflict && <Button variant="outline" disabled={busy} onClick={() => void reloadRemoval()}>{busy ? '正在读取歌单…' : '读取最新歌单'}</Button>}
-            <Button variant="outline" className="text-destructive" disabled={busy || removeConflict} onClick={() => void removePlaylist()}>{busy && !removeConflict ? '正在删除…' : '删除歌单'}</Button>
-          </div>
         </DialogContent>
       </Dialog>
-    </section>
+    </AdminPage>
   )
 }

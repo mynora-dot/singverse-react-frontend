@@ -1,7 +1,8 @@
-import { ArrowRight, ArrowUpRight, ClipboardCheck, Clock3, Cpu, Download, FolderOpen, Headphones, LibraryBig, MessageSquare, Mic, Plus, RefreshCw, Search, WandSparkles } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, ClipboardCheck, Clock3, Cpu, Download, FolderOpen, Headphones, LibraryBig, MessageSquare, Mic, Plus, RefreshCw, WandSparkles } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { AdminPage, SearchToolbar } from '@/components/admin'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { SongCover } from '@/components/song-cover'
@@ -69,12 +70,12 @@ function Panel({ title, children, link, regionLabel, busy }: {
 }) {
   const titleId = useId()
   return (
-    <Card className="sv-panel min-w-0 gap-3 py-4" role="region" aria-labelledby={regionLabel ? undefined : titleId} aria-label={regionLabel} aria-busy={busy}>
-      <CardHeader className="flex flex-wrap items-center justify-between gap-2">
-        <CardTitle id={titleId}>{title}</CardTitle>
+    <Card className="min-w-0 gap-2.5 rounded-[0.625rem] py-3 shadow-none" role="region" aria-labelledby={regionLabel ? undefined : titleId} aria-label={regionLabel} aria-busy={busy}>
+      <CardHeader className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4">
+        <CardTitle id={titleId} className="text-base">{title}</CardTitle>
         {link && <Button asChild variant="ghost" size="sm"><Link to={link.to}>{link.text}<ArrowRight aria-hidden="true" /></Link></Button>}
       </CardHeader>
-      <CardContent className="min-w-0">{children}</CardContent>
+      <CardContent className="min-w-0 px-3 sm:px-4">{children}</CardContent>
     </Card>
   )
 }
@@ -132,8 +133,8 @@ export function OverviewView() {
   // The aggregate can finish later while carrying an older task view.
   const visibleTasks = tasks.value ?? (taskSnapshot ? { items: taskSnapshot.items, totalElements: taskSnapshot.activeTotal } : undefined)
   const todos = todosFor(data, account)
-  const primary = ['review', 'scan', 'metadata', 'classification', 'missing', 'no-source'].map(key => todos.find(item => item.key === key)).find(Boolean)
-  const secondary = todos.filter(item => item !== primary)
+  const severityRank: Record<NonNullable<Todo['level']> | 'normal', number> = { danger: 0, warn: 1, normal: 2 }
+  const orderedTodos = [...todos].sort((a, b) => severityRank[a.level ?? 'normal'] - severityRank[b.level ?? 'normal'])
   const failedSections = loading ? 0 : [library, sources, readBlock(data, 'review')].filter(item => !item).length
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
@@ -193,63 +194,98 @@ export function OverviewView() {
   }
 
   return (
-    <section className="grid min-w-0 gap-5">
+    <AdminPage className="gap-3 sm:gap-5">
       {overview.state === 'error' && (
         <Alert>
           <AlertTitle>{data ? '曲库概览更新失败，正在显示上次读取的结果' : '曲库概览暂时无法读取'}</AlertTitle>
           <AlertDescription className="flex flex-wrap items-center gap-2">{overview.error}<Button type="button" variant="ghost" size="sm" onClick={refreshOverview}>重新读取</Button></AlertDescription>
         </Alert>
       )}
-      <div className="grid gap-5 md:grid-cols-[minmax(0,2fr)_minmax(17rem,1fr)]">
-        <Card className="sv-panel min-w-0 gap-4" role="region" aria-labelledby="overview-title">
-          <CardHeader className="flex flex-wrap items-center justify-between gap-2">
-            <h1 className="text-3xl font-semibold tracking-tight" id="overview-title">曲库概览</h1>
-            <Button variant="ghost" type="button" disabled={loading} aria-label="刷新曲库概览" onClick={refresh}>
+      <div className="grid min-w-0 gap-3 md:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)]">
+        <Card className="min-w-0 gap-2.5 rounded-[0.625rem] py-3 shadow-none" role="region" aria-labelledby="overview-title">
+          <CardHeader className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4">
+            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl" id="overview-title">曲库概览</h1>
+            <Button variant="ghost" size="sm" type="button" disabled={loading} aria-label="刷新曲库概览" onClick={refresh}>
               <RefreshCw aria-hidden="true" className={loading ? 'motion-safe:animate-spin' : ''} />刷新
             </Button>
           </CardHeader>
-          <CardContent>
-            <form className="flex items-center gap-2 rounded-lg border border-border bg-background p-1 pl-3" role="search" aria-label="搜索家庭曲库" onSubmit={submitSearch}>
-              <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-              <input className="min-h-11 min-w-0 grow rounded-md px-2" aria-label="搜索家庭曲库中的歌曲或歌手" type="search" placeholder="搜索歌名、歌手" value={search} maxLength={500} onChange={event => setSearch(event.target.value)} />
-              <Button type="submit" aria-label="搜索曲库">搜索</Button>
-            </form>
-            <div className="mt-3 flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground" aria-busy={loading}>
-              {library ? <><strong className="text-foreground">{fmt(library.formalSongs)} 首歌曲</strong><span>{fmt(library.totalSongs)} 个文件，{fmt(library.formalVariants)} 个媒体版本</span></> :
+          <CardContent className="min-w-0 px-3 sm:px-4">
+            <SearchToolbar searchLabel="搜索家庭曲库" label="搜索家庭曲库中的歌曲或歌手" placeholder="歌名、歌手"
+              value={search} onChange={setSearch} maxLength={500} submitLabel="搜索曲库" onSubmit={submitSearch} />
+            <div className="mt-2 flex flex-wrap items-center gap-x-2.5 text-sm text-muted-foreground" aria-busy={loading}>
+              {library ? <><strong className="text-foreground">{fmt(library.formalSongs)} 首歌曲</strong><span>快速检索家庭曲库</span></> :
                 <span role={loading ? 'status' : undefined}>{loading ? '正在读取曲库…' : '歌曲数量读取失败'}</span>}
               {sources && <Button asChild variant="ghost" size="sm" className="ml-auto"><Link to="/library/media">{fmt(sources.total)} 个媒体来源<ArrowRight aria-hidden="true" /></Link></Button>}
             </div>
           </CardContent>
         </Card>
-        <section className="relative isolate grid content-center justify-items-start gap-3 overflow-hidden rounded-xl bg-[#233047] p-6 text-white" aria-labelledby="overview-family-title">
-          <div aria-hidden="true" className="absolute -right-12 -bottom-16 -z-10 size-64 rounded-full border-[32px] border-[#303f59] outline-8 outline-[#27354b]" />
-          <Mic className="size-5 text-[#b9d0ff]" aria-hidden="true" />
-          <h2 className="text-xl font-semibold" id="overview-family-title">客厅点歌</h2>
-          <Button asChild variant="secondary"><a href="/party/" target="_blank" rel="noopener">打开亲友点歌<ArrowUpRight aria-hidden="true" /></a></Button>
+        <section className="flex min-w-0 flex-wrap items-center justify-between gap-2.5 rounded-[0.625rem] border border-primary/20 bg-gradient-to-br from-secondary/75 via-card to-card p-3 md:grid md:content-center md:justify-items-start md:p-4" aria-labelledby="overview-family-title">
+          <div className="grid gap-0.5">
+            <h2 className="flex items-center gap-2 font-semibold sm:text-lg" id="overview-family-title"><Mic className="size-4 text-primary" aria-hidden="true" />客厅点歌</h2>
+            <p className="text-xs text-muted-foreground">电视大屏与手机扫码点播入口</p>
+          </div>
+          <Button asChild variant="outline" size="sm"><a href="/party/" target="_blank" rel="noopener">打开亲友点歌<ArrowUpRight aria-hidden="true" /></a></Button>
         </section>
       </div>
-      <nav aria-labelledby="overview-shortcuts" className="grid gap-3">
-        <h2 className="text-lg font-semibold" id="overview-shortcuts">常用功能</h2>
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+      <div className="grid grid-cols-2 overflow-hidden rounded-[0.625rem] border border-border bg-card sm:grid-cols-4" aria-label="曲库核心指标">
+        <div className="grid min-w-0 gap-0.5 border-border px-3 py-2.5 even:border-l [&:nth-child(n+3)]:border-t sm:border-t-0 sm:[&:nth-child(n+3)]:border-t-0 sm:[&:nth-child(n+2)]:border-l">
+          <span className="text-xs text-muted-foreground">正式歌曲</span>
+          <strong className="text-xl font-semibold tabular-nums sm:text-2xl">{library ? fmt(library.formalSongs) : loading ? '…' : '—'}</strong>
+          <span className="text-xs text-muted-foreground">{library ? `${fmt(library.formalVariants)} 个媒体版本` : '曲库统计'}</span>
+        </div>
+        <div className="grid min-w-0 gap-0.5 border-border px-3 py-2.5 even:border-l [&:nth-child(n+3)]:border-t sm:border-t-0 sm:[&:nth-child(n+3)]:border-t-0 sm:[&:nth-child(n+2)]:border-l">
+          <span className="text-xs text-muted-foreground">媒体文件</span>
+          <strong className="text-xl font-semibold tabular-nums sm:text-2xl">{library ? fmt(library.totalSongs) : loading ? '…' : '—'}</strong>
+          <span className="text-xs text-muted-foreground">{sources ? `${fmt(sources.total)} 个媒体来源` : '媒体来源'}</span>
+        </div>
+        <div className="grid min-w-0 gap-0.5 border-border px-3 py-2.5 even:border-l [&:nth-child(n+3)]:border-t sm:border-t-0 sm:[&:nth-child(n+3)]:border-t-0 sm:[&:nth-child(n+2)]:border-l">
+          <span className="text-xs text-muted-foreground">待处理事项</span>
+          <strong className="text-xl font-semibold tabular-nums sm:text-2xl">{loading && !data ? '…' : fmt(orderedTodos.length)}</strong>
+          <span className="text-xs text-muted-foreground">{orderedTodos.length ? '建议优先核对' : '当前无待办'}</span>
+        </div>
+        <div className="grid min-w-0 gap-0.5 border-border px-3 py-2.5 even:border-l [&:nth-child(n+3)]:border-t sm:border-t-0 sm:[&:nth-child(n+3)]:border-t-0 sm:[&:nth-child(n+2)]:border-l">
+          <span className="text-xs text-muted-foreground">近 30 天点播</span>
+          <strong className="text-xl font-semibold tabular-nums sm:text-2xl">{playback ? fmt(playback.totalPlays) : loading ? '…' : '—'}</strong>
+          <span className="text-xs text-muted-foreground">客厅与管理端播放</span>
+        </div>
+      </div>
+      <nav aria-labelledby="overview-shortcuts" className="grid gap-2">
+        <h2 className="font-semibold" id="overview-shortcuts">常用功能</h2>
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
           {shortcuts.map(({ title, detail, to, icon: Icon }) => (
-            <Link key={to} to={to} className="flex min-w-0 items-center gap-3 rounded-lg border border-border bg-card px-3 py-3 hover:border-primary">
-              <span className="grid size-10 shrink-0 place-items-center rounded-md bg-secondary text-primary"><Icon className="size-5" aria-hidden="true" /></span>
-              <span className="grid min-w-0 gap-1"><strong className="text-sm wrap-anywhere">{title}</strong><small className="text-xs text-muted-foreground wrap-anywhere">{detail}</small></span>
+            <Link key={to} to={to} className="flex min-w-0 items-center gap-1.5 rounded-[0.625rem] border border-border bg-card px-2 py-2 hover:border-primary sm:gap-2 sm:px-3">
+              <span className="grid size-6 shrink-0 place-items-center rounded-md bg-secondary text-primary sm:size-8"><Icon className="size-4 sm:size-5" aria-hidden="true" /></span>
+              <span className="grid min-w-0 gap-1"><strong className="text-sm wrap-anywhere">{title}</strong><small className="text-[11px] text-muted-foreground wrap-anywhere sm:text-xs">{detail}</small></span>
             </Link>
           ))}
         </div>
       </nav>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(17rem,20rem)]">
-        <div className="grid content-start gap-5">
-          {(primary || loading || failedSections > 0) && (
-            <section className="sv-panel flex flex-wrap items-center gap-3 rounded-xl border border-border border-l-4 border-l-primary p-4" aria-labelledby="overview-review-title">
-              <span className="grid size-10 shrink-0 place-items-center rounded-md bg-secondary text-primary"><ClipboardCheck className="size-5" aria-hidden="true" /></span>
-              <div className="min-w-0 grow"><h2 className="font-semibold" id="overview-review-title">{primary?.title ?? (loading ? '正在读取曲库待办…' : '待办状态暂时无法读取')}</h2>
-                {primary?.detail && <p className="text-sm text-muted-foreground wrap-anywhere">{primary.detail}</p>}</div>
-              {primary ? todoAction(primary, true) :
-                !loading && <Button type="button" variant="outline" onClick={refresh}>重新读取</Button>}
-            </section>
+      <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(17rem,20rem)]">
+        <div className="grid min-w-0 content-start gap-3">
+          {(orderedTodos.length > 0 || loading || failedSections > 0) && (
+            <Panel title="待办事项">
+              {loading && !orderedTodos.length && <p role="status" className="text-sm text-muted-foreground">正在读取曲库待办…</p>}
+              {!loading && !orderedTodos.length && failedSections > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/60 px-3 py-2">
+                  <div className="flex items-center gap-2.5">
+                    <ClipboardCheck className="size-5 text-primary" aria-hidden="true" />
+                    <h3 className="font-semibold">待办状态暂时无法读取</h3>
+                  </div>
+                  <Button type="button" variant="outline" size="sm" onClick={refresh}>重新读取</Button>
+                </div>
+              )}
+              {orderedTodos.length > 0 && (
+                <ul className="divide-y divide-border">{orderedTodos.map((todo, index) => (
+                  <li key={todo.key} className="flex flex-wrap items-center gap-3 py-2.5 first:pt-0 last:pb-0">
+                    <span className={`size-2 shrink-0 rounded-full ${todo.level === 'danger' ? 'bg-destructive' : todo.level === 'warn' ? 'bg-warning' : 'bg-primary'}`} aria-hidden="true" />
+                    <div className="min-w-0 grow"><strong className="text-sm">{todo.title}</strong>{todo.detail && <p className="text-sm text-muted-foreground wrap-anywhere">{todo.detail}</p>}</div>
+                    {todoAction(todo, index === 0)}
+                  </li>
+                ))}</ul>
+              )}
+              {failedSections > 0 && <div role="alert" className="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">有 {failedSections} 项状态读取失败，待办可能不完整。<Button type="button" variant="ghost" size="sm" onClick={refresh}>重新读取</Button></div>}
+            </Panel>
           )}
           <Panel title="最近入库" link={{ to: '/library/songs?lens=songs', text: '打开曲库' }} busy={loading}>
             {recent === undefined && loading && <div className="grid grid-cols-3 gap-3 sm:grid-cols-6" role="status" aria-label="正在读取最近入库">
@@ -269,19 +305,9 @@ export function OverviewView() {
               })}
             </div>}
           </Panel>
-          {(secondary.length > 0 || failedSections > 0) && <Panel title="待办事项">
-            <ul className="divide-y divide-border">{secondary.map(todo => (
-              <li key={todo.key} className="flex flex-wrap items-center gap-3 py-2">
-                <span className={`size-2 shrink-0 rounded-full ${todo.level === 'danger' ? 'bg-destructive' : todo.level === 'warn' ? 'bg-amber-500' : 'bg-primary'}`} aria-hidden="true" />
-                <div className="min-w-0 grow"><strong className="text-sm">{todo.title}</strong>{todo.detail && <p className="text-sm text-muted-foreground">{todo.detail}</p>}</div>
-                {todoAction(todo, false)}
-              </li>
-            ))}</ul>
-            {failedSections > 0 && <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">有 {failedSections} 项状态读取失败，待办可能不完整。<Button type="button" variant="ghost" size="sm" onClick={refresh}>重新读取</Button></div>}
-          </Panel>}
           {!!playlists?.length && <Panel title="共享歌单" link={{ to: '/library/playlists', text: '全部歌单' }}>
             <div className="grid gap-2 md:grid-cols-2">{playlists.map(list => (
-              <Link to="/library/playlists" key={list.id} className="flex min-w-0 items-center gap-3 rounded-lg border border-border bg-muted p-3 hover:border-primary">
+              <Link to="/library/playlists" key={list.id} className="flex min-w-0 items-center gap-2 rounded-md px-2 py-2 hover:bg-muted/40">
                 <LibraryBig className="size-5 shrink-0 text-primary" aria-hidden="true" />
                 <div className="min-w-0 grow"><strong className="block text-sm wrap-anywhere">{list.name}</strong><small className="text-muted-foreground">{fmt(list.count)} 首歌曲</small></div>
                 <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
@@ -289,7 +315,7 @@ export function OverviewView() {
             ))}</div>
           </Panel>}
         </div>
-        <aside className="grid content-start gap-5" aria-label="任务与服务状态">
+        <aside className="grid min-w-0 content-start gap-3" aria-label="任务与服务状态">
           <Panel title="运行任务" link={{ to: '/system/tasks', text: '全部任务' }}>
             <div aria-label="进行中的后台任务" aria-busy={tasks.state === 'loading'} className="grid gap-2">
               {tasks.state === 'loading' && !visibleTasks && <p role="status" className="text-sm text-muted-foreground">正在读取任务…</p>}
@@ -297,7 +323,7 @@ export function OverviewView() {
               {tasks.state !== 'error' && visibleTasks?.totalElements === 0 && <p className="text-sm text-muted-foreground">暂无运行任务</p>}
               {!!visibleTasks?.totalElements && <p className="text-sm text-muted-foreground">{fmt(visibleTasks.totalElements)} 项进行中</p>}
               {visibleTasks?.items.slice(0, 3).map(task => (
-                <Link key={task.id} to={`/system/tasks/${encodeURIComponent(task.id)}`} className="flex min-w-0 items-center gap-2 rounded-md border border-border p-3 hover:border-primary">
+                <Link key={task.id} to={`/system/tasks/${encodeURIComponent(task.id)}`} className="flex min-w-0 items-center gap-2 rounded-md px-2 py-2 hover:bg-muted/40">
                   <span className="size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
                   <span className="grid min-w-0 grow gap-1"><strong className="text-sm wrap-anywhere">{task.name}</strong>
                     <small className="text-xs text-muted-foreground">{statusNames[task.status] ?? task.status}，{progressText(task)}</small></span>
@@ -310,8 +336,8 @@ export function OverviewView() {
             <div className="grid gap-2">
               {readiness ? (
                 <>
-                  <Button asChild variant="outline" className="justify-start"><Link to="/system/compute"><Cpu aria-hidden="true" />{readiness.compute.configured ? `计算节点 ${readiness.compute.mode || '已配置'}` : '计算节点未配置，去设置'}</Link></Button>
-                  <Button asChild variant="outline" className="justify-start"><Link to="/system/ai"><MessageSquare aria-hidden="true" />{readiness.ai.configured ? `AI 已启用 ${readiness.ai.enabledFeatures.length} 项能力` : 'AI 未配置，去设置'}</Link></Button>
+                  <Button asChild variant="ghost" size="sm" className="justify-between"><Link to="/system/compute"><span className="flex items-center gap-2"><Cpu className="size-4" aria-hidden="true" />{readiness.compute.configured ? `计算节点 ${readiness.compute.mode || '已配置'}` : '计算节点未配置，去设置'}</span><span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${readiness.compute.configured ? 'bg-success' : 'bg-warning'}`} /></Link></Button>
+                  <Button asChild variant="ghost" size="sm" className="justify-between"><Link to="/system/ai"><span className="flex items-center gap-2"><MessageSquare className="size-4" aria-hidden="true" />{readiness.ai.configured ? `AI 已启用 ${readiness.ai.enabledFeatures.length} 项能力` : 'AI 未配置，去设置'}</span><span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${readiness.ai.configured ? 'bg-success' : 'bg-warning'}`} /></Link></Button>
                 </>
               ) : <p className="text-sm text-muted-foreground" role={loading ? 'status' : undefined}>{loading ? '正在读取服务状态…' : '节点与 AI 状态读取失败'}</p>}
               {playback && <Button asChild variant="ghost" className="justify-start"><Link to="/library/playback-history"><Clock3 aria-hidden="true" />近 30 天 {fmt(playback.totalPlays)} 次播放</Link></Button>}
@@ -319,6 +345,6 @@ export function OverviewView() {
           </Panel>
         </aside>
       </div>
-    </section>
+    </AdminPage>
   )
 }

@@ -1,8 +1,10 @@
-import { ChevronDown, RefreshCw, Search } from 'lucide-react'
+import { ChevronDown, RefreshCw, Settings2 } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useBlocker, useLocation } from 'react-router'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
+import { AdminPage, DataPanel, DataToolbar, SearchToolbar } from '@/components/admin'
+import { PageHeader } from '@/components/ui/page-header'
+import { cn } from '@/lib/utils'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ApiError } from '@/lib/auth'
 import { songCache, type CacheEntry, type CachePage, type CachePin, type CachePins, type CacheSettings, type CleanupRequest } from './api'
@@ -12,13 +14,13 @@ import { bytes, deletionBlocked, format, gib, jobFailure, jobStates, pageSize, p
 
 interface Draft { capacity: string; policy: 'HYBRID' | 'MANUAL'; high: string; low: string }
 interface Editor { settings: CacheSettings; draft: Draft; conflict: boolean }
-type GuardText = { title: string; description: string; confirm: string; cancel?: string; recent?: CacheEntry }
+type GuardText = { title: string; description: string; confirm: string; cancel?: string; recent?: CacheEntry; destructive?: boolean }
 type Guard = GuardText & ({ action: () => void } | { cleanup: CleanupRequest })
 type Tab = 'cache' | 'pins'
 const toGiB = (value: string) => Math.round(Number(value) * gib)
 const message = (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback
 const errorClass = 'text-sm text-destructive wrap-anywhere'
-const panelTitle = 'text-lg font-semibold'
+const panelTitle = 'font-semibold'
 const discardMessage = '放弃尚未保存的缓存容量、策略和水位修改？'
 function editorOf(settings: CacheSettings): Editor {
   return { settings, conflict: false, draft: { capacity: String(settings.maxBytes / gib), policy: policyValue(settings.policy), high: String(settings.highWatermarkPercent ?? 90), low: String(settings.lowWatermarkPercent ?? 75) } }
@@ -44,15 +46,18 @@ function ActionDialog({ guard, close, confirm }: { guard: GuardText; close: () =
         event.preventDefault()
         target.focus({ preventScroll: true })
       }
-    }}>
-      <DialogHeader><DialogTitle>{guard.title}</DialogTitle><DialogDescription>{guard.description}</DialogDescription></DialogHeader>
+    }}
+      header={<DialogHeader><DialogTitle>{guard.title}</DialogTitle><DialogDescription>{guard.description}</DialogDescription></DialogHeader>}
+      footer={<>
+        <Button type="button" variant="outline" onClick={close}>{guard.cancel ?? '保留'}</Button>
+        <Button type="button" variant={guard.destructive ? 'destructive' : 'default'} disabled={!!guard.recent && !accepted} onClick={confirm}>{guard.confirm}</Button>
+      </>}>
       {guard.recent && (
         <>
           <div className="rounded-md bg-muted p-3 text-sm wrap-anywhere"><strong>{guard.recent.title || '未命名歌曲'}</strong><p>{guard.recent.artist || guard.recent.songId}</p><p className={muted}>{format(guard.recent)} / {bytes(guard.recent.bytes)}</p></div>
           <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-primary" checked={accepted} onChange={event => setAccepted(event.target.checked)} />我确认覆盖近期播放保护，只删除这一份缓存</label>
         </>
       )}
-      <div className={flex + ' justify-end'}><Button type="button" variant="outline" onClick={close}>{guard.cancel ?? '保留'}</Button><Button type="button" disabled={!!guard.recent && !accepted} onClick={confirm}>{guard.confirm}</Button></div>
     </DialogContent>
   </Dialog>
 }
@@ -61,9 +66,9 @@ function CleanupStatus({ cleanup }: { cleanup: ReturnType<typeof useCleanupJob> 
   if (!job && !error && !restoring) return null
   const active = running(job)
   const hasWatermarkTarget = !job?.mode || job.mode === 'POLICY'
-  return <Card aria-label="缓存清理任务" className="sv-panel py-4"><CardContent className="grid gap-3">
+  return <section aria-label="缓存清理任务" className="grid min-w-0 gap-2 rounded-[0.625rem] border border-border bg-card px-3 py-2.5 sm:px-4">
     <div className={flex + ' justify-between'}><div role="status"><h2 className={panelTitle}>{job ? jobStates[job.state] || job.state : '读取清理任务'}</h2>{job && <p className={muted}>已清理 {job.removed} 份缓存，释放 {bytes(job.freedBytes)}，跳过 {job.skipped} 份，失败 {job.failed} 份。</p>}</div>
-      {job && <div className={flex}>{active && <Button type="button" variant="outline" disabled={busy || job.state === 'CANCELLING'} onClick={cancel}>取消清理</Button>}<Button type="button" variant="ghost" aria-expanded={details} aria-controls="cache-job-details" onClick={() => setDetails(!details)}>任务详情<ChevronDown aria-hidden="true" /></Button></div>}
+      {job && <div className={flex}>{active && <Button type="button" variant="destructive-outline" size="sm" disabled={busy || job.state === 'CANCELLING'} onClick={cancel}>取消清理</Button>}<Button type="button" variant="ghost" size="sm" aria-expanded={details} aria-controls="cache-job-details" onClick={() => setDetails(!details)}>任务详情<ChevronDown aria-hidden="true" /></Button></div>}
     </div>
     {error && <div role="alert" className={flex + ' ' + errorClass}>{error}<Button type="button" variant="outline" size="sm" onClick={() => void poll()}>重试读取进度</Button></div>}
     {job?.spaceInsufficient && <p role="alert" className={errorClass}>清理后空间仍不足，还需 {bytes(job.shortfallBytes)}。</p>}
@@ -73,7 +78,7 @@ function CleanupStatus({ cleanup }: { cleanup: ReturnType<typeof useCleanupJob> 
       {!!Object.keys(job.skippedByReason ?? {}).length && <ul className="list-disc pl-5">{Object.entries(job.skippedByReason).map(([reason, count]) => <li key={reason}>{reasons[reason] || reason}：{count} 份</li>)}</ul>}
       {!!job.errors?.length && <ul className="list-disc pl-5 text-destructive">{job.errors.map((item, index) => <li key={index}>{jobFailure(item)}</li>)}</ul>}
     </div>}
-  </CardContent></Card>
+  </section>
 }
 
 export function SongCacheView() {
@@ -248,16 +253,16 @@ export function SongCacheView() {
     const low = result.settings.lowWatermarkPercent ?? 75
     const target = result.settings.maxBytes * low / 100
     setGuard(mode === 'CLEAR'
-      ? { title: '清理缓存', description: '清理所有未受保护的歌曲缓存，不受低水位目标限制？固定、近 24 小时实际播放、正在播放或下载的条目会跳过，原始歌曲和离线兼容版本会保留。', confirm: '开始清理', cleanup: { mode } }
-      : { title: '按策略回收', description: `按当前混合评分回收到低水位 ${low}%（${bytes(target)}）？${result.usageBytes <= target ? ' 当前占用已低于目标，本次无需删除缓存。' : ''}固定、近期播放和使用中的数据受保护，可能无法达到目标。`, confirm: '开始回收', cleanup: { mode } })
+      ? { title: '清理缓存', description: '清理所有未受保护的歌曲缓存，不受低水位目标限制？固定、近 24 小时实际播放、正在播放或下载的条目会跳过，原始歌曲和离线兼容版本会保留。', confirm: '开始清理', destructive: true, cleanup: { mode } }
+      : { title: '按策略回收', description: `按当前混合评分回收到低水位 ${low}%（${bytes(target)}）？${result.usageBytes <= target ? ' 当前占用已低于目标，本次无需删除缓存。' : ''}固定、近期播放和使用中的数据受保护，可能无法达到目标。`, confirm: '开始回收', destructive: true, cleanup: { mode } })
   }
   function remove(entry: CacheEntry) {
     if (deletionBlocked(entry) || busy || runningJob || loading || listError || cleanup.restoring || statisticsPending) return
     const title = entry.title || '未命名歌曲'
     if (entry.protectionReasons?.includes('RECENT_PLAY')) {
-      setGuard({ title: '覆盖近期保护并删除？', description: '这份缓存近 24 小时内播放过。原始歌曲与离线兼容版本会保留。', confirm: '覆盖保护并删除', cancel: '保留缓存', recent: entry, cleanup: { mode: 'DELETE', entryId: entry.id, confirmRecent: true } })
+      setGuard({ title: '覆盖近期保护并删除？', description: '这份缓存近 24 小时内播放过。原始歌曲与离线兼容版本会保留。', confirm: '覆盖保护并删除', destructive: true, cancel: '保留缓存', recent: entry, cleanup: { mode: 'DELETE', entryId: entry.id, confirmRecent: true } })
     } else {
-      setGuard({ title: `删除“${title}”的缓存`, description: entry.target.mode === 'ORIGINAL' ? '删除原片缓存副本？WebDAV 源文件会保留，下次播放将按需重新读取。' : '删除这份兼容缓存？原始歌曲会保留，下次需要时将重新生成。', confirm: '删除缓存', cleanup: { mode: 'DELETE', entryId: entry.id } })
+      setGuard({ title: `删除“${title}”的缓存`, description: entry.target.mode === 'ORIGINAL' ? '删除原片缓存副本？WebDAV 源文件会保留，下次播放将按需重新读取。' : '删除这份兼容缓存？原始歌曲会保留，下次需要时将重新生成。', confirm: '删除缓存', destructive: true, cleanup: { mode: 'DELETE', entryId: entry.id } })
     }
   }
   function togglePin(value: CacheEntry | CachePin) {
@@ -279,26 +284,38 @@ export function SongCacheView() {
     })
   }
 
-  return <section className="grid min-w-0 gap-4">
-    <h1 className="text-3xl font-semibold">存储与缓存</h1>
+  return <AdminPage className="gap-2 sm:gap-2.5">
+    <PageHeader title="存储与缓存" actions={result && <Button type="button" variant="outline" size="sm" disabled={busy || loading} aria-label="刷新列表" onClick={() => reload()}><RefreshCw aria-hidden="true" />刷新</Button>} />
     {error && <p role="alert" className={errorClass}>{error}</p>}{notice && <p className={muted} role="status">{notice}</p>}
     {listError && <p role="alert" className={errorClass}>{listError}</p>}
-    {!result ? loading ? <p role="status" className={muted}>正在读取缓存…</p> : <Card className="items-center py-8"><h2 className={panelTitle}>暂时无法读取歌曲缓存</h2><Button type="button" variant="outline" onClick={() => reload()}>重试</Button></Card> : (
-        <Card className="sv-panel py-4">
-          <CardContent className="grid gap-4 sm:grid-cols-2">
-            <section aria-labelledby="cache-storage-title" className="grid gap-2">
-              <header className={flex + ' justify-between'}><h2 id="cache-storage-title" className={panelTitle}>缓存占用</h2><Button type="button" variant="ghost" size="icon" disabled={busy || loading} aria-label="刷新列表" onClick={() => reload()}><RefreshCw aria-hidden="true" /></Button></header>
-              <div className={flex}><strong className="text-2xl tabular-nums" role={usagePending ? 'status' : undefined}>{usagePending ? '正在计算…' : bytes(result.usageBytes)}</strong><span className={muted}>/ {bytes(result.settings.maxBytes)}</span></div>
-              <progress className="h-2 w-full accent-primary" value={usagePending ? undefined : Math.min(100, ratio)} max={100} aria-label="缓存容量使用比例" />
-              <div className={flex + ' text-sm text-muted-foreground'}>{!usagePending && result.settings.maxBytes > 0 && <span>已用 {ratio.toLocaleString('zh-CN', { maximumFractionDigits: 2 })}%</span>}{!usagePending && <span>剩余 {bytes(remaining)}</span>}{(result.reservedBytes ?? 0) > 0 && <span>预留 {bytes(result.reservedBytes!)}</span>}</div>
+    {!result ? <DataPanel loading={loading} loadingLabel="正在读取缓存…" empty={<><h2 className={panelTitle}>暂时无法读取歌曲缓存</h2><Button type="button" variant="outline" onClick={() => reload()}>重试</Button></>} /> : (
+        <div className="grid min-w-0 grid-cols-2 divide-x divide-border overflow-hidden rounded-[0.625rem] border border-border bg-card">
+            <section aria-labelledby="cache-storage-title" className="grid min-w-0 content-center gap-1 px-3 py-1.5 sm:px-4">
+              <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
+                <h2 id="cache-storage-title" className="text-sm font-semibold">缓存占用</h2>
+                <div className="flex flex-wrap items-baseline gap-x-1.5"><strong className="text-sm font-semibold tabular-nums sm:text-base" role={usagePending ? 'status' : undefined}>{usagePending ? '正在计算…' : bytes(result.usageBytes)}</strong><span className="text-xs text-muted-foreground">/ {bytes(result.settings.maxBytes)}</span></div>
+              </div>
+              <div className="grid min-w-0 gap-1 lg:flex lg:items-center lg:gap-2.5">
+                <progress className="h-1.5 w-full min-w-0 accent-primary lg:max-w-48" value={usagePending ? undefined : Math.min(100, ratio)} max={100} aria-label="缓存容量使用比例" />
+                <div className="flex flex-wrap gap-x-2 text-xs text-muted-foreground lg:shrink-0">{!usagePending && result.settings.maxBytes > 0 && <span>已用 {ratio.toLocaleString('zh-CN', { maximumFractionDigits: 2 })}%</span>}{!usagePending && <span>剩余 {bytes(remaining)}</span>}{(result.reservedBytes ?? 0) > 0 && <span>预留 {bytes(result.reservedBytes!)}</span>}</div>
+              </div>
             </section>
-            <section aria-labelledby="cache-policy-title" className="grid content-start gap-2 border-t border-border pt-3 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-4">
-              <header className={flex + ' justify-between'}><h2 id="cache-policy-title" className={panelTitle}>回收策略</h2><Button type="button" variant="ghost" disabled={busy} aria-expanded={settingsExpanded} aria-controls="cache-settings" onClick={toggleSettings}>缓存设置<ChevronDown aria-hidden="true" /></Button></header>
-              <p className={muted}>{policyLabel(result.settings.policy)}</p>
-              <div className={flex}><Button type="button" disabled={cleanupDisabled || !!policyDisabled} title={policyDisabled || undefined} onClick={() => clear('POLICY')}>按策略回收</Button><Button type="button" variant="outline" className="text-destructive" disabled={cleanupDisabled} onClick={() => clear('CLEAR')}>清理缓存</Button></div>
+            <section aria-labelledby="cache-policy-title" className="flex min-w-0 flex-wrap content-center items-center justify-between gap-x-2 gap-y-0.5 px-3 py-1.5 sm:px-4">
+              <header className="flex min-w-0 flex-wrap items-center gap-x-1.5">
+                <h2 id="cache-policy-title" className="text-sm font-semibold">回收策略</h2>
+                <p className="text-xs text-muted-foreground">{policyLabel(result.settings.policy)}</p>
+                <Button type="button" variant="ghost" size="sm" className="h-8 px-1 text-xs [@media(pointer:coarse)]:h-8 lg:px-2" disabled={busy}
+                  aria-label="缓存设置" title="缓存设置" aria-expanded={settingsExpanded} aria-controls="cache-settings" onClick={toggleSettings}>
+                  <Settings2 className="size-4" aria-hidden="true" /><span className="hidden md:inline">缓存设置</span>
+                </Button>
+              </header>
+              <div className="flex min-w-0 flex-wrap items-center gap-1">
+                <Button type="button" size="sm" className="h-8 px-1.5 text-xs [@media(pointer:coarse)]:h-8 sm:px-2 sm:text-sm" disabled={cleanupDisabled || !!policyDisabled} title={policyDisabled || undefined} onClick={() => clear('POLICY')}>按策略回收</Button>
+                <Button type="button" variant="destructive-outline" size="sm" className="h-8 px-1.5 text-xs [@media(pointer:coarse)]:h-8 sm:px-2 sm:text-sm" disabled={cleanupDisabled} onClick={() => clear('CLEAR')}>清理缓存</Button>
+              </div>
               {!usagePending && statisticsPending && <p className={muted} role="status">正在准备播放评分统计…</p>}
             </section>
-            {draft && <form id="cache-settings" aria-label="缓存设置" hidden={!settingsExpanded} className="space-y-3 border-t border-border pt-4 sm:col-span-2" noValidate onSubmit={event => { event.preventDefault(); save() }}>
+            {draft && <form id="cache-settings" aria-label="缓存设置" hidden={!settingsExpanded} className="col-span-2 min-w-0 space-y-3 border-t border-border p-3 sm:p-4" noValidate onSubmit={event => { event.preventDefault(); save() }}>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <label className="grid gap-2 text-sm">容量上限（GiB）<input id="cache-capacity" className={input} type="number" min={.0625} max={1048576} step="any" required disabled={busy || loading} value={draft.capacity} aria-invalid={dirty && capacityInvalid} aria-describedby={dirty && capacityInvalid ? 'cache-settings-validation' : undefined} onChange={event => changeDraft({ capacity: event.target.value })} /></label>
                 <label className="grid gap-2 text-sm">回收策略<select id="cache-policy-select" className={input} disabled={busy || loading} value={draft.policy} onChange={event => changeDraft({ policy: policyValue(event.target.value) })}>{Object.entries(policies).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
@@ -308,39 +325,57 @@ export function SongCacheView() {
               {dirty && validation && <p id="cache-settings-validation" className={errorClass} role="alert">{validation}</p>}
               <div className={flex + ' justify-end'}><Button type="button" variant="outline" disabled={busy || loading} onClick={() => discard(() => reload(true))}>重新读取设置</Button>{dirty && <Button type="button" variant="outline" disabled={busy || loading} onClick={() => discard(resetDraft)}>放弃修改</Button>}<Button type="submit" disabled={busy || loading || runningJob || !dirty || !!validation || editor?.conflict}>保存设置</Button></div>
             </form>}
-          </CardContent>
-        </Card>
+        </div>
     )}
     <CleanupStatus cleanup={cleanup} />
     {result && (
-        <Card className="sv-panel py-4" aria-label="缓存管理"><CardContent className="grid min-w-0 gap-3">
-          <div className={flex + ' justify-between'}>
-            <div className={flex} role="tablist" aria-label="缓存管理视图" onKeyDown={tabsKeydown}>
-              <Button ref={cacheTab} type="button" role="tab" id="cache-list-tab" aria-label="缓存明细" aria-selected={tab === 'cache'} aria-controls="cache-list-panel" aria-describedby="cache-list-count" tabIndex={tab === 'cache' ? 0 : -1} variant={tab === 'cache' ? 'secondary' : 'ghost'} onClick={() => changeView('cache')}>缓存明细 <small id="cache-list-count">{result.totalElements} 份</small></Button>
-              <Button ref={pinsTab} type="button" role="tab" id="cache-pins-tab" aria-label="固定歌曲" aria-selected={tab === 'pins'} aria-controls="cache-pins-panel" aria-describedby={pins ? 'cache-pins-count' : undefined} tabIndex={tab === 'pins' ? 0 : -1} variant={tab === 'pins' ? 'secondary' : 'ghost'} onClick={() => changeView('pins')}>固定歌曲 {pins && <small id="cache-pins-count">{pins.totalElements} 首</small>}</Button>
+        <section className="grid min-w-0 gap-2.5" aria-label="缓存管理">
+          <DataToolbar className="border-b border-border">
+            <div className="flex flex-wrap items-center gap-3" role="tablist" aria-label="缓存管理视图" onKeyDown={tabsKeydown}>
+              <Button ref={cacheTab} type="button" role="tab" id="cache-list-tab" aria-label="缓存明细" aria-selected={tab === 'cache'} aria-controls="cache-list-panel" aria-describedby="cache-list-count" tabIndex={tab === 'cache' ? 0 : -1}
+                variant="ghost" size="sm" className="h-9 rounded-none border-b-2 border-transparent px-1.5 text-sm aria-selected:border-primary aria-selected:text-primary" onClick={() => changeView('cache')}>
+                缓存明细<small id="cache-list-count" className="ml-1 text-muted-foreground">{result.totalElements} 份</small>
+              </Button>
+              <Button ref={pinsTab} type="button" role="tab" id="cache-pins-tab" aria-label="固定歌曲" aria-selected={tab === 'pins'} aria-controls="cache-pins-panel" aria-describedby={pins ? 'cache-pins-count' : undefined} tabIndex={tab === 'pins' ? 0 : -1}
+                variant="ghost" size="sm" className="h-9 rounded-none border-b-2 border-transparent px-1.5 text-sm aria-selected:border-primary aria-selected:text-primary" onClick={() => changeView('pins')}>
+                固定歌曲{pins && <small id="cache-pins-count" className="ml-1 text-muted-foreground">{pins.totalElements} 首</small>}
+              </Button>
             </div>
-            <div className={flex}><label className="flex items-center gap-2"><Search className="size-4 text-muted-foreground" aria-hidden="true" /><input className={input} type="search" maxLength={200} placeholder="搜索本页" aria-label={tab === 'cache' ? '查找当前页歌曲或歌手' : '查找当前页固定歌曲'} aria-controls={tab === 'cache' ? 'cache-list-panel' : 'cache-pins-panel'} disabled={tab === 'cache' ? loading || !canInspectEntries : pinsLoading} value={keyword} onChange={event => setKeyword(event.target.value)} /></label>
-              {tab === 'cache' ? <select className={input} aria-label="筛选当前页缓存类型" aria-controls="cache-list-panel" value={typeFilter} disabled={loading || !canInspectEntries} onChange={event => setTypeFilter(event.target.value)}><option value="ALL">全部类型</option><option value="ORIGINAL">原片</option><option value="COMPATIBLE">兼容缓存</option></select> : <Button type="button" variant="ghost" size="icon" aria-label="刷新固定歌曲" disabled={pinsLoading || busy} onClick={reloadPins}><RefreshCw aria-hidden="true" /></Button>}
-            </div>
-          </div>
+          </DataToolbar>
+          <SearchToolbar compact label={tab === 'cache' ? '查找当前页歌曲或歌手' : '查找当前页固定歌曲'} placeholder="搜索本页" maxLength={200}
+            inputControls={tab === 'cache' ? 'cache-list-panel' : 'cache-pins-panel'}
+            submitLabel={null} value={keyword} onChange={setKeyword} onSubmit={event => event.preventDefault()} disabled={tab === 'cache' ? loading || !canInspectEntries : pinsLoading}
+            filters={tab === 'cache' ? <select className={cn(input, 'min-h-9 max-w-36 px-2 text-xs sm:text-sm')} aria-label="筛选当前页缓存类型" aria-controls="cache-list-panel" value={typeFilter} disabled={loading || !canInspectEntries} onChange={event => setTypeFilter(event.target.value)}><option value="ALL">全部类型</option><option value="ORIGINAL">原片</option><option value="COMPATIBLE">兼容缓存</option></select>
+              : <Button type="button" variant="ghost" size="icon" aria-label="刷新固定歌曲" disabled={pinsLoading || busy} onClick={reloadPins}><RefreshCw aria-hidden="true" /></Button>} />
           <section hidden={tab !== 'cache'} id="cache-list-panel" role="tabpanel" aria-labelledby="cache-list-tab" aria-busy={loading} className="space-y-3">
             {listError && <div className={flex}>
               {showingPreviousRead && <p className={muted}>当前显示上次读取的缓存明细。</p>}
               <Button type="button" variant="outline" disabled={busy || loading} onClick={() => reload()}>重试读取缓存明细</Button>
             </div>}
-            {loading ? <p role="status" className={muted}>正在读取缓存…</p> : !canInspectEntries ? null
-              : !result.items.length ? <p className={muted}>暂无歌曲缓存</p>
-              : !filtered.length ? <div className={flex}><p className={muted}>当前页没有匹配的缓存</p><Button type="button" variant="outline" onClick={resetFilters}>重置筛选</Button></div>
-              : <CacheEntries entries={filtered} expanded={expanded} busy={busy || !!listError} disableDeletion={runningJob || cleanup.restoring || statisticsPending} toggle={details} pin={togglePin} remove={remove} />}
-            <div className={flex + ' justify-between'}>{canInspectEntries && !!result.totalElements && filtering && <span className={muted}>本页 {filtered.length} / {result.items.length} 份</span>}<CachePageNav label="缓存分页" total={result.totalElements} page={request.page} disabled={busy || loading} setPage={page => setRequest({ page, replaceSettings: false })} /></div>
+            <DataPanel loading={loading} loadingLabel="正在读取缓存…"
+              empty={!loading && canInspectEntries && (!result.items.length ? '暂无歌曲缓存' : !filtered.length && <>
+                <p>当前页没有匹配的缓存</p><Button type="button" variant="outline" onClick={resetFilters}>重置筛选</Button>
+              </>)}
+              pagination={canInspectEntries && (!!result.totalElements && filtering || result.totalElements > pageSize) && <div className={flex + ' justify-between'}>
+                {!!result.totalElements && filtering && <span className={muted}>本页 {filtered.length} / {result.items.length} 份</span>}
+                <CachePageNav label="缓存分页" total={result.totalElements} page={request.page} disabled={busy || loading} setPage={page => setRequest({ page, replaceSettings: false })} />
+              </div>}>
+              {canInspectEntries && !!filtered.length && <CacheEntries entries={filtered} expanded={expanded} busy={busy || !!listError} disableDeletion={runningJob || cleanup.restoring || statisticsPending} toggle={details} pin={togglePin} remove={remove} />}
+            </DataPanel>
           </section>
           <section hidden={tab !== 'pins'} id="cache-pins-panel" role="tabpanel" aria-labelledby="cache-pins-tab" aria-busy={pinsLoading} className="space-y-3">
-            {pinError ? <div role="alert" className={flex + ' ' + errorClass}>{pinError}<Button type="button" size="sm" variant="outline" disabled={busy || pinsLoading} onClick={reloadPins}>重试读取固定</Button></div>
-              : pinsLoading ? <p role="status" className={muted}>正在读取固定歌曲…</p> : !pins?.items.length ? <div className={flex}><p className={muted}>尚未固定歌曲</p><Button type="button" variant="outline" onClick={() => changeView('cache', true)}>查看缓存明细</Button></div>
-                : !filteredPins.length ? <div className={flex}><p className={muted}>当前页没有匹配的固定歌曲</p><Button type="button" variant="outline" onClick={resetFilters}>重置筛选</Button></div> : <CachePinList pins={filteredPins} busy={busy} toggle={togglePin} />}
-            {pins && <div className={flex + ' justify-between'}>{!!pins.totalElements && !!term && <span className={muted}>本页 {filteredPins.length} / {pins.items.length} 首</span>}<CachePageNav label="固定歌曲分页" total={pins.totalElements} page={pinRequest.page} disabled={busy || pinsLoading} setPage={page => setPinRequest({ page })} /></div>}
+            {pinError ? <div role="alert" className={flex + ' ' + errorClass}>{pinError}<Button type="button" size="sm" variant="outline" disabled={busy || pinsLoading} onClick={reloadPins}>重试读取固定</Button></div> :
+              <DataPanel loading={pinsLoading} loadingLabel="正在读取固定歌曲…"
+                empty={!pinsLoading && (!pins?.items.length ? <><p>尚未固定歌曲</p><Button type="button" variant="outline" onClick={() => changeView('cache', true)}>查看缓存明细</Button></>
+                  : !filteredPins.length && <><p>当前页没有匹配的固定歌曲</p><Button type="button" variant="outline" onClick={resetFilters}>重置筛选</Button></>)}
+                pagination={pins && (!!pins.totalElements && !!term || pins.totalElements > pageSize) && <div className={flex + ' justify-between'}>
+                  {!!pins.totalElements && !!term && <span className={muted}>本页 {filteredPins.length} / {pins.items.length} 首</span>}
+                  <CachePageNav label="固定歌曲分页" total={pins.totalElements} page={pinRequest.page} disabled={busy || pinsLoading} setPage={page => setPinRequest({ page })} />
+                </div>}>
+                {!!filteredPins.length && <CachePinList pins={filteredPins} busy={busy} toggle={togglePin} />}
+              </DataPanel>}
           </section>
-        </CardContent></Card>
+        </section>
     )}
     {guard && <ActionDialog guard={guard} close={() => setGuard(undefined)} confirm={() => {
       setGuard(undefined)
@@ -349,5 +384,5 @@ export function SongCacheView() {
     }} />}
     {blocker.state === 'blocked' && !busy && <ActionDialog guard={{ title: '有未保存的设置', description: discardMessage, confirm: '放弃修改', cancel: '继续编辑' }}
       confirm={blocker.proceed} close={blocker.reset} />}
-  </section>
+  </AdminPage>
 }

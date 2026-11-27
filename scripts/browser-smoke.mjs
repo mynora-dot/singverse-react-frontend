@@ -206,6 +206,7 @@ async function startFixture(hlsDirectory) {
           state.sessionReadsToFail--
           return json(response, 503, { detail: '会话暂时无法读取' })
         }
+        if (signedIn && state.filterSessionResponse) await state.filterSessionResponse
         return signedIn
           ? json(response, 200, { username: state.firstDeployment ? 'admin' : 'smoke-admin', defaultPassword: !!state.firstDeployment, mfaEnabled: !state.passwordOnly && !state.firstDeployment, recoveryCodesRemaining: 0 })
           : json(response, 401, { detail: 'Session required', type: 'urn:singverse:auth:session-required' })
@@ -254,7 +255,11 @@ async function startFixture(hlsDirectory) {
       case '/api/v1/background-tasks':
         return json(response, 200, { items: [], totalElements: 0 })
       case '/api/v1/classification/tags':
-        return json(response, 200, [{ id: 'test-tag', name: '测试标签', active: true, dimension: 'GENRE', aliases: ['Genre Alias'], revision: 1 }])
+        return json(response, 200, [
+          { id: 'test-tag', name: '测试标签', active: true, dimension: 'GENRE', aliases: ['Genre Alias'], revision: 1, count: 7 },
+          { id: 'test-language', name: '国语', active: true, dimension: 'LANGUAGE', aliases: ['普通话'], revision: 1, count: 12 },
+          { id: 'test-custom', name: '家庭常唱', active: true, dimension: 'CUSTOM', aliases: [], revision: 1, count: 0 },
+        ])
       case `/api/v1/classification/songs/${songId}`:
         if (request.method === 'PUT') {
           const body = await readJson(request)
@@ -804,7 +809,12 @@ async function checkPlayer(page, origin, state) {
   assert.deepEqual(state.extraction, { songIds: [songId], deep: true })
   await page.keyboard.press('Escape')
   await drawer.waitFor({ state: 'hidden' })
-  await page.getByText('来源与分类筛选', { exact: true }).click()
+  const filterTrigger = page.getByRole('button', { name: /^来源与分类筛选/ })
+  await filterTrigger.click()
+  const filterPanel = page.getByRole('region', { name: '来源与分类筛选', exact: true })
+  const language = filterPanel.getByRole('group', { name: '语种', exact: true }).getByRole('checkbox', { name: '国语' })
+  await language.waitFor()
+  const genre = filterPanel.getByRole('group', { name: '风格', exact: true })
   const sourceSearch = page.getByRole('searchbox', { name: '搜索歌曲来源' })
   const sourceSelect = page.getByRole('combobox', { name: '歌曲来源', exact: true })
   const sourceSearchReads = state.searches.length
@@ -816,13 +826,29 @@ async function checkPlayer(page, origin, state) {
   await sourceSelect.selectOption('smoke-source')
   await eventually('Source filter must reach the API', () => state.songFilter?.get('sourceId') === 'smoke-source')
   assert.equal(await sourceSearch.inputValue(), '')
-  const tag = page.getByRole('checkbox', { name: '测试标签' })
-  await tag.click()
-  await eventually('Tag filter must reach the API', () => state.songFilter?.get('tagIds') === 'test-tag')
+  const tag = genre.getByRole('checkbox', { name: '测试标签' })
+  assert.equal(await tag.getAttribute('aria-description'), '全库 7 首')
+  const pendingFilter = Promise.withResolvers()
+  state.filterSessionResponse = pendingFilter.promise
+  try {
+    await language.click()
+    await tag.click()
+  } finally {
+    delete state.filterSessionResponse
+    pendingFilter.resolve()
+  }
+  await eventually('Consecutive picks must preserve both tags while the route checks the session', () => state.songFilter?.getAll('tagIds').join(',') === 'test-language,test-tag')
   assert.equal(await tag.isChecked(), true)
+  await page.keyboard.press('Escape')
+  await filterPanel.waitFor({ state: 'hidden' })
+  await filterTrigger.and(page.locator(':focus')).waitFor()
+  await page.getByRole('button', { name: '移除筛选 测试标签', exact: true }).click()
+  await eventually('Removing a tag must keep the selected source and other tags', () =>
+    state.songFilter?.get('sourceId') === 'smoke-source' && state.songFilter?.getAll('tagIds').join(',') === 'test-language')
   await page.getByRole('button', { name: '批量操作' }).click()
   await page.getByRole('button', { name: '全选本页' }).click()
   await page.getByText('已选 1 首 · 本页', { exact: true }).waitFor()
+  await page.getByRole('button', { name: '封面浏览' }).click()
   await page.getByRole('button', { name: '列表整理' }).click()
   await page.getByRole('table', { name: '歌曲明细' }).waitFor()
   await page.getByRole('checkbox', { name: `选择 ${songTitle}` }).waitFor()
@@ -1252,8 +1278,8 @@ async function checkSongMoreActions(page, table, state) {
   }
 }
 
-async function checkSongTableScrolling(page, table, state) {
-  const region = page.getByRole('region', { name: '歌曲明细表，可横向滚动' })
+async function checkSongTableLayout(page, table, state) {
+  const region = page.getByRole('region', { name: '歌曲明细表', exact: true })
   const viewport = page.viewportSize()
   const reads = state.listReads
   const scroll = () => region.evaluate(element => {
@@ -1281,10 +1307,39 @@ async function checkSongTableScrolling(page, table, state) {
     await table.getByText(/文件实际时长 5:04/).waitFor({ timeout: 2000 })
     await table.getByText('资料参考时长 5:10', { exact: true }).waitFor({ timeout: 2000 })
 
-    await page.setViewportSize({ width: 390, height: 844 })
-    const mobile = await scroll()
-    assert.ok(mobile.distance >= 100 && mobile.movement.every(movement => Math.abs(movement + mobile.distance) < 1), 'On mobile, all columns must scroll together')
-    assert.ok(mobile.checkboxTarget >= 44 && mobile.titleTarget >= 44, 'The mobile selection and song title need 44 px touch targets')
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 700 })
+      const mobile = await region.evaluate(element => {
+        const cells = [...element.querySelector('tbody tr').cells]
+        const controls = [...cells.at(-1).querySelectorAll('button, a')].filter(control => control.getClientRects().length)
+        return {
+          fits: element.scrollWidth <= element.clientWidth,
+          checkboxTarget: cells[0].querySelector('input').labels[0].getBoundingClientRect().height,
+          titleTarget: cells[1].querySelector('button').getBoundingClientRect().height,
+          actionsFit: controls.every(control => {
+            const { left, right, height } = control.getBoundingClientRect()
+            return left >= 0 && right <= document.documentElement.clientWidth && height >= 44
+          }),
+        }
+      })
+      assert.ok(mobile.fits && mobile.actionsFit, `Song rows and actions should fit the ${width}px viewport`)
+      assert.ok(mobile.checkboxTarget >= 44 && mobile.titleTarget >= 44, 'The mobile selection and song title need 44 px touch targets')
+    }
+    const testedRow = table.getByRole('row').filter({ has: page.getByRole('button', { name: songTitle, exact: true }) })
+    const detailsButton = testedRow.getByRole('button', { name: songTitle, exact: true })
+    await page.evaluate(() => window.scrollBy(0, 120))
+    await detailsButton.scrollIntoViewIfNeeded()
+    const returnPosition = await page.evaluate(() => window.scrollY)
+    assert.ok(returnPosition > 0, 'Open song details while the document is scrolled')
+    await detailsButton.click()
+    const details = page.getByRole('dialog', { name: '歌曲详情', exact: true })
+    await details.waitFor()
+    await eventually('Song details should be reflected in the URL', () => new URL(page.url()).hash.includes('detailSongId='))
+    await page.keyboard.press('Escape')
+    await details.waitFor({ state: 'hidden' })
+    await eventually('Closing the drawer should remove its query parameter', () => !new URL(page.url()).hash.includes('detailSongId='))
+    assert.equal(await page.evaluate(() => window.scrollY), returnPosition)
+    await detailsButton.and(page.locator(':focus')).waitFor()
     assert.equal(state.listReads, reads, 'Changing columns and viewport must keep the same loaded page')
   } finally {
     await page.setViewportSize(viewport)
@@ -1298,6 +1353,8 @@ async function checkSongListPreservesSavedPage(page, origin, state) {
   await page.goto(viewUrl)
   const result = page.getByRole('heading', { name: '搜索结果', exact: true })
   await result.waitFor()
+  assert.equal(await page.getByRole('button', { name: '列表整理' }).getAttribute('aria-pressed'), 'true')
+  await page.getByRole('button', { name: '封面浏览' }).click()
   const mainCard = page.getByRole('article').filter({ has: page.getByRole('button', { name: songTitle, exact: true }) })
   await mainCard.getByText('现场专辑 · 2004 · 现场 · WAV', { exact: true }).waitFor()
   const duration = mainCard.getByTitle('文件实际时长')
@@ -1306,7 +1363,7 @@ async function checkSongListPreservesSavedPage(page, origin, state) {
   await eventually('Initial artwork should query the current revision', () => state.listCoverReads?.includes('asset:page-old'))
   await mainCard.getByRole('img', { name: '暂无歌曲封面' }).waitFor()
 
-  await page.getByText('来源与分类筛选 · 已选 1 项', { exact: true }).click()
+  await page.getByRole('button', { name: '来源与分类筛选 · 已选 1 项', exact: true }).click()
   const tagSearch = page.getByRole('searchbox', { name: '搜索筛选分类标签' })
   const reads = state.listReads
   await tagSearch.fill('Genre Alias')
@@ -1336,9 +1393,10 @@ async function checkSongListPreservesSavedPage(page, origin, state) {
   await table.getByRole('checkbox', { name: `选择 ${songTitle}`, exact: true }).check()
   await page.getByText('显示列', { exact: true }).click()
   await page.getByRole('checkbox', { name: '文件格式与大小' }).check()
+  await page.getByRole('checkbox', { name: '专辑与发行信息' }).check()
   await table.getByText('大小未提供', { exact: true }).waitFor()
   await table.getByText('42 B', { exact: true }).waitFor()
-  await checkSongTableScrolling(page, table, state)
+  await checkSongTableLayout(page, table, state)
   await checkSongMoreActions(page, table, state)
 
   await table.getByRole('link', { name: `编辑 ${songTitle}` }).click()
@@ -1371,7 +1429,7 @@ async function checkSongListPreservesSavedPage(page, origin, state) {
   await classification.getByText('已保存 1 首歌曲的分类').waitFor()
   await classification.getByRole('button', { name: '关闭', exact: true }).last().click()
   await eventually('The classification re-read should be pending', () => typeof state.releaseList === 'function')
-  await savedRow.getByText('测试标签', { exact: true }).waitFor()
+  await savedRow.getByText('测试标签', { exact: true }).filter({ visible: true }).waitFor()
   state.releaseList()
   state.releaseList = undefined
   await page.getByText('分类保存后曲库暂不可读', { exact: true }).waitFor()
@@ -1674,6 +1732,7 @@ async function checkAdminNavigation(page, origin) {
   const globalSearch = page.getByRole('searchbox', { name: '在曲库中搜索歌曲或歌手' })
   const primary = page.getByRole('navigation', { name: '主导航', exact: true })
   const tools = page.getByRole('navigation', { name: '主要功能', exact: true })
+  const settingsTabs = page.getByRole('navigation', { name: '设置分区', exact: true })
   for (const width of [1101, 1100, 1279, 1280, 320, 760, 761, 900, 901]) {
     await page.setViewportSize({ width, height: 900 })
     assert.equal(await globalSearch.isVisible(), width > 1100, `Global search at ${width}px`)
@@ -1686,6 +1745,7 @@ async function checkAdminNavigation(page, origin) {
       return header.scrollWidth <= header.clientWidth
     })
     assert.ok(headerFits, `Admin header should fit at ${width}px`)
+    assert.equal(await settingsTabs.evaluate(nav => nav.scrollWidth <= nav.clientWidth), true, `Settings links should fit at ${width}px`)
   }
   await page.setViewportSize({ width: 1180, height: 900 })
   await globalSearch.fill('横屏搜索')
@@ -1739,6 +1799,19 @@ async function checkAdminNavigation(page, origin) {
   await page.keyboard.press('Escape')
   await all.waitFor({ state: 'hidden' })
   await nav.and(focused).waitFor()
+  await page.setViewportSize({ width: 667, height: 375 })
+  await nav.click()
+  await all.getByRole('link', { name: '账号与安全' }).and(focused).waitFor()
+  const navigationLinks = all.getByRole('navigation', { name: '全部导航', exact: true })
+  await navigationLinks.evaluate(element => { element.scrollTop = element.scrollHeight })
+  const closeNavigation = all.getByRole('button', { name: '关闭', exact: true })
+  assert.equal(await closeNavigation.evaluate(element => {
+    const { top, bottom } = element.getBoundingClientRect()
+    return top >= 0 && bottom <= innerHeight
+  }), true, 'The navigation drawer close button must stay visible after scrolling in landscape')
+  await closeNavigation.click()
+  await all.waitFor({ state: 'hidden' })
+  await page.setViewportSize({ width: 390, height: 844 })
   await page.getByRole('button', { name: '修改密码' }).click()
   const security = page.getByRole('dialog', { name: '修改密码' })
   await security.getByLabel('当前密码').fill('local-smoke-password')

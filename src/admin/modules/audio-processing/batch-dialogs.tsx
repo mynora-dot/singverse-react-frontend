@@ -34,8 +34,12 @@ export function BatchOptions({ mode, count, busy, error, profile, backend, devic
   const available = recognizing ? recognitionReady : ready
   const generationHint = separation?.profiles.find(item => item.id === profile)?.reason || [readiness.title, readiness.hint].filter(Boolean).join('。')
   return <Dialog open onOpenChange={open => { if (!open && !busy) close() }}>
-    <DialogContent className="sm:max-w-[600px]" showCloseButton={!busy} onInteractOutside={event => { if (busy) event.preventDefault() }} aria-describedby={undefined}>
-      <DialogHeader><DialogTitle>{recognizing ? '识别已有音轨' : '生成独立伴奏'}</DialogTitle></DialogHeader>
+    <DialogContent className="sm:max-w-[600px]" showCloseButton={!busy} onInteractOutside={event => { if (busy) event.preventDefault() }} aria-describedby={undefined}
+      header={<DialogHeader><DialogTitle>{recognizing ? '识别已有音轨' : '生成独立伴奏'}</DialogTitle></DialogHeader>}
+      footer={<>
+        <Button type="button" variant="outline" disabled={busy} onClick={close}>取消</Button>
+        <Button type="button" disabled={busy || !available || !count} onClick={confirm}>预览处理范围</Button>
+      </>}>
       <p>已选 <strong>{count}</strong> 首歌曲</p>
       {recognizing ? (
         <>
@@ -48,7 +52,6 @@ export function BatchOptions({ mode, count, busy, error, profile, backend, devic
         : accelerators.length > 1 && <label className="grid gap-2 text-sm">使用设备<select className={field} aria-label="生成伴奏使用的设备" value={backend} disabled={busy} onChange={event => onBackend(event.target.value)}><option value="">自动选择</option>{accelerators.map(device => <option key={device.id} value={device.id}>{backendName(device.id)}</option>)}</select></label>}
       {!available && <div className="grid gap-2 rounded-lg bg-muted p-3 text-sm"><strong>所选处理方式尚未就绪</strong><p>{recognizing ? recognitionKind === 'ANALYZE' ? '深度识别需要先准备好分离环境。' : '请先连接可用的计算节点。' : generationHint}</p><Button type="button" variant="outline" className="justify-self-start" disabled={busy} onClick={setup}>去准备环境</Button></div>}
       <ErrorNotice error={error} />
-      <div className={group + ' justify-end'}><Button type="button" variant="outline" disabled={busy} onClick={close}>取消</Button><Button type="button" disabled={busy || !available || !count} onClick={confirm}>预览处理范围</Button></div>
     </DialogContent>
   </Dialog>
 }
@@ -88,8 +91,13 @@ export function BatchConfirmation({ batch, ready, busy, error, onStart, onClose,
   }, [batch.id, initialItems, preview, request])
 
   return <Dialog open onOpenChange={open => { if (!open && !busy) onClose() }}>
-    <DialogContent showCloseButton={!busy} onInteractOutside={event => { if (busy) event.preventDefault() }} aria-describedby={undefined}>
-      <DialogHeader><DialogTitle>{recognizing ? '确认批量自动识别' : '确认生成伴奏'}</DialogTitle></DialogHeader>
+    <DialogContent showCloseButton={!busy} onInteractOutside={event => { if (busy) event.preventDefault() }} aria-describedby={undefined}
+      header={<DialogHeader><DialogTitle>{recognizing ? '确认批量自动识别' : '确认生成伴奏'}</DialogTitle></DialogHeader>}
+      footer={<>
+        <Button type="button" variant="outline" disabled={busy} onClick={onClose}>返回</Button>
+        {batch.state === 'PREPARING' && <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>取消准备</Button>}
+        <Button type="button" disabled={busy || loading || !!itemsError || !preview || !ready || !pending} onClick={onStart}>{recognizing ? '开始识别' : '开始生成'}</Button>
+      </>}>
       <ErrorNotice error={error} />
       {batch.state === 'PREPARING' ? <p role="status">正在准备所选歌曲：{batch.prepared ?? 0} / {batch.selectionTotal ?? batch.total}。准备完成后请确认开始。</p>
         : batch.state === 'FAILED' ? <p role="alert">{audioFailureMessage(batch.error, '歌曲准备失败，请重新选择歌曲后重试。')}</p>
@@ -110,7 +118,6 @@ export function BatchConfirmation({ batch, ready, busy, error, onStart, onClose,
       </>}
       {!recognizing && <p className={muted}>使用设备：{batch.backend ? backendName(batch.backend) : '自动选择'}</p>}
       {preview && !pending && <p className={muted}>{recognizing ? '所选歌曲中没有需要自动识别的双音轨或待读取歌曲。' : '所选歌曲都不需要生成。'}</p>}
-      <div className={group + ' justify-end'}><Button type="button" variant="outline" disabled={busy} onClick={onClose}>返回</Button>{batch.state === 'PREPARING' && <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>取消准备</Button>}<Button type="button" disabled={busy || loading || !!itemsError || !preview || !ready || !pending} onClick={onStart}>{recognizing ? '开始识别' : '开始生成'}</Button></div>
     </DialogContent>
   </Dialog>
 }

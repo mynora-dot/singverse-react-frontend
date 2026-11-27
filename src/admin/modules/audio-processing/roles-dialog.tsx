@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import type { AudioRow, Backend, SeparationCapabilities } from './api'
 import type { Readiness } from './presentation'
@@ -13,8 +14,8 @@ export function AudioRolesDialog({ song, opener, readiness, separation, backends
         event.preventDefault()
         opener.focus({ preventScroll: true })
       }
-    }}>
-      <DialogHeader><DialogTitle>原唱与伴奏</DialogTitle></DialogHeader>
+    }} header={<DialogHeader><DialogTitle>原唱与伴奏</DialogTitle></DialogHeader>}
+      footer={<Button type="button" variant="outline" onClick={close}>完成</Button>}>
       <AudioRolesPanel songId={song.id} song={song} canProcess={readiness.ready} separation={separation} backends={backends} workbench onChanged={onChanged} onSetup={onSetup} />
     </DialogContent>
   </Dialog>

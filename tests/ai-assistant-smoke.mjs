@@ -376,8 +376,19 @@ try {
   await editor.waitFor({ state: 'hidden' })
   await editModel.and(page.locator(':focus')).waitFor({ timeout: 2500 })
   const addModel = page.getByRole('button', { name: '添加模型服务' })
+  const initialViewport = page.viewportSize()
+  await page.setViewportSize({ width: 667, height: 375 })
   await addModel.press('Enter')
   const newModel = page.getByRole('dialog', { name: '添加模型服务' })
+  const closeModel = newModel.getByRole('button', { name: '关闭', exact: true })
+  await closeModel.waitFor()
+  assert.ok(await closeModel.evaluate(button => {
+    const body = button.closest('[role="dialog"]').querySelector('[data-slot="dialog-scroll-body"]')
+    body.scrollTop = body.scrollHeight
+    const { left, top, width, height } = button.getBoundingClientRect()
+    return body.scrollTop > 0 && button.contains(document.elementFromPoint(left + width / 2, top + height / 2))
+  }), 'The close button stays accessible while a long form scrolls in a short viewport')
+  await page.setViewportSize(initialViewport)
   const invalidCreates = []
   page.on('request', request => {
     const path = new URL(request.url()).pathname
@@ -1046,6 +1057,21 @@ try {
   await page.getByText('配置重新读取暂时失败', { exact: true }).waitFor()
   assert.equal(state.modelDeleted, true)
   assert.equal(await unused.count(), 0)
+  await page.setViewportSize({ width: 320, height: 700 })
+  await page.route(url => url.pathname === base + '/status', route => route.fulfill({
+    json: { ready: false, message: '助手尚未启用，请先完成配置', model: '', toolCount: 1, settingsPage: '/system/ai/features/assistant' },
+  }))
+  await page.goto(local + '?layout=unconfigured#/system/assistant?conversation=' + uncertain.id)
+  const setupLink = page.getByRole('link', { name: '前往助手设置', exact: true })
+  await setupLink.waitFor()
+  assert.equal(await setupLink.evaluate(link => {
+    const { top, bottom } = link.getBoundingClientRect()
+    return top >= 0 && bottom <= innerHeight
+  }), true, 'The setup action should be reachable in the first mobile viewport')
+  assert.equal(await page.getByRole('textbox', { name: '给助手发送消息' }).count(), 0)
+  await mainLog.getByText(uncertain.title, { exact: true }).waitFor()
+  await page.getByRole('button', { name: '结果与操作', exact: true }).click()
+  await uncertainCard.waitFor()
   assert.deepEqual(errors, [])
   console.log('AI assistant smoke passed: service settings, pet interaction, SSE recovery at run transitions, approvals, tasks and conversation write ordering')
 } finally {

@@ -19,7 +19,12 @@ export function SongPlayerDialog({ song, sound, onClose }: { song: PlayerSong; s
   return (
     <Dialog open onOpenChange={open => { if (!open) onClose() }}>
       <DialogContent
-        className={`max-h-[90dvh] grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0 ${isAudioSong(song) ? 'sm:max-w-xl' : 'sm:max-w-4xl'}`}
+        scrollBody={{ className: 'p-0' }}
+        className={`max-h-[90dvh] ${isAudioSong(song) ? 'sm:max-w-xl' : 'sm:max-w-4xl'}`}
+        header={<DialogHeader className="text-left">
+          <DialogDescription>在线播放</DialogDescription>
+          <DialogTitle className="text-xl wrap-anywhere">{song.title}</DialogTitle>
+        </DialogHeader>}
         onPointerDownOutside={event => event.preventDefault()}
         onOpenAutoFocus={() => {
           const active = document.activeElement
@@ -31,13 +36,7 @@ export function SongPlayerDialog({ song, sound, onClose }: { song: PlayerSong; s
           opener.current.focus({ preventScroll: true })
         }}
       >
-        <DialogHeader className="px-5 pt-5 pr-12 pb-4 text-left sm:px-6 sm:pr-16">
-          <DialogDescription>在线播放</DialogDescription>
-          <DialogTitle className="text-xl wrap-anywhere">{song.title}</DialogTitle>
-        </DialogHeader>
-        <div className="min-h-0 overflow-y-auto overscroll-contain">
-          <Player key={song.id} song={song} sound={sound} />
-        </div>
+        <Player key={song.id} song={song} sound={sound} />
       </DialogContent>
     </Dialog>
   )

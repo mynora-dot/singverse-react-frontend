@@ -33,3 +33,6 @@ secrets/
 *.sqlite
 *.sqlite3
 *.zip
+
+# Local design drafts and screenshots
+/design-demos/

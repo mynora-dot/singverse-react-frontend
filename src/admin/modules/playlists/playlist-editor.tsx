@@ -95,51 +95,51 @@ export function PlaylistEditor({
 
   return (
     <Dialog open onOpenChange={open => { if (!open && !blocked) onClose() }}>
-      <DialogContent className="max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] gap-0 overflow-hidden p-0 sm:max-w-[1120px] sm:p-0"
+      <DialogContent scrollBody={false} className="max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] gap-0 p-0 sm:max-w-[1120px] sm:p-0"
         showCloseButton={false} onCloseAutoFocus={restoreFocus} onPointerDownOutside={event => event.preventDefault()}>
-        <div className="grid max-h-[calc(100dvh-1rem)] grid-rows-[minmax(0,1fr)_auto] sm:max-h-[min(790px,calc(100dvh-3rem))]">
-          <div ref={scrollBody} className="relative grid min-h-0 grid-cols-1 overflow-y-auto md:grid-cols-[minmax(15rem,1fr)_minmax(0,3fr)] md:overflow-hidden">
-            <aside className="min-w-0 space-y-4 bg-[#26384e] px-4 py-5 text-[#f3f6fc] md:overflow-y-auto md:px-6 md:py-7" aria-label="歌单资料">
-              <p className="hidden items-center gap-2 text-sm font-semibold md:flex"><img src="/assets/brand/logo-mark.svg" width="26" height="26" alt="" />歌单资料</p>
+        <div className="grid max-h-[calc(100dvh-1rem)] grid-rows-[auto_minmax(0,1fr)_auto] sm:max-h-[min(790px,calc(100dvh-3rem))]">
+          <DialogHeader className="flex-row flex-wrap items-center justify-between border-b border-border px-4 py-2.5 md:px-5">
+            <div className="flex flex-wrap items-center gap-2">
+              <DialogTitle className="text-xl">{title}</DialogTitle>
+              <Badge variant={dirty ? 'secondary' : 'outline'}>{dirty ? '尚未保存' : '未修改'}</Badge>
+            </div>
+            <DialogDescription className="sr-only">编辑歌单信息、顺序和歌曲。</DialogDescription>
+            <Button type="button" size="icon" variant="ghost" aria-label="关闭歌单编辑" disabled={blocked} onClick={onClose}><X aria-hidden="true" /></Button>
+          </DialogHeader>
+          <div data-slot="dialog-scroll-body" ref={scrollBody} className="relative grid min-h-0 grid-cols-1 overflow-y-auto overscroll-contain md:grid-cols-[minmax(15rem,1fr)_minmax(0,3fr)] md:overflow-hidden">
+            <aside className="min-w-0 space-y-3 border-b border-border bg-muted/65 p-4 md:overflow-y-auto md:border-r md:border-b-0" aria-label="歌单资料">
+              <h3 className="hidden text-sm font-semibold md:block">歌单资料</h3>
               <div className="flex items-center gap-3 md:block">
-                <div className={cn('aspect-square w-14 shrink-0 overflow-hidden rounded-lg bg-[#141415] md:w-full',
+                <div className={cn('aspect-square w-14 shrink-0 overflow-hidden rounded-lg bg-secondary md:w-full',
                   coverIds.length > 1 ? 'grid grid-cols-2 grid-rows-2' : 'grid place-items-center')}
                   role="img" aria-label={coverIds.length ? '由所选歌曲封面组成的歌单封面' : '暂无歌单封面'}>
                   {coverIds.map((id, index) => <SongCover key={`${id}-${index}`} songId={id} title={songs[id]?.title} coverVersion={songs[id]?.coverVersion} fallbackOnly={!songs[id]?.coverPath} className="size-full rounded-none" />)}
-                  {!coverIds.length && <Headphones aria-hidden="true" className="size-7 text-[#ced8e7] md:size-12" />}
+                  {!coverIds.length && <Headphones aria-hidden="true" className="size-7 text-muted-foreground md:size-12" />}
                 </div>
                 <div className="min-w-0 grow md:hidden">
                   <h2 className="truncate text-sm font-semibold">{form.name || '未命名歌单'}</h2>
-                  <p className="text-sm text-[#ced8e7]">{form.songIds.length} 首歌曲</p>
+                  <p className="text-sm text-muted-foreground">{form.songIds.length} 首歌曲</p>
                 </div>
-                <Button type="button" variant="ghost" size="sm" className="text-[#f3f6fc] hover:bg-white/10 md:hidden"
+                <Button type="button" variant="ghost" size="sm" className="text-foreground md:hidden"
                   aria-expanded={metadataExpanded} aria-controls={`${editorId}-metadata`} disabled={blocked} onClick={() => setMetadataExpanded(value => !value)}>
                   <Pencil aria-hidden="true" />{metadataExpanded ? '收起资料' : '编辑资料'}
                 </Button>
               </div>
               <div id={`${editorId}-metadata`} className={cn('gap-3 md:grid', metadataExpanded ? 'grid' : 'hidden')}>
-                <label className="grid gap-2 text-sm text-[#ced8e7]">
+                <label className="grid gap-2 text-sm text-muted-foreground">
                   歌单名称
-                  <input className="min-h-11 w-full rounded-md border border-[#607086] bg-white/5 px-3 text-base font-semibold text-white" maxLength={120}
+                  <input className="min-h-11 w-full rounded-md border border-border bg-card px-3 text-base font-semibold text-foreground placeholder:text-muted-foreground" maxLength={120}
                     aria-label="歌单名称" placeholder="给歌单起个名字" value={form.name} disabled={blocked} onChange={event => onForm({ name: event.target.value })} />
                 </label>
-                <label className="grid gap-2 text-sm text-[#ced8e7]">
+                <label className="grid gap-2 text-sm text-muted-foreground">
                   简介
-                  <textarea className="w-full rounded-md border border-[#607086] bg-white/5 p-3 text-sm text-white" rows={4} maxLength={1000}
+                  <textarea className="w-full rounded-md border border-border bg-card p-3 text-sm text-foreground" rows={4} maxLength={1000}
                     aria-label="歌单简介" value={form.description} disabled={blocked} onChange={event => onForm({ description: event.target.value })} />
                 </label>
               </div>
-              <p className="hidden items-center gap-2 text-sm text-[#ced8e7] md:flex"><Headphones className="size-4" aria-hidden="true" />{form.songIds.length} 首歌曲</p>
+              <p className="hidden items-center gap-2 text-sm text-muted-foreground md:flex"><Headphones className="size-4" aria-hidden="true" />{form.songIds.length} 首歌曲</p>
             </aside>
-            <section ref={workspace} className="min-w-0 space-y-4 px-4 py-4 md:max-h-full md:overflow-y-auto md:px-7 md:py-6" aria-label={aiOpen ? 'AI 选歌' : '歌曲编排'}>
-              <DialogHeader className="flex-row flex-wrap items-center justify-between pr-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <DialogTitle className="text-xl">{title}</DialogTitle>
-                  <Badge variant={dirty ? 'secondary' : 'outline'}>{dirty ? '尚未保存' : '未修改'}</Badge>
-                </div>
-                <DialogDescription className="sr-only">编辑歌单信息、顺序和歌曲。</DialogDescription>
-                <Button type="button" size="icon" variant="ghost" aria-label="关闭歌单编辑" disabled={blocked} onClick={onClose}><X aria-hidden="true" /></Button>
-              </DialogHeader>
+            <section ref={workspace} className="min-w-0 space-y-3 p-4 md:max-h-full md:overflow-y-auto md:overscroll-contain md:px-5" aria-label={aiOpen ? 'AI 选歌' : '歌曲编排'}>
               {error && <Alert variant="destructive"><CircleAlert aria-hidden="true" /><AlertTitle>{error}</AlertTitle></Alert>}
               {savedChanges && <div className="grid gap-2 rounded-md border border-border p-3 text-sm">
                 <p role="status">已读取最新歌单并保留你的编辑，请核对后保存。</p>
@@ -169,7 +169,7 @@ export function PlaylistEditor({
                       {form.songIds.map((id, index) => {
                         const song = songs[id]
                         return (
-                          <li key={id} className={cn('flex min-w-0 flex-wrap items-center gap-2 py-2', dragFrom === index && 'opacity-50', dragOver === index && dragFrom !== index && 'shadow-[inset_0_2px_var(--primary)]')}
+                          <li key={id} className={cn('flex min-w-0 items-center gap-1.5 py-1.5 sm:gap-2', dragFrom === index && 'opacity-50', dragOver === index && dragFrom !== index && 'shadow-[inset_0_2px_var(--primary)]')}
                             draggable={!blocked} onDragStart={event => {
                               if (blocked) { event.preventDefault(); return }
                               setDragFrom(index)
@@ -180,15 +180,15 @@ export function PlaylistEditor({
                             onDragEnd={finishDrag}>
                             <span className="flex min-w-6 items-center gap-0.5 text-xs text-muted-foreground tabular-nums sm:min-w-8"><GripVertical className="hidden size-4 sm:block" aria-hidden="true" />{index + 1}</span>
                             <SongCover songId={id} title={song?.title} coverVersion={song?.coverVersion} fallbackOnly={!song?.coverPath} className="size-10" />
-                            <div className="mr-auto min-w-20 flex-1 space-y-0.5">
+                            <div className="mr-auto min-w-0 flex-1 space-y-0.5">
                               <strong className="block truncate text-sm" title={song?.title}>{song?.title || '已选择歌曲'}</strong>
                               <span className="block truncate text-xs text-muted-foreground" title={song?.artists.join(' / ') || id}>{song?.artists.join(' / ') || id}</span>
                               <SongMetadata song={song} />
                             </div>
                             <div className="ml-auto flex shrink-0">
-                              <Button type="button" size="icon" variant="ghost" disabled={blocked || index === 0} aria-label={`上移第${index + 1}首`} title="上移" onClick={() => onReorder(index, index - 1)}><ArrowUp aria-hidden="true" /></Button>
-                              <Button type="button" size="icon" variant="ghost" disabled={blocked || index === form.songIds.length - 1} aria-label={`下移第${index + 1}首`} title="下移" onClick={() => onReorder(index, index + 1)}><ArrowDown aria-hidden="true" /></Button>
-                              <Button type="button" size="icon" variant="ghost" className="hover:text-destructive" disabled={blocked} aria-label={`移除第${index + 1}首`} title="移除歌曲" data-remove-song onClick={() => removeAndFocus(index)}><Trash2 aria-hidden="true" /></Button>
+                              <Button type="button" size="icon" variant="ghost" className="sm:size-9" disabled={blocked || index === 0} aria-label={`上移第${index + 1}首`} title="上移" onClick={() => onReorder(index, index - 1)}><ArrowUp aria-hidden="true" /></Button>
+                              <Button type="button" size="icon" variant="ghost" className="sm:size-9" disabled={blocked || index === form.songIds.length - 1} aria-label={`下移第${index + 1}首`} title="下移" onClick={() => onReorder(index, index + 1)}><ArrowDown aria-hidden="true" /></Button>
+                              <Button type="button" size="icon" variant="ghost" className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive sm:size-9" disabled={blocked} aria-label={`移除第${index + 1}首`} title="移除歌曲" data-remove-song onClick={() => removeAndFocus(index)}><Trash2 aria-hidden="true" /></Button>
                             </div>
                           </li>
                         )

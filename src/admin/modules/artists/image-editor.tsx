@@ -78,7 +78,12 @@ export function ArtistImageEditor({ artist, kind, onChanged, onClose }: {
   }
 
   return <>
-    <Modal title={`${artist.name} · ${name}`} description="选择和预览歌手图片。" busy={busy} onClose={onClose} className="sm:max-w-[600px]">
+    <Modal title={`${artist.name} · ${name}`} description="选择和预览歌手图片。" busy={busy} onClose={onClose} className="sm:max-w-[600px]" footer={<>
+        {version && <Button variant="destructive-outline" disabled={busy || conflict} onClick={() => setConfirm(true)}>移除图片</Button>}
+        {conflict && <Button variant="outline" disabled={busy} onClick={reload}>读取当前图片</Button>}
+        <Button variant="outline" disabled={busy} onClick={onClose}>完成</Button>
+        <Button disabled={busy || conflict || !selection} onClick={() => write(false)}>保存图片</Button>
+      </>}>
       <div className={cn('relative grid w-full place-items-center overflow-hidden rounded-xl bg-secondary', kind === 'portrait' ? 'mx-auto aspect-square max-w-80' : 'aspect-video')}>
         {url ? <img src={url} alt={`${artist.name}图片预览`} className="size-full object-cover" /> : <span className="text-5xl font-semibold text-muted-foreground">{artist.name.slice(0, 2)}</span>}
         <div className="pointer-events-none absolute inset-x-0 bottom-0 grid gap-1 bg-linear-to-t from-black/90 to-transparent p-4 pt-12 text-white"><small>{name}预览</small><strong className="truncate text-xl">{artist.name}</strong></div>
@@ -87,7 +92,7 @@ export function ArtistImageEditor({ artist, kind, onChanged, onClose }: {
       <label className="grid gap-2 text-sm">
         {selection ? '重新选择图片' : '选择图片'}
         <input type="file" aria-label="选择歌手图片" accept="image/jpeg,image/png" disabled={busy}
-          className="min-h-11 w-full rounded-lg border border-border p-2" onChange={event => {
+          className="min-h-11 w-full rounded-lg border border-border p-1.5 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-primary hover:file:bg-secondary/80" onChange={event => {
             choose(event.currentTarget.files?.[0])
             event.currentTarget.value = ''
           }} />
@@ -99,12 +104,6 @@ export function ArtistImageEditor({ artist, kind, onChanged, onClose }: {
       </div>}
       {notice && <p className="text-sm text-primary" role="status">{notice}</p>}
       <ErrorAlert error={error} />
-      <footer className="flex flex-wrap justify-end gap-2">
-        {version && <Button variant="ghost" className="text-destructive" disabled={busy || conflict} onClick={() => setConfirm(true)}>移除图片</Button>}
-        {conflict && <Button variant="outline" disabled={busy} onClick={reload}>读取当前图片</Button>}
-        <Button variant="outline" disabled={busy} onClick={onClose}>完成</Button>
-        <Button disabled={busy || conflict || !selection} onClick={() => write(false)}>保存图片</Button>
-      </footer>
     </Modal>
     {confirm && <Confirm value={{ title: '移除歌手图片', text: '移除后电视将显示默认歌手样式，歌曲关联不受影响。', approve: '移除图片', cancel: '保留', action: () => write(true) }} onClose={() => setConfirm(false)} />}
   </>

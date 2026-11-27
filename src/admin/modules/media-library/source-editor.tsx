@@ -259,7 +259,20 @@ export function SourceEditor({ options, sources, profiles, profileLoading, profi
     : `${editing?.name || draft.name || '新来源'} · ${panel === 'rules' ? '自定义规则' : '文件名识别'}`
   return <>
     <Dialog open onOpenChange={open => { if (!open) void close() }}>
-      <DialogContent ref={dialogScroll} className={panel === 'source' ? (editing ? 'sm:max-w-2xl' : 'scroll-pb-28 sm:max-w-2xl') : 'sm:max-w-6xl'}
+      <DialogContent className={panel === 'source' ? 'sm:max-w-2xl' : 'sm:max-w-6xl'}
+        scrollBody={{ ref: dialogScroll }}
+        header={<DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>}
+        footer={panel === 'source' && <>
+        <Button type="button" variant="ghost" disabled={saving} onClick={() => { void close() }}>取消</Button>
+        {!editing && step > 1 && <Button type="button" variant="outline" disabled={saving} onClick={() => { setStep(step - 1); setError('') }}>上一步</Button>}
+        {!editing && step < 3 ? <Button type="submit" form="source-editor-form" disabled={step === 2 && profileLoading}>下一步</Button> : <>
+          {!editing && !importing && <Button type="button" variant="outline" disabled={saving || profileLoading || !!profileError || !selected}
+            onClick={() => { void save(false) }}>仅保存</Button>}
+          <Button type="submit" form="source-editor-form" disabled={saving || profileLoading || !!profileError || !selected}>
+            {saving ? '正在保存…' : editing ? '保存修改' : importing ? (draft.previewImport ? '保存并预览资料包' : '保存并导入资料包') : '保存并扫描'}
+          </Button>
+        </>}
+        </>}
         showCloseButton={!saving} aria-describedby={undefined}
         onPointerDownOutside={event => event.preventDefault()} onEscapeKeyDown={event => { if (saving || picker) event.preventDefault() }}
         onCloseAutoFocus={event => {
@@ -269,7 +282,6 @@ export function SourceEditor({ options, sources, profiles, profileLoading, profi
           const target = opener.disabled ? opener.closest<HTMLElement>('[role="dialog"]') : opener
           target?.focus({ preventScroll: true })
         }}>
-        <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>
         <p role="status" className={profileNotice ? 'text-sm text-muted-foreground' : 'sr-only'}>{profileNotice}</p>
         {panel !== 'source' ? <div className="grid min-w-0 gap-4">
           <Button ref={returnButton} type="button" variant="outline" className="justify-self-start" onClick={() => { void back() }}>
@@ -278,7 +290,7 @@ export function SourceEditor({ options, sources, profiles, profileLoading, profi
           {panel === 'profiles' ? <FilenameProfilesView embedded profileId={profileId} ref={workbench} onGuard={setWorkbenchGuard}
             onUseProfile={useProfile} onRules={id => { setProfileId(id); setPanel('rules'); requestAnimationFrame(() => returnButton.current?.focus()) }} />
             : <FilenameParserView embedded ref={workbench} onGuard={setWorkbenchGuard} onProfile={id => { void back(id) }} />}
-        </div> : <form className="grid gap-4" onSubmit={event => {
+        </div> : <form id="source-editor-form" className="grid min-w-0 gap-4" onSubmit={event => {
             event.preventDefault()
             if (!editing && step < 3) next()
             else void save(!editing && !importing)
@@ -324,7 +336,7 @@ export function SourceEditor({ options, sources, profiles, profileLoading, profi
               <Field label="名称（可选）"><input className={field} value={draft.name} maxLength={100} disabled={saving}
                 placeholder={draft.type === 'LOCAL' ? '留空使用文件夹名称' : '留空使用 WebDAV 歌曲'} onChange={event => patch({ name: event.currentTarget.value })} /></Field>
             </section>}
-            {(editing || step === 2) && <section className="grid gap-4" data-source-step="2">
+            {(editing || step === 2) && <section className={`grid min-w-0 gap-3 ${editing ? 'border-t border-border pt-4' : ''}`} data-source-step="2">
               {draft.type === 'LOCAL' && <Check checked={draft.useForLxDownloads} disabled={saving} onChange={checked => patch({ useForLxDownloads: checked })}>将下载的歌曲保存到此目录</Check>}
               {!editing && draft.type === 'WEBDAV' && <fieldset className="grid gap-3">
                 <legend className="mb-2 text-sm font-medium">入库方式</legend>
@@ -334,6 +346,7 @@ export function SourceEditor({ options, sources, profiles, profileLoading, profi
                 </div>
                 {importing ? <>
                   <Field label={draft.file ? '更换资料包' : '选择资料包'}><input id="source-package" type="file" aria-label="新歌曲来源资料包"
+                    className={field + ' py-1.5 file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-primary hover:file:bg-secondary/80'}
                     accept=".zip,application/zip" disabled={saving} onChange={event => {
                       const file = event.currentTarget.files?.[0]
                       event.currentTarget.value = ''
@@ -372,7 +385,7 @@ export function SourceEditor({ options, sources, profiles, profileLoading, profi
                 </>}
               </details>
             </section>}
-            {!editing && step === 3 && <dl className="grid grid-cols-[auto_1fr] gap-3 rounded-lg border border-border bg-muted p-3 text-sm" data-source-step="3">
+            {!editing && step === 3 && <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 rounded-md bg-muted/60 p-3 text-sm" data-source-step="3">
               <dt>来源名称</dt><dd className="wrap-anywhere">{nameFor(draft)}</dd>
               <dt>媒体位置</dt><dd className="wrap-anywhere"><Badge variant="outline">{draft.type === 'LOCAL' ? '本地目录' : 'WebDAV'}</Badge> {summaryLocation(draft)}</dd>
               {draft.type === 'WEBDAV' && draft.username && <><dt>访问账号</dt><dd className="wrap-anywhere">{draft.username}</dd></>}
@@ -388,17 +401,6 @@ export function SourceEditor({ options, sources, profiles, profileLoading, profi
               <Button type="button" variant="outline" size="sm" disabled={profileLoading || saving} onClick={onReloadProfiles}>重新加载解析方案</Button>
             </AlertDescription></Alert>}
             {error && <Alert variant="destructive"><AlertTitle>{error}</AlertTitle></Alert>}
-            <footer className={`flex flex-wrap justify-end gap-2 border-t border-border pt-3${editing ? '' : ' sticky bottom-0 z-10 bg-card pb-3'}`}>
-              <Button type="button" variant="ghost" disabled={saving} onClick={() => { void close() }}>取消</Button>
-              {!editing && step > 1 && <Button type="button" variant="outline" disabled={saving} onClick={() => { setStep(step - 1); setError('') }}>上一步</Button>}
-              {!editing && step < 3 ? <Button type="submit" disabled={step === 2 && profileLoading}>下一步</Button> : <>
-                {!editing && !importing && <Button type="button" variant="outline" disabled={saving || profileLoading || !!profileError || !selected}
-                  onClick={() => { void save(false) }}>仅保存</Button>}
-                <Button type="submit" disabled={saving || profileLoading || !!profileError || !selected}>
-                  {saving ? '正在保存…' : editing ? '保存修改' : importing ? (draft.previewImport ? '保存并预览资料包' : '保存并导入资料包') : '保存并扫描'}
-                </Button>
-              </>}
-            </footer>
           </form>}
       </DialogContent>
     </Dialog>

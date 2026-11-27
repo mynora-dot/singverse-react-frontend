@@ -4,7 +4,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { ActionsMenu } from '@/components/actions-menu'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
+import { AdminPage, DataPanel } from '@/components/admin'
+import { PageHeader } from '@/components/ui/page-header'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useVisiblePolling } from '../../use-visible-polling'
 import { parserProfiles } from '../filename-parser/api'
@@ -333,31 +334,27 @@ export function MediaLibraryView() {
     if (!showReceipt('已保存')) setNotice(`已保存“${source.name}”的提取设置`)
   }
 
-  return <section className="grid gap-5">
-    <header className="flex flex-wrap items-center justify-between gap-3">
-      <div className="flex flex-wrap items-center gap-3"><h1 className="text-3xl font-semibold tracking-tight">歌曲来源</h1>
-        {sources.length > 1 && <span className="text-sm text-muted-foreground" aria-label={`已读取 ${sources.length} 个歌曲来源${more ? '，可继续读取' : ''}`}>{sources.length} 个来源</span>}
-      </div>
-      <div className="flex gap-2">
-        <Button variant={sources.length ? 'outline' : 'default'} onClick={() => open({ type: 'LOCAL' })}><Plus aria-hidden="true" />添加来源</Button>
+  return <AdminPage>
+    <PageHeader title="歌曲来源" badge={sources.length > 1 && <span className="text-sm text-muted-foreground" aria-label={`已读取 ${sources.length} 个歌曲来源${more ? '，可继续读取' : ''}`}>{sources.length} 个来源</span>}
+      actions={<>
+        <Button onClick={() => open({ type: 'LOCAL' })}><Plus aria-hidden="true" />添加来源</Button>
         <ActionsMenu label="歌曲来源的更多操作">
           <Button variant="ghost" className="justify-start" disabled={loading} onClick={() => { void load(); refreshProfiles() }}><RefreshCw aria-hidden="true" />刷新</Button>
           <Button variant="ghost" className="justify-start" onClick={() => open({ type: 'WEBDAV', forImport: true })}><Upload aria-hidden="true" />导入资料包</Button>
           <Button asChild variant="ghost" className="justify-start"><Link to={recognition}><WandSparkles aria-hidden="true" />文件名识别</Link></Button>
         </ActionsMenu>
-      </div>
-    </header>
+      </>} />
     {notice && <Alert role="status"><AlertTitle>{notice}</AlertTitle><AlertDescription>
       <Button size="sm" variant="ghost" onClick={() => setNotice('')}>关闭提示</Button>
     </AlertDescription></Alert>}
     {error && <Alert variant="destructive"><AlertTitle>{error}</AlertTitle><AlertDescription>
       <Button size="sm" variant="outline" onClick={() => { void load() }}>重试</Button>
     </AlertDescription></Alert>}
-    <section className="grid gap-4" aria-label="歌曲来源" aria-busy={loading}>
-      {loading && !sources.length && <p role="status" className="text-sm text-muted-foreground">正在读取来源…</p>}
-      {loaded && !loading && !sources.length && !error && <Card><CardContent className="grid justify-items-center gap-3">
+    <section className="grid min-w-0 gap-3" aria-label="歌曲来源" aria-busy={loading}>
+      {loading && !sources.length && <DataPanel loading loadingLabel="正在读取来源…" />}
+      {loaded && !loading && !sources.length && !error && <DataPanel empty={<>
         <FolderOpen className="size-8 text-muted-foreground" aria-hidden="true" /><p>暂无歌曲来源</p><Button onClick={() => open({ type: 'LOCAL' })}>添加来源</Button>
-      </CardContent></Card>}
+      </>} />}
       {sources.map(source => {
         const View = source.type === 'LOCAL' ? LocalSourceCard : WebDavSourceCard
         return <View key={source.id} source={source} status={statuses[source.id]} result={scanResult[source.id]} scanDisabled={!!scanning}
@@ -380,13 +377,10 @@ export function MediaLibraryView() {
     {editor && <SourceEditor options={editor} confirm={confirm} sources={sources} profiles={profiles} profileLoading={profilesLoading}
       profileError={profilesError} onReloadProfiles={refreshProfiles} onClose={() => setEditor(undefined)} onSaved={saved} />}
     {confirmation && <Dialog open onOpenChange={open => { if (!open) settle(false) }}>
-      <DialogContent onPointerDownOutside={event => event.preventDefault()}>
-        <DialogHeader><DialogTitle>{confirmation.title}</DialogTitle><DialogDescription>{confirmation.text}</DialogDescription></DialogHeader>
-        <footer className="flex flex-wrap justify-end gap-2">
-          <Button variant="outline" onClick={() => settle(false)}>{confirmation.cancel ?? '取消'}</Button>
-          <Button onClick={() => settle(true)}>{confirmation.accept}</Button>
-        </footer>
+      <DialogContent onPointerDownOutside={event => event.preventDefault()}
+        header={<DialogHeader><DialogTitle>{confirmation.title}</DialogTitle><DialogDescription>{confirmation.text}</DialogDescription></DialogHeader>}
+        footer={<><Button variant="outline" onClick={() => settle(false)}>{confirmation.cancel ?? '取消'}</Button><Button variant={confirmation.accept === '移除' || confirmation.accept === '全部下架' ? 'destructive' : 'default'} onClick={() => settle(true)}>{confirmation.accept}</Button></>}>
       </DialogContent>
     </Dialog>}
-  </section>
+  </AdminPage>
 }

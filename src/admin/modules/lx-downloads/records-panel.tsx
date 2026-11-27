@@ -1,6 +1,7 @@
 import { FolderDown, RefreshCw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
+import { DataPanel, DataToolbar } from '@/components/admin'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { active, bytes, lx, message, qualities, stateNames, type Batch, type Item, type Page, type Status } from './api'
@@ -260,33 +261,32 @@ export function RecordsPanel({ visible, status, batchId, revision, receipt, onCr
   const currentReceipt = (shownList?.page ?? listPage) === 0 && batchId && receipt?.id === batchId && !records.some(batch => batch.id === receipt.id) ? selected : undefined
   const batches = currentReceipt ? [currentReceipt, ...records].slice(0, 20) : records
   const displayed = batches.filter(batch => matches(batch, filter))
-  return <section aria-label="下载记录" hidden={!visible} className="space-y-4">
-    <div className={group + ' justify-between'}><h2 className="text-lg font-semibold">下载记录</h2><Button type="button" variant="ghost" disabled={loading} onClick={() => setAttempt(value => value + 1)}><RefreshCw aria-hidden="true" />刷新记录</Button></div>
+  return <section aria-label="下载记录" hidden={!visible} className="min-w-0 space-y-3">
+    <DataToolbar actions={<Button type="button" variant="ghost" size="icon" className="size-9" aria-label="刷新记录" title="刷新记录" disabled={loading} onClick={() => setAttempt(value => value + 1)}><RefreshCw aria-hidden="true" /></Button>}>
+      <h2 className="sr-only md:not-sr-only md:font-semibold">下载记录</h2>
+      <RadioGroup label="下载记录筛选" options={filters.map(option => ({ ...option, label: option.label + ' ' + batches.filter(batch => matches(batch, option.value)).length }))} value={filter} onChange={setFilter} />
+    </DataToolbar>
     <DownloadError error={error} retry={() => setAttempt(value => value + 1)} />
-    {!batches.length && !loading && !error && <p className={muted}>暂无下载记录</p>}
-    <RadioGroup label="下载记录筛选" options={filters.map(option => ({ ...option, label: option.label + ' ' + batches.filter(batch => matches(batch, option.value)).length }))} value={filter} onChange={setFilter} />
-    {(shownList?.total ?? 0) > 20 && <p className={muted}>筛选当前页的 {batches.length} 个批次</p>}
     {!!batches.length && !displayed.length && <p role="status" className={muted}>当前页暂无{filters.find(option => option.value === filter)?.label}的下载批次。</p>}
-    {(selected || itemError || (itemLoading && batchId)) && <section ref={detailRef} aria-label="批次歌曲详情" tabIndex={-1} className="grid scroll-mt-20 gap-3 rounded-xl border border-border p-4">
-      <div><h3 className="font-semibold wrap-anywhere">{catalogText(selected?.name || '下载详情')}</h3><p className={muted}>保存位置：{selected?.path}</p></div>
-      <DownloadError error={itemError} retry={() => setAttempt(value => value + 1)} />
-      {itemLoading && !items && <p role="status" className={muted}>正在读取歌曲记录…</p>}
-      <ul className="divide-y divide-border">{items?.items.map(item => <ItemRow key={item.id} item={item} onSearch={onSearch} />)}</ul>
-      {items && <PageNav label="批次歌曲分页" total={items.total} page={items.page} loading={itemLoading} unit="首" setPage={page => {
-        if (page === itemPage) setAttempt(value => value + 1)
-        else setItemPosition({ id: batchId, page })
-      }} />}
-    </section>}
+    <DataPanel loading={loading && !batches.length} loadingLabel="正在读取下载记录" empty={!batches.length && !loading && !error && '暂无下载记录'}
+      pagination={shownList && shownList.total > 20 && <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs text-muted-foreground">筛选当前页的 {batches.length} 个批次</span>
+        <PageNav label="下载记录分页" total={shownList.total} page={shownList.page} loading={loading} unit="批" setPage={page => {
+          if (page === listPage) setAttempt(value => value + 1)
+          else setRecordPosition({ revision, page })
+        }} />
+      </div>}>
+      <div className="divide-y divide-border">
     {displayed.map(batch => {
       const processed = saved(batch)
       const progress = batch.total ? Math.min(100, Math.round(processed / batch.total * 100)) : 0
       const retryCount = attention(batch)
-      return <article key={batch.id} className={`grid gap-3 rounded-xl border p-4 ${selected?.id === batch.id ? 'border-primary/45 bg-muted/35' : 'border-border'}`}>
+      return <article key={batch.id} className={`grid min-w-0 gap-1.5 px-3 py-3 hover:bg-muted/40 sm:px-4 ${selected?.id === batch.id ? 'bg-secondary/40' : ''}`}>
         <div className={group}>
-          <span className="grid size-11 place-items-center rounded-lg bg-secondary text-primary"><FolderDown className="size-5" aria-hidden="true" /></span>
-          <div className="min-w-0 grow wrap-anywhere"><div className={group}><button className="text-left font-semibold hover:underline" type="button" onClick={() => choose(batch)}>{catalogText(batch.name)}</button><Badge variant={retryCount ? 'outline' : 'secondary'}>{stateNames[batch.status] || batch.status}</Badge></div><p className={muted}>{date(batch.createdAt)} · {batch.total} 首 · {qualityName(batch.quality)}</p></div>
+          <span className="grid size-9 shrink-0 place-items-center rounded-md bg-secondary text-primary"><FolderDown className="size-5" aria-hidden="true" /></span>
+          <div className="min-w-0 grow wrap-anywhere"><div className={group}><button className="text-left font-semibold hover:underline" type="button" onClick={() => choose(batch)}>{catalogText(batch.name)}</button><Badge variant={retryCount ? 'warning' : batch.status === 'SUCCEEDED' ? 'success' : 'secondary'}>{stateNames[batch.status] || batch.status}</Badge></div><p className={muted}>{date(batch.createdAt)} · {batch.total} 首 · {qualityName(batch.quality)}</p></div>
           <div className={group}><Button type="button" variant="outline" size="sm" onClick={() => choose(batch)}>{selected?.id === batch.id ? '刷新详情' : '查看歌曲'}</Button>
-            {active(batch.status) && <Button type="button" variant="outline" size="sm" disabled={busy || batch.status === 'CANCELLING'} onClick={() => setConfirm({ batch, type: 'cancel' })}>取消未完成项目</Button>}
+            {active(batch.status) && <Button type="button" variant="destructive-outline" size="sm" disabled={busy || batch.status === 'CANCELLING'} onClick={() => setConfirm({ batch, type: 'cancel' })}>取消未完成项目</Button>}
             {!!retryCount && <Button type="button" size="sm" disabled={busy || !status?.ready} onClick={() => { if (status?.ready) setConfirm({ batch, type: 'retry', configuration: status }) }}>重试未完成歌曲</Button>}
           </div>
         </div>
@@ -297,10 +297,18 @@ export function RecordsPanel({ visible, status, batchId, revision, receipt, onCr
         <details><summary className="py-2 text-sm text-muted-foreground">保存位置与任务信息</summary><p className={muted}>保存到：{batch.path}</p><p className={muted}>音质：{qualityName(batch.quality)}</p></details>
       </article>
     })}
-    {shownList && <PageNav label="下载记录分页" total={shownList.total} page={shownList.page} loading={loading} unit="批" setPage={page => {
-      if (page === listPage) setAttempt(value => value + 1)
-      else setRecordPosition({ revision, page })
-    }} />}
+      </div>
+    </DataPanel>
+    {(selected || itemError || (itemLoading && batchId)) && <section ref={detailRef} aria-label="批次歌曲详情" tabIndex={-1} className="grid min-w-0 scroll-mt-20 gap-2 rounded-[0.625rem] border border-primary/25 bg-secondary/20 p-3 sm:p-4">
+      <DataToolbar><h3 className="font-semibold wrap-anywhere">{catalogText(selected?.name || '下载详情')}</h3><p className={muted}>保存位置：{selected?.path}</p></DataToolbar>
+      <DownloadError error={itemError} retry={() => setAttempt(value => value + 1)} />
+      <DataPanel loading={itemLoading && !items} loadingLabel="正在读取歌曲记录…" pagination={items && items.total > 20 && <PageNav label="批次歌曲分页" total={items.total} page={items.page} loading={itemLoading} unit="首" setPage={page => {
+        if (page === itemPage) setAttempt(value => value + 1)
+        else setItemPosition({ id: batchId, page })
+      }} />}>
+        <ul className="divide-y divide-border px-3 sm:px-4">{items?.items.map(item => <ItemRow key={item.id} item={item} onSearch={onSearch} />)}</ul>
+      </DataPanel>
+    </section>}
     {confirm && <ConfirmAction title={confirm.type === 'cancel' ? '取消未完成下载' : '重新尝试下载'}
       message={confirm.type === 'cancel' ? `取消“${catalogText(confirm.batch.name)}”中尚未完成的歌曲？已经下载并入库的歌曲会保留。正在发布完整文件的歌曲会完成入库。` : `重试失败、中断和取消的歌曲。保存到：${confirm.configuration.target.path || '未设置'}；使用音源：${confirm.configuration.activeSource?.name || '未启用'}；音质：${qualityName(confirm.batch.quality)}。`}
       busy={busy} error={actionError} confirmLabel={confirm.type === 'cancel' ? '取消下载' : confirm.configuration.ready ? '开始重试' : '重新核对配置'}

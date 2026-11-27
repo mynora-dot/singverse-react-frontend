@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent,
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Switch } from '@/components/ui/switch'
 import { ApiError } from '@/lib/auth'
 import { fieldClass } from '../../password-recovery'
 import { ai } from './api'
@@ -200,9 +201,13 @@ export function ServiceEditor({ service, kind, trigger, providers, draft, update
         if (!trigger.isConnected || trigger.disabled) return
         event.preventDefault()
         trigger.focus({ preventScroll: true })
-      }}>
-        <DialogHeader><DialogTitle>{service ? '编辑' : '添加'}{model ? '模型' : '搜索'}服务</DialogTitle><DialogDescription className="sr-only">配置服务、凭据和请求选项</DialogDescription></DialogHeader>
-        <form className="grid gap-3" onSubmit={submit} aria-busy={busy}>
+      }}
+        header={<DialogHeader><DialogTitle>{service ? '编辑' : '添加'}{model ? '模型' : '搜索'}服务</DialogTitle><DialogDescription className="sr-only">配置服务、凭据和请求选项</DialogDescription></DialogHeader>}
+        footer={<>
+          <Button type="button" variant="outline" disabled={busy} onClick={onClose}>取消</Button>
+          <Button type="submit" form="ai-service-editor" disabled={busy || revisionConflict}>{busy && !revisionConflict ? '保存中…' : '保存服务'}</Button>
+        </>}>
+        <form id="ai-service-editor" className="grid min-w-0 gap-3" onSubmit={submit} aria-busy={busy}>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="grid gap-1.5 text-sm">配置名称<input className={fieldClass} maxLength={100} value={draft.name} disabled={busy} aria-required="true" onChange={event => edit({ name: event.target.value })} /></label>
             <label className="grid gap-1.5 text-sm">服务厂商<select className={fieldClass} value={draft.provider} disabled={busy} onChange={event => changeProvider(event.target.value)}>
@@ -244,7 +249,7 @@ export function ServiceEditor({ service, kind, trigger, providers, draft, update
             {discoveryError && <p role="alert" className="text-destructive">{discoveryError}{!revisionConflict && '。也可手动输入模型 ID。'}</p>}
             {discovery && <p role="status" className="text-muted-foreground">{discovery.items.length ? `已获取 ${discovery.items.length} 个模型，可搜索选择。` : '服务未返回可选模型，可手动输入模型 ID。'}{discovery.truncated && '列表尚有其他模型，也可手动输入。'}</p>}
           </div>}
-          <details className="rounded-lg border border-border px-3" onInvalid={event => { event.currentTarget.open = true }}>
+          <details className="border-y border-border" onInvalid={event => { event.currentTarget.open = true }}>
             <summary className="py-2.5 text-sm font-medium">更多设置</summary>
             <div className="grid gap-2 pb-3 sm:grid-cols-2">
               <SettingNumberInput label="请求超时（秒）" min={5} max={180} value={draft.timeoutSeconds} disabled={busy}
@@ -255,12 +260,11 @@ export function ServiceEditor({ service, kind, trigger, providers, draft, update
                 onChange={maxResults => edit({ maxResults })} />}
             </div>
           </details>
-          <label className="flex min-h-10 items-center gap-2 text-sm"><input role="switch" type="checkbox" checked={draft.enabled} disabled={busy} onChange={event => edit({ enabled: event.target.checked })} />启用此服务</label>
+          <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm"><Switch checked={draft.enabled} disabled={busy} onChange={event => edit({ enabled: event.target.checked })} />启用此服务</label>
           {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
           {revisionConflict && <Button type="button" variant="outline" className="justify-self-start" disabled={busy}
             onClick={() => void reload()}>{busy ? '正在读取最新服务配置…' : '加载最新服务配置，保留草稿'}</Button>}
           {reloadNotice && <p role="status" className="text-muted-foreground">{reloadNotice}</p>}
-          <div className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={busy} onClick={onClose}>取消</Button><Button type="submit" disabled={busy || revisionConflict}>{busy && !revisionConflict ? '保存中…' : '保存服务'}</Button></div>
         </form>
       </DialogContent>
     </Dialog>

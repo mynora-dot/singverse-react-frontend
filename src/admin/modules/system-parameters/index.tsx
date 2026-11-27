@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useBeforeUnload, useBlocker, useNavigate } from 'react-router'
-import { CircleAlert, Download, Eye, EyeOff, Shield, TriangleAlert } from 'lucide-react'
+import { CircleAlert, Download, Eye, EyeOff, KeyRound, ListChecks, Shield, ShieldCheck, TriangleAlert, UserRound, type LucideIcon } from 'lucide-react'
+import { AdminPage } from '@/components/admin'
+import { PageHeader } from '@/components/ui/page-header'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -21,16 +23,19 @@ const actions: Record<Operation, { title: string; endpoint: string }> = {
   recovery: { title: '验证身份', endpoint: '/api/v1/system/parameters/mfa/recovery-codes' },
 }
 
-function SecurityRow({ title, description, status, children }: { title: string; description?: string; status?: ReactNode; children?: ReactNode }) {
-  return (
-    <section className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-5">
-      <div className="min-w-0 max-sm:basis-full">
-        <h2 className="flex flex-wrap items-center gap-2 font-semibold">{title}{status}</h2>
-        {description && <p className="mt-1 text-sm text-muted-foreground wrap-anywhere">{description}</p>}
+function SecurityRow({ icon: Icon, title, description, status, children }: {
+  icon: LucideIcon; title: string; description?: string; status?: ReactNode; children?: ReactNode
+}) {
+  return <section className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 py-2.5 sm:px-4">
+    <div className="flex min-w-0 flex-1 basis-36 items-center gap-2.5">
+      <span className="grid size-9 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground"><Icon className="size-4" aria-hidden="true" /></span>
+      <div className="min-w-0">
+        <h2 className="flex flex-wrap items-center gap-1.5 text-[15px] font-semibold sm:text-base">{title}{status}</h2>
+        {description && <p className="text-sm text-muted-foreground wrap-anywhere">{description}</p>}
       </div>
-      {children && <div className="flex flex-wrap gap-2">{children}</div>}
-    </section>
-  )
+    </div>
+    {children && <div className="ml-auto flex flex-wrap items-center gap-1.5">{children}</div>}
+  </section>
 }
 
 function PasswordInput({ id, autoComplete, disabled, value, setValue }: {
@@ -260,24 +265,24 @@ export function ParametersView() {
   }
 
   return (
-    <div className="grid max-w-6xl gap-5">
-      <h1 className="text-3xl font-semibold tracking-tight">账号与安全</h1>
-      {account.defaultPassword && <Alert><TriangleAlert aria-hidden="true" /><AlertDescription>当前仍在使用默认密码，请及时修改并开启二次验证。</AlertDescription></Alert>}
+    <AdminPage width="narrow">
+      <PageHeader title="账号与安全" />
+      {account.defaultPassword && <Alert variant="warning"><TriangleAlert aria-hidden="true" /><AlertDescription>当前仍在使用默认密码，请及时修改并开启二次验证。</AlertDescription></Alert>}
       {refreshed?.error && <ErrorAlert message={refreshed.error} />}
       {!operation && !setup && <ErrorAlert message={error} />}
-      <section className="sv-panel divide-y divide-border rounded-xl border border-border px-5 sm:px-6" aria-label="账号安全设置">
-        <SecurityRow title="登录账号" description={account.username}>
-          <Button variant="outline" type="button" onClick={event => begin('username', event.currentTarget)}>修改登录账号</Button>
+      <section className="min-w-0 divide-y divide-border overflow-hidden rounded-[0.625rem] border border-border bg-card" aria-label="账号安全设置">
+        <SecurityRow icon={UserRound} title="登录账号" description={account.username}>
+          <Button variant="outline" size="sm" type="button" onClick={event => begin('username', event.currentTarget)}>修改登录账号</Button>
         </SecurityRow>
-        <SecurityRow title="登录密码" status={<Badge variant="outline">{account.defaultPassword ? '待修改' : '已设置'}</Badge>}>
-          <Button variant="outline" type="button" onClick={event => begin('password', event.currentTarget)}>修改密码</Button>
+        <SecurityRow icon={KeyRound} title="登录密码" status={<Badge variant={account.defaultPassword ? 'warning' : 'success'}>{account.defaultPassword ? '待修改' : '已设置'}</Badge>}>
+          <Button variant="outline" size="sm" type="button" onClick={event => begin('password', event.currentTarget)}>修改密码</Button>
         </SecurityRow>
-        <SecurityRow title="二次验证" status={<Badge variant="outline">{account.mfaEnabled ? '已开启' : '未开启'}</Badge>}>
-          <Button variant="outline" type="button" onClick={event => begin('setup', event.currentTarget)}>{account.mfaEnabled ? '重新绑定认证器' : '开启二次验证'}</Button>
-          {account.mfaEnabled && <Button type="button" variant="outline" className="text-destructive" onClick={event => begin('disable', event.currentTarget)}>关闭二次验证</Button>}
+        <SecurityRow icon={ShieldCheck} title="二次验证" status={<Badge variant={account.mfaEnabled ? 'success' : 'warning'}>{account.mfaEnabled ? '已开启' : '未开启'}</Badge>}>
+          <Button variant="outline" size="sm" type="button" onClick={event => begin('setup', event.currentTarget)}>{account.mfaEnabled ? '重新绑定认证器' : '开启二次验证'}</Button>
+          {account.mfaEnabled && <Button type="button" variant="destructive-outline" size="sm" onClick={event => begin('disable', event.currentTarget)}>关闭二次验证</Button>}
         </SecurityRow>
-        <SecurityRow title="恢复码" description={account.mfaEnabled ? `剩余 ${account.recoveryCodesRemaining} 枚` : '未生成'}>
-          {account.mfaEnabled && <Button variant="outline" type="button" onClick={event => begin('recovery', event.currentTarget)}>重新生成恢复码</Button>}
+        <SecurityRow icon={ListChecks} title="恢复码" description={account.mfaEnabled ? `剩余 ${account.recoveryCodesRemaining} 枚` : '未生成'}>
+          {account.mfaEnabled && <Button variant="outline" size="sm" type="button" onClick={event => begin('recovery', event.currentTarget)}>重新生成恢复码</Button>}
         </SecurityRow>
       </section>
 
@@ -286,12 +291,16 @@ export function ParametersView() {
           if (setup || recoveryCodes.length) return
           event.preventDefault()
           opener.current?.focus()
-        }}>
-          <DialogHeader>
+        }}
+          header={<DialogHeader>
             <DialogTitle>{operation && actions[operation].title}</DialogTitle>
             <DialogDescription className="sr-only">输入当前密码及所需验证信息</DialogDescription>
-          </DialogHeader>
-          <form className="grid gap-3" onSubmit={submit} aria-busy={busy}>
+          </DialogHeader>}
+          footer={<>
+            <Button type="button" variant="outline" disabled={busy} onClick={() => resetForm()}>取消</Button>
+            <Button type="submit" form="security-operation-form" variant={operation === 'disable' ? 'destructive' : 'default'} disabled={busy || !password}>{busy ? '正在验证…' : '确认'}</Button>
+          </>}>
+          <form id="security-operation-form" className="grid gap-3" onSubmit={submit} aria-busy={busy}>
             <div className="grid gap-1.5"><label htmlFor="security-current">当前密码</label><PasswordInput id="security-current" autoComplete="current-password" disabled={busy} value={password} setValue={setPassword} /></div>
             {account.mfaEnabled && <div className="grid gap-1.5">
               <label htmlFor="security-code">动态码 / 恢复码</label>
@@ -309,10 +318,6 @@ export function ParametersView() {
             </>}
             {operation !== 'setup' && <p className="text-sm text-muted-foreground">确认后所有设备需重新登录。</p>}
             <ErrorAlert message={error} />
-            <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" disabled={busy} onClick={() => resetForm()}>取消</Button>
-              <Button type="submit" disabled={busy || !password}>{busy ? '正在验证…' : '确认'}</Button>
-            </div>
           </form>
         </DialogContent>
       </Dialog>
@@ -321,12 +326,16 @@ export function ParametersView() {
         <DialogContent className="max-w-md" showCloseButton={false} onEscapeKeyDown={event => {
           event.preventDefault()
           if (!pending.current) closeBinding()
-        }} onPointerDownOutside={event => event.preventDefault()}>
-          <DialogHeader>
+        }} onPointerDownOutside={event => event.preventDefault()}
+          header={<DialogHeader>
             <DialogTitle>绑定认证器</DialogTitle>
             <DialogDescription>使用认证器扫描二维码，再输入动态码确认。5 分钟内有效。</DialogDescription>
-          </DialogHeader>
-          {setup && <form className="grid gap-3" onSubmit={confirmBinding} aria-busy={busy}>
+          </DialogHeader>}
+          footer={<>
+            <Button type="button" variant="outline" disabled={busy} onClick={cancelBinding}>取消绑定</Button>
+            <Button type="submit" form="security-binding-form" disabled={busy || !bindingCode}>确认开启</Button>
+          </>}>
+          {setup && <form id="security-binding-form" className="grid gap-3" onSubmit={confirmBinding} aria-busy={busy}>
             <img src={setup.qrDataUrl} alt="认证器绑定二维码" width="176" height="176" className="rounded-xl bg-white p-2" />
             <p className="text-sm wrap-anywhere">手动密钥 <code className="font-mono text-muted-foreground">{setup.secret}</code></p>
             <div className="grid gap-1.5">
@@ -337,7 +346,6 @@ export function ParametersView() {
               }} autoComplete="one-time-code" inputMode="numeric" maxLength={6} disabled={busy} aria-invalid={error === invalidBindingCode} required />
             </div>
             <ErrorAlert message={error} />
-            <div className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={busy} onClick={cancelBinding}>取消绑定</Button><Button type="submit" disabled={busy || !bindingCode}>确认开启</Button></div>
           </form>}
         </DialogContent>
       </Dialog>
@@ -346,25 +354,23 @@ export function ParametersView() {
         <DialogContent className="max-w-md" showCloseButton={false} onEscapeKeyDown={event => {
           event.preventDefault()
           if (confirmSaved) returnToRecoveryCodes()
-        }} onPointerDownOutside={event => event.preventDefault()}>
-          <DialogHeader>
+        }} onPointerDownOutside={event => event.preventDefault()}
+          header={<DialogHeader>
             <DialogTitle>保存恢复码</DialogTitle>
             <DialogDescription>恢复码只展示这一次。每枚仅能使用一次，请离线保存。</DialogDescription>
-          </DialogHeader>
-          <pre className="select-text rounded-md bg-muted p-4 font-mono text-sm">{recoveryCodes.join('\n')}</pre>
-          <p className="text-sm text-muted-foreground">安全设置已更新，保存后需要重新登录。</p>
-          <div className={confirmSaved ? 'grid gap-2 border-t border-border pt-3' : undefined}>
-            {confirmSaved && <p className="text-sm">确认已妥善保存恢复码？关闭后无法再次查看。</p>}
-            <div className="flex flex-wrap justify-end gap-2">
-              {confirmSaved ? <Button variant="outline" type="button" onClick={returnToRecoveryCodes}>返回保存</Button> :
+          </DialogHeader>}
+          footer={<>
+            {confirmSaved ? <Button variant="outline" type="button" onClick={returnToRecoveryCodes}>返回保存</Button> :
                 <Button type="button" variant="outline" onClick={download}><Download aria-hidden="true" />下载恢复码</Button>}
               <Button ref={savedCodesButton} type="button" onClick={acknowledgeRecoveryCodes}>
                 {confirmSaved ? '已保存，重新登录' : <><Shield aria-hidden="true" />已保存</>}
               </Button>
-            </div>
-          </div>
+          </>}>
+          <pre className="select-text rounded-md bg-muted p-4 font-mono text-sm">{recoveryCodes.join('\n')}</pre>
+          <p className="text-sm text-muted-foreground">安全设置已更新，保存后需要重新登录。</p>
+          {confirmSaved && <p className="border-t border-border pt-2 text-sm">确认已妥善保存恢复码？关闭后无法再次查看。</p>}
         </DialogContent>
       </Dialog>
-    </div>
+    </AdminPage>
   )
 }

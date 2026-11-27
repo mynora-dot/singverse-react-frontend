@@ -1,20 +1,20 @@
 .sv-home {
-  --home-paper: #f8f8f5;
-  --home-card: #fff;
-  --home-line: #dedfd8;
-  --home-ink: #20251f;
-  --home-muted: #5d655e;
+  --home-paper: var(--background);
+  --home-card: var(--card);
+  --home-line: var(--border);
+  --home-ink: var(--foreground);
+  --home-muted: var(--muted-foreground);
   min-height: 100dvh;
   background: var(--home-paper);
   color: var(--home-ink);
   font: 400 16px/1.5 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
 }
 [data-theme='dark'] .sv-home {
-  --home-paper: #181b19;
-  --home-card: #232724;
-  --home-line: #3c413d;
-  --home-ink: #f2f3ed;
-  --home-muted: #b5beb6;
+  --home-paper: var(--background);
+  --home-card: var(--card);
+  --home-line: var(--border);
+  --home-ink: var(--foreground);
+  --home-muted: var(--muted-foreground);
 }
 .sv-home :where(button, a) { touch-action: manipulation; }
 .sv-home :where(button) { font: inherit; cursor: pointer; }

@@ -1,9 +1,11 @@
-import { ArrowRight, ClipboardCheck, Clock3, List, MessageSquare, Plus, Search, Settings, Trash2, X } from 'lucide-react'
+import { ArrowRight, ClipboardCheck, Clock3, List, MessageSquare, Plus, Search, Trash2, X } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
+import { AdminPage } from '@/components/admin'
 import { Button } from '@/components/ui/button'
+import { PageHeader } from '@/components/ui/page-header'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { useConfirmation } from '@/components/use-confirmation'
 import { cn } from '@/lib/utils'
@@ -61,7 +63,7 @@ function AssistantTasks({ ids }: { ids: string[] }) {
 
   if (!ids.length) return null
   return (
-    <section className="grid gap-3 rounded-xl border border-border bg-card p-3" aria-label="业务任务进度">
+    <section className="grid min-w-0 gap-2 py-2.5" aria-label="业务任务进度">
       <header className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">业务任务进度</h3><span className="text-xs text-muted-foreground">停止对话后仍继续</span></header>
       {tasks.map(task => <article key={task.id} className="grid gap-1 border-t border-border pt-2 text-sm">
         <div className="flex items-center justify-between gap-2"><strong className="wrap-anywhere">{task.name}</strong><Badge variant="outline">{statusNames[task.status] ?? task.status}</Badge></div>
@@ -135,6 +137,7 @@ export function AssistantWorkbench() {
   const resultCount = operations.length + results.length
   const selected = state.detail?.runs.find(item => item.id === state.selectedRunId)
   const taskIds = taskIdsFrom([...operations.map(item => item.result), ...results.map(event => event.data.result)])
+  const statusLabel = state.status ? (state.status.ready ? '已就绪' : '等待配置') : state.error ? '状态暂不可用' : '正在读取状态'
 
   useAssistant(initial.current)
   useEffect(() => {
@@ -157,7 +160,7 @@ export function AssistantWorkbench() {
   async function remove(id: string) {
     if (!await confirm({
       title: '删除会话', text: '将删除这个会话的消息、运行记录和确认记录。已创建的歌单和业务任务会保留。',
-      accept: '删除会话', cancel: '保留',
+      accept: '删除会话', cancel: '保留', tone: 'destructive',
     })) return
     setHistoryError('')
     setHistoryError(await deleteConversation(id) ?? '')
@@ -169,67 +172,65 @@ export function AssistantWorkbench() {
   }
 
   return (
-    <section className="grid gap-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2"><h1 className="text-3xl font-semibold tracking-tight">管理助手</h1><Badge variant={state.status?.ready ? 'secondary' : 'outline'}>{state.status?.ready ? '已就绪' : '等待配置'}</Badge></div>
-        <div className="flex flex-wrap items-center gap-2">
+    <AdminPage className="gap-3 sm:gap-4">
+      <PageHeader title="管理助手" badge={<Badge variant={state.status?.ready ? 'success' : 'secondary'}>{statusLabel}</Badge>} actions={<>
           <Dialog open={historyOpen} onOpenChange={open => { if (open) setHistoryError(''); setHistoryOpen(open) }}>
-            <DialogTrigger asChild><Button type="button" variant="outline"><Clock3 aria-hidden="true" />会话历史</Button></DialogTrigger>
-            <DialogContent className="max-w-xl" onPointerDownOutside={event => event.preventDefault()}>
-              <DialogHeader><DialogTitle>会话历史</DialogTitle><DialogDescription className="sr-only">切换或删除已保存会话</DialogDescription></DialogHeader>
+            <DialogTrigger asChild><Button type="button" variant="outline" size="sm" className="max-sm:size-11 max-sm:px-0" aria-label="会话历史" title="会话历史"><Clock3 aria-hidden="true" /><span className="hidden sm:inline">会话历史</span></Button></DialogTrigger>
+            <DialogContent className="max-w-xl" onPointerDownOutside={event => event.preventDefault()}
+              header={<DialogHeader><DialogTitle>会话历史</DialogTitle><DialogDescription className="sr-only">切换或删除已保存会话</DialogDescription></DialogHeader>}>
               {historyError && <Alert variant="destructive"><AlertDescription>{historyError}</AlertDescription></Alert>}
-              <div className="max-h-[55dvh] divide-y divide-border overflow-y-auto">
+              <div className="divide-y divide-border">
                 {state.conversations.map(item => <div className={cn('flex items-center gap-2', item.id === conversationId && 'bg-muted')} key={item.id}>
-                  <button type="button" className="grid min-w-0 flex-1 gap-1 rounded-md p-3 text-left text-sm" onClick={() => { setHistoryOpen(false); void selectConversation(item.id) }}>
+                  <button type="button" className="grid min-w-0 flex-1 gap-0.5 rounded-md p-2.5 text-left text-sm hover:bg-muted/40" onClick={() => { setHistoryOpen(false); void selectConversation(item.id) }}>
                     <strong className="wrap-anywhere">{item.title}</strong><small className="text-muted-foreground">{time(item.updatedAt)}{item.activeRunId && ' · 有活动运行'}</small>
                   </button>
-                  <Button type="button" variant="ghost" size="icon" aria-label={`删除会话 ${item.title}`} disabled={state.busy || !!state.selecting || !!item.activeRunId}
+                  <Button type="button" variant="destructive-outline" size="icon" className="size-9 border-transparent bg-transparent" aria-label={`删除会话 ${item.title}`} disabled={state.busy || !!state.selecting || !!item.activeRunId}
                     onClick={() => void remove(item.id)}><Trash2 aria-hidden="true" /></Button>
                 </div>)}
                 {!state.conversations.length && <p className="text-sm text-muted-foreground">还没有对话记录。</p>}
               </div>
             </DialogContent>
           </Dialog>
-          <Button type="button" variant="outline" disabled={state.busy || !!state.selecting} onClick={() => void newConversation()}><Plus aria-hidden="true" />新建对话</Button>
-          <Button asChild variant="outline" size="icon"><Link to="/system/ai/features/assistant" aria-label="助手设置"><Settings aria-hidden="true" /></Link></Button>
-        </div>
-      </header>
-      <nav className="flex gap-2 md:hidden" aria-label="助手视图">
-        <Button type="button" variant={tab === 'chat' ? 'secondary' : 'outline'} aria-current={tab === 'chat' ? 'page' : undefined} onClick={() => setTab('chat')}><MessageSquare aria-hidden="true" />对话</Button>
-        <Button type="button" variant={tab === 'results' ? 'secondary' : 'outline'} aria-current={tab === 'results' ? 'page' : undefined} onClick={showPendingResults}><ClipboardCheck aria-hidden="true" />结果与操作 {pending.length ? `${pending.length} 待确认` : ''}</Button>
+          <Button type="button" size="sm" disabled={state.busy || !!state.selecting} onClick={() => void newConversation()}><Plus aria-hidden="true" />新建对话</Button>
+      </>} />
+      <nav className="flex flex-wrap gap-2 border-b border-border md:hidden" aria-label="助手视图">
+        <Button type="button" variant="ghost" size="sm" className="rounded-none border-b-2 border-transparent px-1.5 aria-current:border-primary aria-current:text-primary" aria-current={tab === 'chat' ? 'page' : undefined} onClick={() => setTab('chat')}><MessageSquare aria-hidden="true" />对话</Button>
+        <Button type="button" variant="ghost" size="sm" className="rounded-none border-b-2 border-transparent px-1.5 aria-current:border-primary aria-current:text-primary" aria-current={tab === 'results' ? 'page' : undefined} onClick={showPendingResults}><ClipboardCheck aria-hidden="true" />结果与操作 {pending.length ? `${pending.length} 待确认` : ''}</Button>
       </nav>
-      <div className="sv-panel grid min-h-[620px] min-w-0 overflow-hidden rounded-xl border border-border md:h-[max(650px,calc(100dvh-235px))] md:max-h-[1100px] md:grid-cols-[minmax(0,1.35fr)_minmax(20rem,1fr)]">
-        <section className={cn('min-h-0 min-w-0 flex-col border-border md:flex md:border-r', tab === 'results' ? 'flex' : 'hidden')} aria-label="结果与操作">
-          <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted px-3 py-2 sm:px-4">
-            <strong className="flex items-center gap-2"><ClipboardCheck className="size-4" aria-hidden="true" />结果与操作 {!!resultCount && <Badge variant="outline">{resultCount}</Badge>}</strong>
+      <div className={cn('grid min-w-0 overflow-hidden rounded-[0.625rem] border border-border bg-card md:grid-cols-[minmax(0,1.35fr)_minmax(20rem,1fr)]',
+        (state.status?.ready || !!state.detail?.runs.length) && 'md:h-[clamp(30rem,calc(100dvh-182px),68.75rem)]')}>
+        <ConversationPane className={cn('min-h-0', tab === 'chat' ? 'flex' : 'hidden md:flex')} onResults={showPendingResults} />
+        <section className={cn('min-h-0 min-w-0 flex-col border-border md:flex md:border-l', tab === 'results' ? 'flex' : 'hidden')} aria-label="结果与操作">
+          <header className="flex flex-wrap items-center justify-between gap-1.5 border-b border-border bg-muted/65 px-3 py-1.5 sm:px-4">
+            <strong className="flex items-center gap-2"><ClipboardCheck className="size-4" aria-hidden="true" />结果与操作 {!!resultCount && <Badge variant="secondary">{resultCount}</Badge>}</strong>
             <Dialog>
-              <DialogTrigger asChild><Button type="button" variant="ghost"><List aria-hidden="true" />工具目录</Button></DialogTrigger>
-              <DialogContent className="max-w-3xl">
-                <DialogHeader><DialogTitle>内置工具目录</DialogTitle><DialogDescription className="sr-only">按业务分区查找助手支持的工具</DialogDescription></DialogHeader>
+              <DialogTrigger asChild><Button type="button" variant="ghost" size="sm"><List aria-hidden="true" />工具目录</Button></DialogTrigger>
+              <DialogContent className="max-w-3xl"
+                header={<DialogHeader><DialogTitle>内置工具目录</DialogTitle><DialogDescription className="sr-only">按业务分区查找助手支持的工具</DialogDescription></DialogHeader>}>
                 <ToolDirectory tools={state.tools} query={toolQuery} setQuery={setToolQuery} />
               </DialogContent>
             </Dialog>
           </header>
-          {!!state.detail?.runs.length && <div className="flex items-center gap-2 border-b border-border p-3">
+          {!!state.detail?.runs.length && <div className="flex items-center gap-2 border-b border-border px-3 py-2">
             <select className={fieldClass + ' min-w-0 flex-1'} aria-label="查看哪次运行的结果" value={state.selectedRunId} disabled={!!state.selecting} onChange={event => selectRun(event.target.value)}>
               {state.detail.runs.map((item, index) => <option key={item.id} value={item.id}>
                 {index + 1}. {state.detail?.messages.find(message => message.runId === item.id && message.role === 'user')?.content.slice(0, 30) ?? '对话'} · {runStatus[item.status] ?? item.status}
               </option>)}
             </select>
-            {selected && <Badge variant="outline" className="hidden md:flex">{runStatus[selected.status] ?? selected.status}</Badge>}
+            {selected && <Badge variant="secondary" className="hidden md:flex">{runStatus[selected.status] ?? selected.status}</Badge>}
           </div>}
-          <div className="grid min-h-0 flex-1 content-start gap-3 overflow-y-auto overscroll-contain p-3 sm:p-4">
+          <div className="grid min-h-0 flex-1 content-start gap-0 divide-y divide-border overflow-y-auto overscroll-contain px-3 sm:px-4">
             <AssistantTasks ids={taskIds} />
             {resultCount ? <>
               {operations.map(operation => <OperationCard key={operation.id} operation={operation} />)}
-              {results.map(event => <article key={event.sequence} className="grid gap-2 rounded-xl border border-border bg-card p-4">
+              {results.map(event => <article key={event.sequence} className="grid min-w-0 gap-2 py-3">
                 <header className="flex min-w-0 items-center gap-2"><Search className="size-4 shrink-0 text-primary" aria-hidden="true" />
                   <h3 className="min-w-0 grow text-sm font-semibold wrap-anywhere">{String(event.data.title ?? '查询结果')}</h3>
                   <time className="shrink-0 text-xs text-muted-foreground">{time(event.createdAt)}</time></header>
                 {event.data.error ? <p role="status" className="text-sm wrap-anywhere">{String(event.data.error)}</p> : <ResultContent value={event.data.result} />}
                 {safeBusinessPage(event.data.page) && <Button asChild variant="ghost" size="sm" className="justify-self-start"><Link to={safeBusinessPage(event.data.page)}>在业务页面查看<ArrowRight aria-hidden="true" /></Link></Button>}
               </article>)}
-            </> : <div className="grid gap-2">
+            </> : <div className="grid gap-2 py-3">
               <h2 className="font-semibold">{run ? '正在处理…' : '快捷入口'}</h2>
               <div className="grid grid-cols-2 gap-2">{shortcuts.map(([name, path]) => <Button key={path} asChild variant="outline" className="justify-between"><Link to={path!}>{name}<ArrowRight aria-hidden="true" /></Link></Button>)}</div>
             </div>}
@@ -238,9 +239,8 @@ export function AssistantWorkbench() {
             <span>{state.status?.toolCount ?? 0} 个内置工具</span><Link to="/system/tasks" className="text-primary">后台任务中心</Link>
           </footer>
         </section>
-        <ConversationPane className={cn('min-h-0', tab === 'chat' ? 'flex' : 'hidden md:flex')} onResults={showPendingResults} />
       </div>
       {dialog}
-    </section>
+    </AdminPage>
   )
 }

@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { CircleAlert, Download, Info, LoaderCircle, PackageOpen, RefreshCw, ShieldCheck, Smartphone, Tv } from 'lucide-react'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { CircleAlert, Copy, Download, Info, LoaderCircle, PackageOpen, RefreshCw, ShieldCheck, Smartphone, Tv } from 'lucide-react'
+import { Alert, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardTitle } from '@/components/ui/card'
+import { StatusStrip } from '@/components/admin'
 import { readRelease, reachableOrigin, type AvailableClientRelease, type ClientRelease, type Platform } from './api'
 
 const platforms = [
@@ -70,6 +70,27 @@ function DownloadQr({ id, title, origin }: { id: Platform; title: string; origin
   )
 }
 
+function Checksum({ label, value }: { label: string; value: string }) {
+  const [result, setResult] = useState<{ value: string; message: string }>()
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value)
+      setResult({ value, message: '已复制' })
+    } catch {
+      setResult({ value, message: '请选中校验码手动复制' })
+    }
+  }
+  return <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1">
+    <dt className="self-center font-medium">{label}</dt>
+    <dd>
+      <Button type="button" variant="ghost" size="icon" className="size-9" onClick={() => void copy()} aria-label={`复制 ${label}`} title={`复制 ${label}`}><Copy aria-hidden="true" /></Button>
+    </dd>
+    <dd className="col-span-full min-w-0 text-muted-foreground"><code className="font-mono text-xs wrap-anywhere">{value}</code>
+      {result?.value === value && <span className="block text-xs" role="status">{result.message}</span>}
+    </dd>
+  </div>
+}
+
 function ReleaseDetails({ id, title, origin, release }: { id: Platform; title: string; origin?: string; release: AvailableClientRelease }) {
   const [abi, setAbi] = useState(() => release.variants?.find(variant => variant.abi === release.abis[0])?.abi ?? release.variants?.[0]?.abi ?? '')
   const variant = release.variants?.find(item => item.abi === abi)
@@ -82,14 +103,14 @@ function ReleaseDetails({ id, title, origin, release }: { id: Platform; title: s
   ]
 
   return (
-    <div className="grid gap-5">
+    <div className="grid gap-3">
       {release.variants && (
-        <div className="grid gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <label className="text-sm font-medium" htmlFor={`${id}-abi`}>处理器架构</label>
           <select
             id={`${id}-abi`}
             aria-label={`${title}处理器架构`}
-            className="min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:max-w-64"
+            className="min-h-9 min-w-0 flex-1 rounded-md border border-border bg-card px-2 text-sm sm:max-w-64"
             value={abi}
             onChange={event => setAbi(event.target.value)}
           >
@@ -98,7 +119,7 @@ function ReleaseDetails({ id, title, origin, release }: { id: Platform; title: s
         </div>
       )}
 
-      <dl className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-3 gap-y-2 rounded-lg bg-muted p-4 text-sm">
+      <dl className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-2 gap-y-1 text-sm">
         {rows.map(([label, value]) => (
           <div className="contents" key={label}>
             <dt className="text-muted-foreground">{label}</dt>
@@ -117,11 +138,9 @@ function ReleaseDetails({ id, title, origin, release }: { id: Platform; title: s
 
       <details className="rounded-md border border-border px-3">
         <summary className="cursor-pointer rounded-sm py-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">查看安装包校验信息</summary>
-        <dl className="grid gap-1 border-t border-border py-3 text-sm">
-          <dt className="text-muted-foreground">SHA-256</dt>
-          <dd><code className="wrap-anywhere font-mono text-xs">{selected.sha256}</code></dd>
-          <dt className="mt-2 text-muted-foreground">签名证书 SHA-256</dt>
-          <dd><code className="wrap-anywhere font-mono text-xs">{release.certificateSha256}</code></dd>
+        <dl className="grid gap-2 divide-y divide-border border-t border-border py-2 text-sm [&>div+div]:pt-2">
+          <Checksum label="SHA-256" value={selected.sha256} />
+          <Checksum label="签名证书 SHA-256" value={release.certificateSha256} />
         </dl>
       </details>
     </div>
@@ -152,17 +171,16 @@ function DownloadCard({ platform, origin }: { platform: typeof platforms[number]
   }
 
   return (
-    <article id={id} aria-labelledby={`${id}-title`} className="min-w-0 scroll-mt-24">
-      <Card className="sv-panel h-full gap-0 py-0">
-        <div className="flex flex-wrap items-center gap-3 px-5 pt-5 sm:px-6 sm:pt-6">
-          <div className="grid size-12 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-            <Icon className="size-6" aria-hidden="true" />
+    <article id={id} aria-labelledby={`${id}-title`} className="min-w-0 scroll-mt-24 rounded-[0.625rem] border border-border bg-card p-3 sm:p-4">
+      <header className="flex flex-wrap items-center gap-2.5">
+          <div className="grid size-9 shrink-0 place-items-center rounded-md bg-secondary text-primary">
+            <Icon className="size-5" aria-hidden="true" />
           </div>
-          <CardTitle id={`${id}-title`} className="text-xl">{title}</CardTitle>
-          <Badge variant="outline" className="text-muted-foreground">{minimum}</Badge>
-        </div>
-        <CardDescription className="px-5 pt-3 sm:px-6">{description}</CardDescription>
-        <CardContent className="min-w-0 px-5 pt-5 pb-5 sm:px-6 sm:pb-6">
+          <h2 id={`${id}-title`} className="text-base font-semibold sm:text-lg">{title}</h2>
+          <Badge variant="secondary">{minimum}</Badge>
+      </header>
+      <p className="my-2 text-sm text-muted-foreground">{description}</p>
+      <div className="min-w-0 border-t border-border pt-3">
           {state.status === 'loading' && (
             <p role="status" className="flex items-center gap-2 rounded-lg bg-muted p-4 text-sm text-muted-foreground">
               <LoaderCircle className="size-4 shrink-0 motion-safe:animate-spin" aria-hidden="true" />正在读取安装包…
@@ -187,8 +205,7 @@ function DownloadCard({ platform, origin }: { platform: typeof platforms[number]
               <span>当前管理平台尚未提供{title}安装包，请联系管理员更新平台镜像。</span>
             </p>
           ))}
-        </CardContent>
-      </Card>
+      </div>
     </article>
   )
 }
@@ -198,17 +215,16 @@ export function ClientDownloads() {
   const canShare = reachableOrigin(origin)
 
   return (
-    <div className="grid gap-5">
-      {!canShare && (
-        <Alert>
-          <Info aria-hidden="true" />
-          <AlertTitle>当前使用本机地址，其他设备无法通过此地址访问。</AlertTitle>
-          <AlertDescription>请改用手机和电视可达的 NAS 局域网地址打开此页，再扫描二维码。</AlertDescription>
-        </Alert>
-      )}
-      <div className="grid items-stretch gap-5 md:grid-cols-2">
+    <div className="grid gap-3">
+      <div className="grid items-stretch gap-3 sm:gap-4 md:grid-cols-2">
         {platforms.map(platform => <DownloadCard key={platform.id} platform={platform} origin={canShare ? origin : undefined} />)}
       </div>
+      {!canShare && (
+        <StatusStrip role="status" className="[&>div:first-child]:flex-nowrap [&>div:first-child]:gap-x-2">
+          <Info className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <span className="min-w-0 text-muted-foreground">当前使用本机地址，其他设备无法通过此地址访问。请使用 NAS 局域网地址扫码。</span>
+        </StatusStrip>
+      )}
       <p className="flex max-w-3xl items-start gap-2 text-sm leading-relaxed text-muted-foreground">
         <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
         <span>安装包由当前 NAS 提供。首次安装时，按 Android 系统提示允许安装应用。安装和更新由你确认。微信内无法下载安装时，请在系统浏览器中打开。</span>

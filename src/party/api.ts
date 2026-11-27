@@ -1,6 +1,6 @@
 export type Song = { id: string; title: string; artists: string[]; album?: string | null; version?: string; classification?: unknown; coverPath?: string; coverVersion?: string; revision?: string; available?: boolean; durationMs?: number; lastPlayedAt?: string; playCount?: number }
-export type Artist = { id: string; name: string; count: number; portraitPath?: string; portraitVersion?: string }
-export type Tag = { id: string; name: string; dimension: string; count: number }
+export type Artist = { id: string; name: string; count: number; type?: 'PERSON' | 'MALE' | 'FEMALE' | 'GROUP' | 'UNKNOWN'; portraitPath?: string; portraitVersion?: string }
+export type Tag = { id: string; name: string; dimension: string; count: number; coverPath?: string; coverVersion?: string }
 export type Item = { id: string; songId: string; ownerId: string; ownerName: string; status: string; sequence?: number; priority?: boolean; song: Song }
 export type Playback = { attemptId: string; itemId: string; songId: string; state: string; positionMs: number; durationMs?: number; sampledAt?: string; audioRole?: 'original' | 'backing'; confirmed?: boolean }
 export type CommandResult = { id: string; requestId: string; attemptId: string; action: string; status: 'SENT' | 'EXECUTED' | 'FAILED'; detail?: string }

@@ -1,9 +1,10 @@
-import { FolderOpen, RefreshCw, Search, Settings2, X } from 'lucide-react'
+import { FolderOpen, RefreshCw, Settings2, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ComponentPropsWithoutRef, type KeyboardEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
+import { AdminPage, DataPanel, SearchToolbar, StatusStrip } from '@/components/admin'
+import { PageHeader } from '@/components/ui/page-header'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { duration, lx, message, platforms, qualities, type Batch, type Status, type Track } from './api'
 import { downloadConfiguration, useDownloadCatalog } from './catalog'
@@ -17,7 +18,7 @@ import { DownloadError, PlatformBadge, RadioGroup, TrackArtwork, field, group, m
 const tabs = [{ id: 'search', label: '搜索歌曲' }, { id: 'preview', label: '导入歌单 / 专辑' }, { id: 'records', label: '下载记录' }] as const
 type Tab = typeof tabs[number]['id']
 type DownloadSelection = { tracks: Track[]; configuration: Status; quality: string; collection?: string; opener: HTMLButtonElement }
-const selectField = 'min-h-11 min-w-0 rounded-md border border-input bg-card px-3 text-sm'
+const selectField = 'h-8 lg:h-9 min-w-0 rounded-md border border-border bg-card px-1.5 text-xs sm:px-2 sm:text-sm'
 const unsupportedSelection = '当前音源不支持部分所选歌曲，请返回重新选择歌曲或更换音源。'
 
 function restoreFocus(event: Event, opener: HTMLButtonElement | null) {
@@ -38,9 +39,9 @@ function ClearableInput({ className, clearLabel, value, onChange, ...inputProps 
 }) {
   const input = useRef<HTMLInputElement>(null)
   return <div className={`relative min-w-0 ${className ?? ''}`}>
-    <input {...inputProps} ref={input} className={field + ' pr-11 [&::-webkit-search-cancel-button]:hidden'} value={value}
+    <input {...inputProps} ref={input} className="h-8 w-full min-w-0 rounded-md border border-border bg-card px-2 pr-8 lg:h-9 text-base placeholder:text-xs sm:text-sm [&::-webkit-search-cancel-button]:hidden" value={value}
       onChange={event => onChange(event.target.value)} />
-    {value && <Button type="button" variant="ghost" size="icon" aria-label={clearLabel} className="absolute top-0 right-0" disabled={inputProps.disabled}
+    {value && <Button type="button" variant="ghost" size="icon" aria-label={clearLabel} className="absolute top-0 right-0 size-8 lg:size-9" disabled={inputProps.disabled}
       onClick={() => { onChange(''); input.current?.focus() }}><X aria-hidden="true" /></Button>}
   </div>
 }
@@ -60,10 +61,12 @@ function DownloadConfirmation({ selection, busy, error, close, onQuality, onDown
   return <Dialog open onOpenChange={open => { if (!open && !busy) dismiss() }}>
     <DialogContent showCloseButton={!busy} onInteractOutside={event => event.preventDefault()} aria-describedby={undefined} onCloseAutoFocus={event => {
       if (dismissed.current) restoreFocus(event, opener)
-    }}>
-      <DialogHeader><DialogTitle>确认下载</DialogTitle></DialogHeader>
-      <p>下载 <strong>{chosen.length}</strong> 首歌曲</p>
-      <ul className="grid max-h-64 gap-2 overflow-y-auto rounded-lg bg-muted p-3 text-sm" aria-label="本次下载歌曲与版本">
+    }} header={<DialogHeader><DialogTitle>确认下载</DialogTitle><p className={muted}>下载 {chosen.length} 首歌曲</p></DialogHeader>}
+      footer={<>
+        <Button type="button" variant="outline" disabled={busy} onClick={dismiss}>返回</Button>
+        <Button type="submit" form="confirm-track-download" disabled={busy}>{busy ? '正在提交…' : status.ready && supported ? '开始下载' : '重新核对配置'}</Button>
+      </>}>
+      <ul className="grid divide-y divide-border text-sm [&>li]:py-2" aria-label="本次下载歌曲与版本">
         {chosen.map(track => {
           const shown = displayTrack(track)
           return <li key={track.id} className="grid gap-0.5 wrap-anywhere"><strong>{shown.title}</strong><span>{shown.artists.join(' / ') || '歌手未知'}</span><p className={muted}>{shown.album || '专辑未知'} · {duration(track.durationMs)}</p><div className={group}><PlatformBadge platform={track.platform} /><small>{versionNames[recordingVersion(shown)]}</small></div></li>
@@ -71,9 +74,8 @@ function DownloadConfirmation({ selection, busy, error, close, onQuality, onDown
       </ul>
       <p className={muted}>保存到：{status.target.path || '未设置'}</p><p className={muted}>使用音源：{status.activeSource?.name || '未启用'}{status.activeSource?.version && ' · ' + status.activeSource.version}</p>
       <DownloadError error={error} />
-      <form className="grid gap-4" onSubmit={event => { event.preventDefault(); onDownload() }}>
+      <form id="confirm-track-download" className="grid gap-3" onSubmit={event => { event.preventDefault(); onDownload() }}>
         <label className="grid gap-2 text-sm">下载音质<select className={field} aria-label="下载音质" disabled={busy || !supported} value={quality} onChange={event => onQuality(event.target.value)}>{options.map(value => <option key={value} value={value}>{qualities[value]}</option>)}</select></label>
-        <div className="flex flex-wrap justify-end gap-2"><Button type="button" variant="outline" disabled={busy} onClick={dismiss}>返回</Button><Button type="submit" disabled={busy}>{busy ? '正在提交…' : status.ready && supported ? '开始下载' : '重新核对配置'}</Button></div>
       </form>
     </DialogContent>
   </Dialog>
@@ -218,72 +220,105 @@ export function LxDownloadsView() {
     void refreshStatus(true)
   }
 
-  return <section className="grid min-w-0 gap-4">
-    <header className={group + ' justify-between'}><h1 className="text-3xl font-semibold">下载歌曲</h1><Button type="button" variant="outline" disabled={statusLoading} onClick={() => void refreshStatus(true)}><RefreshCw aria-hidden="true" />刷新状态</Button></header>
+  const targetLabel = status?.target.id ? '更改保存位置' : '设置下载目录'
+  const sourcesLabel = status?.activeSource ? '管理音源' : '导入并启用音源'
+  const configuration = <StatusStrip role="region" aria-label="下载配置" aria-busy={statusLoading}
+    className="min-h-11 px-1.5 py-0.5 sm:px-3 [&>div:first-child]:grid [&>div:first-child]:w-full [&>div:first-child]:grid-cols-2 [&>div:first-child]:gap-x-1 sm:[&>div:first-child]:gap-x-2">
+    <div className="flex min-w-0 items-center gap-0.5 sm:gap-2">
+      <div className="min-w-0 flex-1">
+        <div className="flex min-w-0 items-baseline gap-1.5">
+          <span className="hidden shrink-0 text-xs text-muted-foreground xl:inline">保存位置</span>
+          <strong className="truncate text-xs sm:text-sm" title={status?.target.name || '尚未设置下载目录'}>{status?.target.name || '尚未设置下载目录'}</strong>
+        </div>
+        {status?.target.path && <span className="block truncate text-[11px] text-muted-foreground sm:text-xs" title={status.target.path}>{status.target.path}</span>}
+      </div>
+      <Button ref={targetOpener} type="button" variant="ghost" size="sm" className="size-8 px-0 text-primary [@media(pointer:coarse)]:h-8 lg:w-auto lg:px-2" aria-label={targetLabel} title={targetLabel} onClick={() => setTargetOpen(true)}>
+        <FolderOpen className="size-3.5 lg:hidden" aria-hidden="true" /><span className="hidden lg:inline">{targetLabel}</span>
+      </Button>
+    </div>
+    <div className="flex min-w-0 items-center gap-0.5 border-l border-border pl-1.5 sm:gap-2 sm:pl-2">
+      <div className="min-w-0 flex-1">
+        <div className="flex min-w-0 items-baseline gap-1.5">
+          <span className="hidden shrink-0 text-xs text-muted-foreground xl:inline">当前音源</span>
+          <strong className="truncate text-xs sm:text-sm" title={status?.activeSource?.name || '尚未启用音源'}>{status?.activeSource?.name || '尚未启用音源'}</strong>
+        </div>
+        {status?.activeSource && <span className="block truncate text-[11px] text-muted-foreground sm:text-xs" title={catalog.supported.map(code => platforms[code]).join('、')}>
+          {status.activeSource.version} · 支持 {catalog.supported.map(code => platforms[code]).join('、')}
+        </span>}
+      </div>
+      <Button ref={sourcesOpener} type="button" variant="ghost" size="sm" className="size-8 px-0 text-primary [@media(pointer:coarse)]:h-8 lg:w-auto lg:px-2" aria-label={sourcesLabel} title={sourcesLabel} onClick={() => setSourcesOpen(true)}>
+        <Settings2 className="size-3.5 lg:hidden" aria-hidden="true" /><span className="hidden lg:inline">{sourcesLabel}</span>
+      </Button>
+    </div>
+    {status?.target.id && !status.target.ready && <p role="alert" className="col-span-full text-xs text-destructive wrap-anywhere">{status.target.reason}</p>}
+  </StatusStrip>
+  return <AdminPage className="gap-2.5 sm:gap-3">
+    <PageHeader title="下载歌曲" actions={<Button type="button" variant="outline" size="sm" disabled={statusLoading} onClick={() => void refreshStatus(true)}><RefreshCw aria-hidden="true" />刷新状态</Button>} />
+    {configuration}
+    <div role="tablist" aria-label="下载工作区" className="flex flex-wrap gap-x-3 border-b border-border sm:gap-x-5" onKeyDown={switchTabs}>{tabs.map(option => (
+      <button key={option.id} ref={node => { if (node) tabButtons.current.set(option.id, node); else tabButtons.current.delete(option.id) }} type="button" role="tab" id={`tab-${option.id}`} aria-controls={`lx-${option.id}`}
+        className="min-h-9 border-b-2 border-transparent px-1 text-xs text-muted-foreground sm:min-h-10 sm:text-sm aria-selected:border-primary aria-selected:font-semibold aria-selected:text-primary"
+        aria-selected={tab === option.id} tabIndex={tab === option.id ? 0 : -1} onClick={() => chooseTab(option.id)}>{option.label}{option.id === 'records' && !!status?.activeBatches && ` · ${status.activeBatches} 个进行中`}</button>
+    ))}</div>
     <DownloadError error={statusError} retry={() => void refreshStatus(true)} />
-    <section className="grid gap-3 lg:grid-cols-2" aria-label="下载配置" aria-busy={statusLoading}>
-      <Card className="sv-panel py-4"><CardContent className="flex flex-wrap items-start gap-3">
-        <span className="grid size-10 place-items-center rounded-lg bg-secondary text-primary"><FolderOpen className="size-5" aria-hidden="true" /></span>
-        <div className="min-w-0 grow wrap-anywhere"><h2 className="text-sm text-muted-foreground">保存位置</h2><strong>{status?.target.name || '尚未设置下载目录'}</strong><p className={muted} title={status?.target.path ?? ''}>{status?.target.path || '选择可写的本地歌曲来源'}</p></div>
-        <Button ref={targetOpener} type="button" variant="ghost" className="text-primary" onClick={() => setTargetOpen(true)}>{status?.target.id ? '更改保存位置' : '设置下载目录'}</Button>
-        {status?.target.id && !status.target.ready && <p role="alert" className="w-full text-sm text-destructive">{status.target.reason}</p>}
-      </CardContent></Card>
-      <Card className="sv-panel py-4"><CardContent className="flex flex-wrap items-start gap-3">
-        <span className="grid size-10 place-items-center rounded-lg bg-secondary text-primary"><Settings2 className="size-5" aria-hidden="true" /></span>
-        <div className="min-w-0 grow wrap-anywhere"><h2 className="text-sm text-muted-foreground">当前音源</h2><strong>{status?.activeSource?.name || '尚未启用音源'}</strong>{status?.activeSource && <p className={muted}>{status.activeSource.version} · 支持 {catalog.supported.map(code => platforms[code]).join('、')}</p>}</div>
-        <Button ref={sourcesOpener} type="button" variant="ghost" className="text-primary" onClick={() => setSourcesOpen(true)}>{status?.activeSource ? '管理音源' : '导入并启用音源'}</Button>
-      </CardContent></Card>
-    </section>
     {notice && <Alert role="status"><AlertTitle>{notice}</AlertTitle><AlertDescription><Button type="button" variant="ghost" size="sm" onClick={() => setNotice('')}>关闭提示</Button></AlertDescription></Alert>}
-    <Card className="min-w-0 gap-4 py-4">
-      <CardContent className="grid min-w-0 gap-4">
-        <div role="tablist" aria-label="下载工作区" className="flex flex-wrap gap-x-4 border-b border-border" onKeyDown={switchTabs}>{tabs.map(option => (
-          <button key={option.id} ref={node => { if (node) tabButtons.current.set(option.id, node); else tabButtons.current.delete(option.id) }} type="button" role="tab" id={`tab-${option.id}`} aria-controls={`lx-${option.id}`}
-            className="min-h-11 border-b-2 border-transparent px-1 text-sm text-muted-foreground aria-selected:border-primary aria-selected:font-semibold aria-selected:text-primary"
-            aria-selected={tab === option.id} tabIndex={tab === option.id ? 0 : -1} onClick={() => chooseTab(option.id)}>{option.label}{option.id === 'records' && !!status?.activeBatches && ` · ${status.activeBatches} 个进行中`}</button>
-        ))}</div>
+    <div className="grid min-w-0 gap-1.5">
         <div role="tabpanel" aria-labelledby="tab-search" id="lx-search" hidden={tab !== 'search'}>
-          <section className="grid gap-4" aria-label="搜索歌曲" aria-busy={catalog.searching}>
-            <form className={group + ' search-form'} onSubmit={event => { event.preventDefault(); void catalog.search(query) }}>
-              <ClearableInput type="search" className="flex-1" aria-label="歌名或歌手" clearLabel="清除搜索关键词" placeholder="歌名或歌手"
-                maxLength={100} disabled={!catalog.ready || catalog.searching} value={query} onChange={setQuery} />
-              <Button type="submit" disabled={!catalog.ready || catalog.searching || !query.trim()}><Search aria-hidden="true" />搜索</Button>
-            </form>
-            <RadioGroup label="搜索平台" value={catalog.platform} disabled={!catalog.ready || catalog.searching} options={[{ value: 'all', label: '全部平台' }, ...catalog.supported.map(code => ({ value: code, label: <PlatformBadge platform={code} /> }))]} onChange={catalog.setPlatform} />
-            {catalog.searching && <p role="status" className={muted}>已搜索 {catalog.progress.completed} / {catalog.progress.total} 个平台</p>}
-            {catalog.searchResult?.errors.map(failure => <Alert key={failure.platform}><AlertTitle>{platforms[failure.platform] || failure.platform}：{failure.message}。可以重试或切换其他平台。</AlertTitle></Alert>)}
-            {catalog.searchResult?.warnings.map(warning => <p key={warning} className={muted}>{warning}</p>)}
+          <section className="grid min-w-0 gap-1" aria-label="搜索歌曲" aria-busy={catalog.searching}>
+            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] items-center gap-1.5 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-3">
+              <SearchToolbar compact label="歌名或歌手" clearLabel="清除搜索关键词" placeholder="歌名或歌手" maxLength={100} value={query} onChange={setQuery}
+                disabled={!catalog.ready || catalog.searching} submitDisabled={!query.trim()} onSubmit={event => { event.preventDefault(); void catalog.search(query) }} />
+              <RadioGroup compact label="搜索平台" value={catalog.platform} disabled={!catalog.ready || catalog.searching} options={[{ value: 'all', label: <><span className="lg:hidden" aria-hidden="true">全部</span><span className="sr-only lg:not-sr-only">全部平台</span></> }, ...catalog.supported.map(code => ({ value: code, label: <PlatformBadge platform={code} compact /> }))]} onChange={catalog.setPlatform} />
+            </div>
             {!!catalog.searchTracks.length && (
               <>
-                <div className={group + ' justify-between'}><h2 className="text-lg font-semibold">“{catalog.searchedQuery}”的搜索结果</h2><p className={muted}>显示 {visibleTracks.length} / 已读取 {catalog.searchTracks.length} 首</p></div>
-                <div aria-label="筛选已读取的搜索结果" className={group}>
-                  <ClearableInput type="search" className="basis-52 grow" aria-label="筛选结果中的歌名歌手或专辑" clearLabel="清除结果关键词"
-                    placeholder="在结果中筛选歌名、歌手或专辑" value={catalog.resultFilter} onChange={catalog.setResultFilter} />
-                  <select className={selectField} aria-label="歌曲版本" value={catalog.version} onChange={event => catalog.setVersion(event.target.value as VersionFilter)}>{Object.entries(versionNames).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select>
-                  <select className={selectField} aria-label="搜索结果排序" value={catalog.sort} onChange={event => catalog.setSort(event.target.value)}><option value="relevance">相关度优先</option><option value="platform">平台原始顺序</option></select>
-                </div>
-                <TrackPicker tracks={visibleTracks} selectionTracks={catalog.searchTracks} selected={catalog.searchSelected} disabled={!catalog.ready} onSelect={catalog.setSearchSelected} onDownload={choose} />
+                <h2 className="sr-only">“{catalog.searchedQuery}”的搜索结果</h2>
+                <TrackPicker tracks={visibleTracks} selectionTracks={catalog.searchTracks} selected={catalog.searchSelected} disabled={!catalog.ready} onSelect={catalog.setSearchSelected} onDownload={choose}
+                  filters={<div aria-label="筛选已读取的搜索结果" className="flex min-w-0 items-center gap-1.5">
+                    <ClearableInput type="search" className="flex-1" aria-label="筛选结果中的歌名歌手或专辑" clearLabel="清除结果关键词"
+                      placeholder="筛选结果" value={catalog.resultFilter} onChange={catalog.setResultFilter} />
+                    <select className={selectField + ' max-w-22 sm:max-w-none'} aria-label="歌曲版本" value={catalog.version} onChange={event => catalog.setVersion(event.target.value as VersionFilter)}>{Object.entries(versionNames).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select>
+                    <select className={selectField} aria-label="搜索结果排序" value={catalog.sort} onChange={event => catalog.setSort(event.target.value)}><option value="relevance">相关度优先</option><option value="platform">平台原始顺序</option></select>
+                  </div>}
+                  footer={<div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                    <span role="status">显示 {visibleTracks.length} / 已读取 {catalog.searchTracks.length} 首</span>
+                    {catalog.searchResult?.hasMore && <Button type="button" variant="outline" size="sm" disabled={catalog.searching || !catalog.ready} onClick={() => void catalog.search(query, true)}>继续读取搜索结果</Button>}
+                  </div>} />
                 {!visibleTracks.length && <div className={group}><p className={muted}>没有匹配歌曲</p><Button type="button" variant="outline" onClick={() => { catalog.setResultFilter(''); catalog.setVersion('all') }}>清除结果筛选</Button></div>}
               </>
             )}
-            {!catalog.searchTracks.length && catalog.searchResult && !catalog.searching && !catalog.searchResult.errors.length && <p className={muted}>没有匹配歌曲</p>}
-            {catalog.searchResult?.hasMore && <div className={group}><Button type="button" variant="outline" disabled={catalog.searching || !catalog.ready} onClick={() => void catalog.search(query, true)}>继续读取搜索结果</Button><p className={muted}>已读取 {catalog.searchTracks.length} 首</p></div>}
+            {catalog.searching && <p role="status" className={muted}>已搜索 {catalog.progress.completed} / {catalog.progress.total} 个平台</p>}
+            {catalog.searchResult?.errors.map(failure => <p key={failure.platform} role="alert" className="text-xs text-warning">{platforms[failure.platform] || failure.platform}：{failure.message}。可以重试或切换其他平台。</p>)}
+            {catalog.searchResult?.warnings.map(warning => <p key={warning} className={muted}>{warning}</p>)}
+            {catalog.searching && !catalog.searchTracks.length && <DataPanel loading loadingLabel="正在搜索歌曲" />}
+            {!catalog.searchTracks.length && catalog.searchResult && !catalog.searching && !catalog.searchResult.errors.length && <DataPanel empty="没有匹配歌曲" />}
+            {!catalog.searchTracks.length && catalog.searchResult?.hasMore && <div className={group}><Button type="button" variant="outline" disabled={catalog.searching || !catalog.ready} onClick={() => void catalog.search(query, true)}>继续读取搜索结果</Button><p className={muted}>已读取 {catalog.searchTracks.length} 首</p></div>}
           </section>
         </div>
         <div role="tabpanel" aria-labelledby="tab-preview" id="lx-preview" hidden={tab !== 'preview'}>
-          <section className="grid gap-4" aria-label="导入歌单或专辑" aria-busy={catalog.previewing}>
-            <form className={group} onSubmit={event => { event.preventDefault(); void catalog.readLink(link) }}>
-              <ClearableInput className="flex-1" aria-label="歌单或专辑分享链接" clearLabel="清除分享链接" placeholder="粘贴歌单或专辑的公开分享链接"
-                maxLength={4096} disabled={!catalog.ready || catalog.previewing} value={link} onChange={setLink} />
-              <Button type="submit" disabled={!catalog.ready || catalog.previewing || !link.trim()}>读取链接</Button>
-            </form>
+          <section className="grid min-w-0 gap-1" aria-label="导入歌单或专辑" aria-busy={catalog.previewing}>
+            <div className={catalog.preview ? 'grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,0.75fr)] items-center gap-2 sm:gap-3' : undefined}>
+              <SearchToolbar compact inputType="text" label="歌单或专辑分享链接" clearLabel="清除分享链接" placeholder="粘贴歌单或专辑的公开分享链接"
+                maxLength={4096} value={link} onChange={setLink} submitLabel="读取链接" disabled={!catalog.ready || catalog.previewing}
+                submitDisabled={!link.trim()} onSubmit={event => { event.preventDefault(); void catalog.readLink(link) }} />
+              {catalog.preview && <div className="flex min-w-0 items-center gap-2">
+                <div className="shrink-0 max-sm:[&>span]:size-8"><TrackArtwork url={catalog.preview.coverUrl} /></div>
+                <div className="min-w-0">
+                  <h2 className="text-sm font-semibold wrap-anywhere sm:text-base">{catalog.preview.name}</h2>
+                  <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+                    <PlatformBadge platform={catalog.preview.platform} compact /><span className="hidden sm:inline">{catalog.preview.kind === 'album' ? '专辑' : '歌单'}</span>
+                    <span role="status">已读取 {catalog.previewTracks.length} / {catalog.preview.total} 首{morePreviewTracks && <span className="hidden md:inline">，可继续读取</span>}</span>
+                  </div>
+                </div>
+              </div>}
+            </div>
             {!catalog.preview && <div className={group}><span className={muted}>支持平台</span>{Object.keys(platforms).map(code => <PlatformBadge platform={code} key={code} />)}</div>}
             <DownloadError error={catalog.previewError} />
-            {catalog.preview && <div className={group}><TrackArtwork url={catalog.preview.coverUrl} /><div><div className={group}><PlatformBadge platform={catalog.preview.platform} /><small>{catalog.preview.kind === 'album' ? '专辑' : '歌单'}</small></div><h2 className="text-lg font-semibold">{catalog.preview.name}</h2><p role="status" className={muted}>已读取 {catalog.previewTracks.length} / {catalog.preview.total} 首{morePreviewTracks && '，可继续读取'}</p></div></div>}
-            {catalog.preview?.warning && <Alert><AlertTitle>{catalog.preview.warning}</AlertTitle></Alert>}
-            {catalog.previewTracks.length ? <TrackPicker tracks={catalog.previewTracks} selected={catalog.previewSelected} disabled={!catalog.ready} onSelect={catalog.setPreviewSelected} onDownload={choose} />
+            {catalog.previewTracks.length ? <TrackPicker tracks={catalog.previewTracks} selected={catalog.previewSelected} disabled={!catalog.ready} onSelect={catalog.setPreviewSelected} onDownload={choose}
+              footer={morePreviewTracks && <div className="flex justify-end"><Button type="button" variant="outline" size="sm" disabled={!catalog.ready || catalog.previewing} onClick={() => void catalog.readLink(link, true)}>继续读取歌曲</Button></div>} />
               : catalog.preview && !catalog.previewing && <p className={muted}>此目录没有可读取的歌曲，请检查公开权限或换一个链接。</p>}
-            {morePreviewTracks && <Button type="button" variant="outline" className="justify-self-start" disabled={!catalog.ready || catalog.previewing} onClick={() => void catalog.readLink(link, true)}>继续读取歌曲</Button>}
+            {catalog.preview?.warning && <Alert><AlertTitle>{catalog.preview.warning}</AlertTitle></Alert>}
+            {!catalog.previewTracks.length && morePreviewTracks && <Button type="button" variant="outline" className="justify-self-start" disabled={!catalog.ready || catalog.previewing} onClick={() => void catalog.readLink(link, true)}>继续读取歌曲</Button>}
           </section>
         </div>
         <div role="tabpanel" aria-labelledby="tab-records" id="lx-records" hidden={tab !== 'records'}>
@@ -292,12 +327,11 @@ export function LxDownloadsView() {
             updateRoute({ q: title, tab: 'search', batch: undefined }, false)
           }} />
         </div>
-      </CardContent>
-    </Card>
+    </div>
     <SourcesDialog open={sourcesOpen} close={() => setSourcesOpen(false)} restoreFocus={event => restoreFocus(event, sourcesOpener.current)} onChanged={() => void refreshStatus(true)} />
     {targetOpen && <TargetDialog target={status?.target} close={() => setTargetOpen(false)} restoreFocus={event => restoreFocus(event, targetOpener.current)}
       onSaved={() => { setTargetOpen(false); setNotice('下载保存位置已更新'); void refreshStatus(true) }} />}
     {confirmation && <DownloadConfirmation selection={confirmation} busy={submitting} error={submitError} close={() => setConfirmation(undefined)}
       onQuality={quality => setConfirmation(current => current && { ...current, quality })} onDownload={() => void download()} />}
-  </section>
+  </AdminPage>
 }

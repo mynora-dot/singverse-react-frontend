@@ -3,7 +3,8 @@ import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent } from 
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
+import { AdminPage, StatusDot } from '@/components/admin'
+import { PageHeader } from '@/components/ui/page-header'
 import type { Batch, Node } from './api'
 import { BatchConfirmation } from './batch-dialogs'
 import { BatchesTab } from './batches-tab'
@@ -36,11 +37,12 @@ function Environment({ node, nodeError }: { node?: Node; nodeError: string }) {
   const ready = !nodeError && (value.ready || node?.separation?.profiles.some(item => item.ready))
   const label = nodeError ? node ? '节点状态待确认' : '节点暂不可用' : ready ? '生成环境已就绪' : node ? '生成环境待准备' : '正在连接计算节点'
   return <details ref={panel} className="relative">
-    <summary className={group + ' min-h-11 rounded-md border border-border bg-card px-3 text-sm'}><span aria-hidden="true" className={`size-2 rounded-full ${ready ? 'bg-primary' : 'bg-amber-500'}`} />{label}<ChevronDown className="size-4" aria-hidden="true" /></summary>
-    <div className="z-20 mt-2 grid max-w-[85vw] gap-3 rounded-xl border border-border bg-card p-4 shadow-lg sm:absolute sm:right-0 sm:w-80">
+    <summary className="flex min-h-9 items-center gap-1.5 rounded-md border border-border bg-card px-2.5 text-sm"><StatusDot tone={ready ? 'success' : 'warning'}>{label}</StatusDot><ChevronDown className="size-4" aria-hidden="true" /></summary>
+    <div className="z-20 mt-2 grid max-w-[85vw] gap-3 rounded-[0.625rem] border border-border bg-card p-3 shadow-lg sm:absolute sm:right-0 sm:w-80">
       <h2 className="font-semibold">音轨处理环境</h2>
       {nodeError && <p role="status" className={muted}>{nodeError}{node && '，下方显示上次读取的环境信息。'}</p>}
-      <p>{value.title}</p>{value.hint && <p className={muted}>{value.hint}</p>}
+      <p>{value.title}</p>
+      {value.hint && value.hint !== nodeError && <p className={muted}>{value.hint}</p>}
       {node && <dl className="grid gap-2 text-sm">
         <div className={group + ' justify-between'}><dt className={muted}>设备</dt><dd>{node.selected ? backendName(node.selected) : '尚未选定'}</dd></div>
         <div className={group + ' justify-between'}><dt className={muted}>快速识别</dt><dd>{node.fastClassifier?.ready ? '模型已就绪' : '按可用音轨标签判断'}</dd></div>
@@ -199,14 +201,13 @@ export function AudioProcessingView() {
 
   if (requestedTab === 'setup') return <Navigate to={setupPath} replace />
   const backends = node?.backends ?? []
-  return <section className="grid min-w-0 gap-4">
-    <header className={group + ' justify-between'}><h1 className="text-3xl font-semibold">原唱与伴奏</h1><Environment node={node} nodeError={nodeError} /></header>
-    <Card className="sv-panel min-w-0">
-      <CardContent className="grid min-w-0 gap-4">
-        <div role="tablist" aria-label="原唱与伴奏功能" className="flex flex-wrap gap-x-4 border-b border-border">{tabs.map((item, index) => {
+  return <AdminPage className="gap-2 sm:gap-2">
+    <PageHeader title="原唱与伴奏" actions={<Environment node={node} nodeError={nodeError} />} />
+    <div className="grid min-w-0 gap-1">
+        <div role="tablist" aria-label="原唱与伴奏功能" className="flex flex-wrap gap-x-3 border-b border-border sm:gap-x-4">{tabs.map((item, index) => {
           const count = item.id === 'tasks' ? activeBatches : item.id === 'recognition' ? activeRecognitions : 0
           return <button key={item.id} ref={element => { if (element) tabButtons.current.set(item.id, element); else tabButtons.current.delete(item.id) }} type="button" role="tab" id={'audio-tab-' + item.id} aria-selected={tab === item.id} aria-controls={'audio-panel-' + item.id} tabIndex={tab === item.id ? 0 : -1}
-            className={group + ' min-h-11 border-b-2 border-transparent px-1 text-sm text-muted-foreground aria-selected:border-primary aria-selected:font-semibold aria-selected:text-primary'} onKeyDown={event => handleKey(event, index)} onClick={() => switchTab(item.id)}>{item.name}{count > 0 && <Badge aria-label={count + ' 个进行中'} variant="secondary">{count}</Badge>}</button>
+            className={group + ' min-h-8 border-b-2 border-transparent px-1 text-sm text-muted-foreground aria-selected:border-primary aria-selected:font-semibold aria-selected:text-primary'} onKeyDown={event => handleKey(event, index)} onClick={() => switchTab(item.id)}>{item.name}{count > 0 && <Badge aria-label={count + ' 个进行中'} variant="secondary">{count}</Badge>}</button>
         })}</div>
         {!preview && <ErrorNotice error={error} retry={reload} />}
         <div id="audio-panel-songs" role="tabpanel" hidden={tab !== 'songs'} aria-labelledby="audio-tab-songs">
@@ -221,8 +222,7 @@ export function AudioProcessingView() {
           <BatchesTab visible={tab === 'tasks'} canAnalyze={modelReadiness.ready} result={generation} batchPage={generationPage} focus={tab === 'tasks' ? focus : ''} refreshRevision={refreshRevision}
             onPage={setGenerationPage} onPreview={showPreview} onChanged={batchChanged} onSongs={() => switchTab('songs')} onSong={song => switchTab('songs', { song })} />
         </div>
-      </CardContent>
-    </Card>
+    </div>
     {preview && <BatchConfirmation key={preview.id} batch={preview} ready={previewReady} busy={starting} error={previewError || error} onStart={() => void changePreview('submit')} onClose={closePreview} onCancel={() => void changePreview('cancel')} />}
-  </section>
+  </AdminPage>
 }

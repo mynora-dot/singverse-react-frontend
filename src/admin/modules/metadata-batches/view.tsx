@@ -1,9 +1,10 @@
-import { ArrowRight, Check, Clock, Play, RefreshCw, Search, Settings } from 'lucide-react'
+import { ArrowRight, Check, Clock, Play, RefreshCw, Settings } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useNavigation } from 'react-router'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
+import { AdminPage, DataPanel, DataToolbar, SearchToolbar, StatusStrip } from '@/components/admin'
+import { PageHeader } from '@/components/ui/page-header'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { NumberedPages } from '../classification/numbered-pages'
 import { media, type MediaSource } from '../media-library/api'
@@ -23,7 +24,7 @@ function routeParameter(query: URLSearchParams, name: string) {
   return values.length === 1 ? values[0] : undefined
 }
 const message = (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback
-const field = 'min-h-11 max-w-full rounded-md border border-input bg-card px-3 text-sm'
+const field = 'min-h-8 min-w-0 max-w-full rounded-md border border-border bg-card px-2 text-xs sm:min-h-9 sm:text-sm'
 const group = 'flex flex-wrap items-center gap-2'
 const muted = 'text-sm text-muted-foreground wrap-anywhere'
 type Confirm = { type: 'cancel'; batchId: string } | { type: 'retry'; batchId: string; itemId: string } | { type: 'reason'; item: MetadataItem }
@@ -38,26 +39,26 @@ function ReadError({ error, action, retry }: { error: string; action?: string; r
   return <Alert variant="destructive"><AlertTitle>{error}</AlertTitle>{retry && <AlertDescription><Button size="sm" type="button" variant="outline" onClick={retry}>{action ?? '重试'}</Button></AlertDescription>}</Alert>
 }
 
-function BatchStatus({ batch, busy, loading, configured, notify, refresh }: { batch: MetadataBatch; busy: boolean; loading: boolean; configured: boolean; notify: (kind: 'pause' | 'resume' | 'cancel') => void; refresh: () => void }) {
+function BatchStatus({ batch, previous, busy, loading, configured, notify, refresh }: { batch: MetadataBatch; previous: boolean; busy: boolean; loading: boolean; configured: boolean; notify: (kind: 'pause' | 'resume' | 'cancel') => void; refresh: () => void }) {
   const percent = batch.total ? Math.min(100, Math.round(batch.completed / batch.total * 100)) : 0
   const Icon = batch.status === 'COMPLETED' ? Check : Clock
-  return <Card className="sv-panel py-4" aria-label="匹配批次"><CardContent className="grid gap-3">
-    <div className={group + ' gap-x-4'}>
-      <span className={group + ' font-semibold text-primary'}><Icon className="size-4" aria-hidden="true" />{batchNames[batch.status] || batch.status}</span>
+  return <section className="grid min-w-0 gap-0.5 rounded-[0.625rem] border border-border bg-card px-3 py-1 sm:px-4" aria-label="匹配批次">
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs sm:text-sm">
+      <h2 className="sr-only lg:not-sr-only lg:font-semibold">{previous ? '上一次匹配结果' : '当前查看的匹配批次'}</h2>
+      <span className="inline-flex items-center gap-1 font-semibold text-primary"><Icon className="size-4" aria-hidden="true" />{batchNames[batch.status] || batch.status}</span>
       <span><strong className="tabular-nums">{batch.completed} / {batch.total}</strong> 首已处理</span>
-      <span className={muted}><strong>{batch.applied}</strong> 已应用</span>
-      <span className={muted}><strong>{batch.review}</strong> 待审核</span>
-      {!!batch.failed && <span className="text-sm text-destructive"><strong>{batch.failed}</strong> 失败</span>}
-      <span className={muted}>本批次自动写入：<strong>{batch.autoApply ? '开启' : '关闭'}</strong></span>
-      <div className={group + ' sm:ml-auto'}>
-        {batch.status === 'RUNNING' && <Button type="button" variant="ghost" disabled={busy} onClick={() => notify('pause')}>暂停</Button>}
-        {batch.status === 'PAUSED' && <Button type="button" variant="ghost" disabled={busy || !configured} title={!configured ? '请在设置 → 音乐平台启用平台查询' : undefined} onClick={() => notify('resume')}>继续</Button>}
-        {['RUNNING', 'PAUSED'].includes(batch.status) && <Button type="button" variant="ghost" disabled={busy} onClick={() => notify('cancel')}>终止</Button>}
-        <Button type="button" variant="ghost" size="icon" disabled={busy || loading} aria-label="刷新进度" title="刷新进度" onClick={refresh}><RefreshCw aria-hidden="true" /></Button>
+      <span className="hidden text-muted-foreground lg:inline"><strong>{batch.applied}</strong> 已应用 · <strong>{batch.review}</strong> 待审核</span>
+      {!!batch.failed && <span className="hidden text-destructive lg:inline"><strong>{batch.failed}</strong> 失败</span>}
+      <span className="text-muted-foreground"><span className="hidden sm:inline">本批次</span>自动写入：<strong>{batch.autoApply ? '开启' : '关闭'}</strong></span>
+      <div className={group + ' ml-auto gap-0.5'}>
+        {batch.status === 'RUNNING' && <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => notify('pause')}>暂停</Button>}
+        {batch.status === 'PAUSED' && <Button type="button" variant="ghost" size="sm" disabled={busy || !configured} title={!configured ? '请在设置 → 音乐平台启用平台查询' : undefined} onClick={() => notify('resume')}>继续</Button>}
+        {['RUNNING', 'PAUSED'].includes(batch.status) && <Button type="button" variant="destructive-outline" size="sm" disabled={busy} onClick={() => notify('cancel')}>终止</Button>}
+        <Button type="button" variant="ghost" size="icon" className="size-7 sm:size-8" disabled={busy || loading} aria-label="刷新进度" title="刷新进度" onClick={refresh}><RefreshCw aria-hidden="true" /></Button>
       </div>
     </div>
-    <div className="h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="歌曲匹配处理进度" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}><div className="h-full rounded-full bg-primary" style={{ width: percent + '%' }} /></div>
-  </CardContent></Card>
+    <div className="h-1 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="歌曲匹配处理进度" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}><div className="h-full rounded-full bg-primary" style={{ width: percent + '%' }} /></div>
+  </section>
 }
 
 export function MetadataBatchesView() {
@@ -425,49 +426,51 @@ export function MetadataBatchesView() {
           message: confirmation.item.error || (confirmation.item.status === 'SKIPPED_EXISTING' ? '已有确认歌曲资料且文件未变化，本批次保留原结果。' : confirmation.item.status === 'AUTO_APPLIED' ? '本批次已按自动写入条件完成应用。具体当前字段可在歌曲详情查看。' : '该项已确认或在查询期间获得确认，已有歌曲资料保留。具体字段可在歌曲详情查看。'),
         } : undefined
 
-  return <section className="grid min-w-0 gap-4">
-    <header className={group + ' justify-between'}><h1 className="text-3xl font-semibold">歌曲信息</h1><Button type="button" disabled={!canStart} title={startReason} onClick={openStart}><Play aria-hidden="true" />开始匹配</Button></header>
+  return <AdminPage className="gap-2.5 sm:gap-3">
+    <PageHeader title="歌曲信息" className="items-center" actions={<Button type="button" size="sm" className="[@media(pointer:coarse)]:h-9" disabled={!canStart} title={startReason} onClick={openStart}><Play aria-hidden="true" />开始匹配</Button>} />
+    <StatusStrip aria-label="匹配配置" className="min-h-10 px-2.5 py-1 [&>div:first-child]:w-full [&>div:first-child]:gap-x-1.5 sm:[&>div:first-child]:gap-x-3">
+      {selectionPreview ? <div className={group}><span className={muted}>下一次匹配范围</span><strong>曲库所选 {selectedIds.length} 首歌曲</strong><Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => { setSourceId(''); updateRoute({ songIds: undefined }) }}>改为选择来源</Button></div>
+        : <label className="flex min-w-0 items-center gap-1.5 text-xs sm:text-sm"><span className="sr-only shrink-0 sm:not-sr-only">下一次匹配范围</span><select className="min-h-8 w-26 min-w-0 rounded-md border border-border bg-card px-1.5 text-xs sm:w-48 sm:px-2 sm:text-sm" aria-label="匹配歌曲来源" title="用于下一次匹配，不改变当前批次" value={sourceId} disabled={sourceLoading || busy} onChange={event => setSourceId(event.target.value)}><option value="">全部媒体来源</option>{sources.map(source => <option key={source.id} value={source.id}>{source.name}</option>)}</select></label>}
+      <Button asChild variant="ghost" size="sm" className="h-8 gap-1 px-1.5 text-xs [@media(pointer:coarse)]:h-8 sm:px-2 sm:text-sm"><Link title={settingsSummary + '，间隔 ' + intervalSummary} to={'/system/music-platforms?' + new URLSearchParams({ returnTo: location.pathname + location.search + location.hash })}><Settings className="hidden sm:block" aria-hidden="true" />{config ? config.enabled ? `已启用 ${config.providers.length} 个平台` : '平台未启用' : '音乐平台设置'}<ArrowRight className="size-3" aria-hidden="true" /></Link></Button>
+      {config && <span className="text-xs text-muted-foreground sm:text-sm"><span className="hidden sm:inline">全局</span>自动写入 <strong>{config.autoApply ? '已开启' : '已关闭'}</strong></span>}
+    </StatusStrip>
     {configError && <ReadError error={configError} action="重新读取配置" retry={retryConfiguration} />}
     {actionError && !startOpen && <ReadError error={actionError} />}
     {state.error && <ReadError error={state.error} action="重新读取进度" retry={refresh} />}
     {notice && <p role="status" className={muted}>{notice}</p>}
-    <Card className="sv-panel py-3"><CardContent className={group + ' justify-between'}>
-      {selectionPreview ? <div className={group}><span className={muted}>下一次匹配范围</span><strong>曲库所选 {selectedIds.length} 首歌曲</strong><Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => { setSourceId(''); updateRoute({ songIds: undefined }) }}>改为选择来源</Button></div>
-        : <label className={group + ' text-sm'}><span>下一次匹配范围</span><select className={field} aria-label="匹配歌曲来源" title="用于下一次匹配，不改变当前批次" value={sourceId} disabled={sourceLoading || busy} onChange={event => setSourceId(event.target.value)}><option value="">全部媒体来源</option>{sources.map(source => <option key={source.id} value={source.id}>{source.name}</option>)}</select></label>}
-      <Button asChild variant="ghost" size="sm"><Link title={settingsSummary + '，间隔 ' + intervalSummary} to={'/system/music-platforms?' + new URLSearchParams({ returnTo: location.pathname + location.search + location.hash })}><Settings aria-hidden="true" />{config ? config.enabled ? `已启用 ${config.providers.length} 个平台` : '平台未启用' : '音乐平台设置'}<ArrowRight aria-hidden="true" /></Link></Button>
-      {config && <span className={muted}>全局自动写入 <strong>{config.autoApply ? '已开启' : '已关闭'}</strong></span>}
-    </CardContent></Card>
     {sourceError && <ReadError error={'媒体来源读取失败：' + sourceError} retry={() => setSourceAttempt(value => value + 1)} />}
     {startReason && !loading && <p className={muted}>{startReason}</p>}
     {loading && <p role="status" className={muted}>正在读取配置与进度…</p>}
 
-    {selectionPreview && !loading && <section className={group + ' rounded-xl border border-border p-4'} aria-label="本次选择">
+    {selectionPreview && !loading && <section className={group + ' rounded-[0.625rem] border border-border bg-card px-3 py-2.5'} aria-label="本次选择">
       <h2 className="font-semibold">已选择 {selectedIds.length} 首歌曲，尚未开始本次匹配</h2>
       {batch && <Button type="button" variant="ghost" aria-expanded={showPrevious} onClick={() => setShowPrevious(value => !value)}>{showPrevious ? '收起历史批次' : '查看上一次匹配结果'}</Button>}
       <Link className="text-primary hover:underline" to="/library/songs">返回曲库重新选择</Link>
     </section>}
     {showBatch && batch ? (
-      <>
-        <div className={group + ' text-sm'}><strong>{selectionPreview ? '上一次匹配结果' : '当前查看的匹配批次'}</strong><span className={muted}>创建于 {batch.createdAt ? new Date(batch.createdAt).toLocaleString('zh-CN', { hour12: false }) : '时间未记录'} · {batch.total} 首歌曲</span></div>
-        <BatchStatus batch={batch} busy={busy} loading={state.loading} configured={configured} notify={control} refresh={refresh} />
+      <div className="grid min-w-0 gap-1">
+        <BatchStatus batch={batch} previous={selectionPreview} busy={busy} loading={state.loading} configured={configured} notify={control} refresh={refresh} />
         {batch.status === 'CANCELLED' && <p className={muted}>批次已终止，未处理歌曲不会继续匹配；已获得的候选与应用结果保留。</p>}
         {batch.status === 'PAUSED' && <p className={muted}>批次已暂停，在途请求可能仍在结束；确认平台及设置后可继续。</p>}
-        <section ref={resultsRegion} tabIndex={-1} className="sv-panel grid min-w-0 gap-4 rounded-xl border border-border p-4" aria-label="批次歌曲" aria-busy={state.loading || loading || changingQuery}>
-          <div className={group + ' justify-between gap-y-3'}>
-            <div className={group} role="group" aria-label="歌曲处理状态">
-              {primary.map(entry => <Button type="button" key={entry.status} variant={status === entry.status ? 'secondary' : 'ghost'} size="sm" data-status={entry.status || 'ALL'} aria-pressed={status === entry.status} disabled={busy || loading} onClick={() => selectStatus(entry.status)}>{entry.label} {entry.value ?? 0}</Button>)}
+        <section ref={resultsRegion} tabIndex={-1} className="grid min-w-0 gap-0.5 sm:gap-1" aria-label="批次歌曲" aria-busy={state.loading || loading || changingQuery}>
+          <div className="grid min-w-0 items-center gap-0.5 sm:gap-1 lg:grid-cols-[auto_minmax(0,1fr)] lg:gap-3">
+          <DataToolbar className="items-center gap-x-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-0.5 sm:gap-1" role="group" aria-label="歌曲处理状态">
+              {primary.map(entry => <Button type="button" key={entry.status} variant={status === entry.status ? 'secondary' : 'ghost'} size="sm" className="h-8 rounded-full px-1.5 text-xs [@media(pointer:coarse)]:h-8 sm:px-2.5 sm:text-sm" data-status={entry.status || 'ALL'} aria-pressed={status === entry.status} disabled={busy || loading} onClick={() => selectStatus(entry.status)}>{entry.label} {entry.value ?? 0}</Button>)}
               <select className={field} aria-label="更多歌曲状态" value={extraStatus} disabled={busy || loading} onChange={event => selectStatus(event.target.value)}><option value="" disabled>更多</option>{extras.map(entry => <option value={entry.status} key={entry.status}>{entry.label}{entry.value !== undefined && `（${entry.value}）`}</option>)}</select>
             </div>
-            <form className={group} aria-label="批次歌曲筛选" onSubmit={event => { event.preventDefault(); changeFilters({ q: keyword.trim(), page: 0 }, true) }}>
-              <div className="flex min-w-0 items-center gap-1"><input className={field + ' min-w-0'} type="search" aria-label="搜索批次歌名或歌手" placeholder="原始歌名或歌手" maxLength={200} disabled={busy || loading} value={keyword} onChange={event => { setKeyword(event.target.value); if (!event.target.value.trim() && q) changeFilters({ q: '', page: 0 }) }} />
-                <Button size="sm" type="submit" disabled={busy || loading}><Search aria-hidden="true" />查询</Button></div>
-              <select className={field} aria-label="批次排序" disabled={busy || loading} value={sort} onChange={event => changeFilters({ sort: event.target.value, page: 0 })}><option value="DEFAULT">默认顺序</option><option value="TITLE">原始歌名</option><option value="SCORE_DESC">相似度从高到低</option><option value="UPDATED_DESC">最近处理优先</option></select>
-            </form>
+          </DataToolbar>
+          <SearchToolbar compact searchLabel="批次歌曲筛选" label="搜索批次歌名或歌手" placeholder="原始歌名或歌手" maxLength={200}
+            submitLabel="查询" value={keyword} disabled={busy || loading}
+            onChange={value => { setKeyword(value); if (!value.trim() && q) changeFilters({ q: '', page: 0 }) }}
+            onSubmit={event => { event.preventDefault(); changeFilters({ q: keyword.trim(), page: 0 }, true) }}
+            filters={<select className={field + ' max-w-[8.5rem]'} aria-label="批次排序" disabled={busy || loading} value={sort}
+              onChange={event => changeFilters({ sort: event.target.value, page: 0 })}>
+              <option value="DEFAULT">默认顺序</option><option value="TITLE">原始歌名</option><option value="SCORE_DESC">相似度从高到低</option><option value="UPDATED_DESC">最近处理优先</option>
+            </select>} />
           </div>
-          {!!batch.legacySkipped && <p className={muted}>此历史批次有 {batch.legacySkipped} 首跳过项仅保存汇总，计入整体进度；没有原始歌曲明细可供搜索和展示。</p>}
-          {retryReason && <p className={muted}>重新匹配 / 重试不可用：{retryReason}</p>}
-          <BatchSongTable batch={batch} operations={{ busy: rowsBusy, retryReason, onReview: openReview, onManual: manual, onRetry: retry, onReason: item => setConfirmation({ type: 'reason', item }) }} emptyTitle={empty} reset={resetFilters} resetDisabled={queryBusy} />
-          <div className={group + ' justify-between text-sm text-muted-foreground'}>
+          <DataPanel pagination={
+            <div className={group + ' justify-between text-sm text-muted-foreground'}>
             <span>共 {batch.total} 首歌曲{rowsCurrent && (status || q) && `，当前筛选 ${batch.totalElements} 首`}</span>
             {totalPages > 1 ? <nav className={group} aria-label="批次歌曲分页">
               <Button type="button" size="sm" variant="outline" disabled={!page || rowsBusy} onClick={() => changeFilters({ page: page - 1 })}>上一页</Button>
@@ -475,14 +478,25 @@ export function MetadataBatchesView() {
               <Button type="button" size="sm" variant="outline" disabled={page + 1 >= totalPages || rowsBusy} onClick={() => changeFilters({ page: page + 1 })}>下一页</Button>
             </nav> : rowsCurrent && <span>显示 {batch.items.length} 首</span>}
           </div>
-          <Link className="text-sm text-primary hover:underline" to="/library/songs">返回全部歌曲</Link>
-          <details><summary className="py-2 text-sm">批次详情</summary><dl className={group + ' gap-4 text-sm text-muted-foreground'}><div><dt>待处理</dt><dd>{batch.pending}</dd></div><div><dt>处理中</dt><dd>{batch.processing}</dd></div><div><dt>已跳过</dt><dd>{batch.skippedExisting}</dd></div>{state.observedAt && <div><dt>最近读取</dt><dd>{new Date(state.observedAt).toLocaleTimeString()}</dd></div>}</dl></details>
+          }>
+            <BatchSongTable batch={batch} operations={{ busy: rowsBusy, retryReason, onReview: openReview, onManual: manual, onRetry: retry, onReason: item => setConfirmation({ type: 'reason', item }) }} emptyTitle={empty} reset={resetFilters} resetDisabled={queryBusy} />
+          </DataPanel>
+          {!!batch.legacySkipped && <p className={muted}>此历史批次有 {batch.legacySkipped} 首跳过项仅保存汇总，计入整体进度；没有原始歌曲明细可供搜索和展示。</p>}
+          {retryReason && <p className={muted}>重新匹配 / 重试不可用：{retryReason}</p>}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <Link className="text-sm text-primary hover:underline" to="/library/songs">返回全部歌曲</Link>
+            <details><summary className="py-1 text-sm text-muted-foreground">批次详情</summary><dl className={group + ' gap-4 text-sm text-muted-foreground'}><div><dt>创建时间</dt><dd>{batch.createdAt ? new Date(batch.createdAt).toLocaleString('zh-CN', { hour12: false }) : '未记录'}</dd></div><div><dt>待处理</dt><dd>{batch.pending}</dd></div><div><dt>处理中</dt><dd>{batch.processing}</dd></div><div><dt>已应用</dt><dd>{batch.applied}</dd></div><div><dt>待审核</dt><dd>{batch.review}</dd></div><div><dt>已跳过</dt><dd>{batch.skippedExisting}</dd></div>{state.observedAt && <div><dt>最近读取</dt><dd>{new Date(state.observedAt).toLocaleTimeString()}</dd></div>}</dl></details>
+          </div>
         </section>
-      </>
-    ) : !selectionPreview && !loading && !state.error && <Card className="items-center gap-3 py-8"><h2 className="font-semibold">暂无匹配批次</h2><Button type="button" disabled={!canStart} onClick={openStart}>开始匹配</Button><Link className="text-sm text-primary hover:underline" to="/library/songs">返回全部歌曲</Link></Card>}
+      </div>
+    ) : !selectionPreview && !loading && !state.error && <DataPanel empty={<><h2 className="font-semibold">暂无匹配批次</h2><Button type="button" disabled={!canStart} onClick={openStart}>开始匹配</Button><Link className="text-sm text-primary hover:underline" to="/library/songs">返回全部歌曲</Link></>} />}
     <Dialog open={startOpen} onOpenChange={open => { if (!open && !busy) setStartOpen(false) }}>
-      <DialogContent showCloseButton={!busy} onInteractOutside={event => { if (busy) event.preventDefault() }} aria-describedby={undefined}>
-        <DialogHeader><DialogTitle>开始匹配歌曲资料</DialogTitle></DialogHeader>
+      <DialogContent showCloseButton={!busy} onInteractOutside={event => { if (busy) event.preventDefault() }} aria-describedby={undefined}
+        header={<DialogHeader><DialogTitle>开始匹配歌曲资料</DialogTitle></DialogHeader>}
+        footer={<>
+          <Button type="button" variant="outline" disabled={busy} onClick={() => setStartOpen(false)}>取消</Button>
+          <Button type="button" disabled={!canStart || (startScope === 'source' ? !!sourceId && !selectedSource : !selectedIds.length)} onClick={start}>确认开始匹配</Button>
+        </>}>
         {actionError && <ReadError error={actionError} />}
         <fieldset className="grid gap-2" disabled={busy}>
           <legend className="sr-only">匹配范围</legend>
@@ -492,23 +506,22 @@ export function MetadataBatchesView() {
         <p className={muted}>查询平台：{settingsSummary}</p>
         <p className={muted}>{config?.autoApply ? '全局自动写入已开启。最高候选达到有效阈值且无相近候选时才自动写入；同分、相近候选及其他结果等待人工确认。' : '自动写入已关闭。匹配完成后，候选均等待人工审核。'}</p>
         <p className={muted}>查询间隔 {intervalSummary}。歌名与歌手将发送至启用的平台。匹配不会修改媒体文件。</p>
-        <div className={group + ' justify-end'}><Button type="button" variant="outline" disabled={busy} onClick={() => setStartOpen(false)}>取消</Button><Button type="button" disabled={!canStart || (startScope === 'source' ? !!sourceId && !selectedSource : !selectedIds.length)} onClick={start}>确认开始匹配</Button></div>
       </DialogContent>
     </Dialog>
     {confirmation && controlDialog && <Dialog open onOpenChange={open => { if (!open) setConfirmation(undefined) }}>
-      <DialogContent>
-        <DialogHeader><DialogTitle>{controlDialog.title}</DialogTitle><DialogDescription>{controlDialog.message}</DialogDescription></DialogHeader>
-        <div className={group + ' justify-end'}>
+      <DialogContent
+        header={<DialogHeader><DialogTitle>{controlDialog.title}</DialogTitle><DialogDescription>{controlDialog.message}</DialogDescription></DialogHeader>}
+        footer={<>
           {controlDialog.decline && <Button type="button" variant="outline" onClick={() => setConfirmation(undefined)}>{controlDialog.decline}</Button>}
-          <Button type="button" onClick={() => {
+          <Button type="button" variant={confirmation.type === 'cancel' ? 'destructive' : 'default'} onClick={() => {
             setConfirmation(undefined)
             if (confirmation.type === 'reason' || confirmation.batchId !== batch?.id) return
             if (confirmation.type === 'cancel') handleControl('cancel')
             else handleRetry(confirmation.itemId)
           }}>{controlDialog.agree}</Button>
-        </div>
+        </>}>
       </DialogContent>
     </Dialog>}
     {reviewItem && batch && <SongReviewDialog songId={reviewItem.songId} initialCandidates={reviewItem.candidates} batchId={batch.id} itemId={reviewItem.id} autoSelectThreshold={batch.threshold} presentation="drawer" onClose={closeReview} onApplied={() => finishReview(batch.id, reviewItem.id)} />}
-  </section>
+  </AdminPage>
 }

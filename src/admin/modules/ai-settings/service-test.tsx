@@ -61,9 +61,13 @@ export function ServiceTest({ service, trigger, onClose, onBusy }: {
           if (!trigger.isConnected) return
           event.preventDefault()
           trigger.focus({ preventScroll: true })
-        }}>
-        <DialogHeader><DialogTitle>测试 · {service.name}</DialogTitle><DialogDescription>测试将调用服务，可能消耗额度。</DialogDescription></DialogHeader>
-        <form className="grid gap-3" onSubmit={event => void submit(event)} aria-busy={busy}>
+        }}
+        header={<DialogHeader><DialogTitle>测试 · {service.name}</DialogTitle><DialogDescription>测试将调用服务，可能消耗额度。</DialogDescription></DialogHeader>}
+        footer={<>
+          <Button type="button" variant="outline" disabled={busy} onClick={onClose}>关闭</Button>
+          <Button type="submit" form="ai-service-test" disabled={busy}>{busy ? '正在测试' : '开始测试'}</Button>
+        </>}>
+        <form id="ai-service-test" className="grid min-w-0 gap-3" onSubmit={event => void submit(event)} aria-busy={busy}>
           {service.kind === 'MODEL' ? <label className="grid gap-1.5 text-sm">验证类型
             <select className={fieldClass} value={mode} disabled={busy} onChange={event => { setMode(event.target.value); reset() }}>
               <option value="generation">普通生成连接</option><option value="tools">原生工具调用与回执（无业务变更）</option>
@@ -75,14 +79,13 @@ export function ServiceTest({ service, trigger, onClose, onBusy }: {
               onChange={event => { setQuery(event.target.value); reset() }} />
           </label>}
           {error && <Alert id={errorId} variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-          {result && <Alert variant={result.success ? 'default' : 'destructive'}><AlertDescription>{result.message} · {result.elapsedMs} ms</AlertDescription></Alert>}
-          {!!result?.results?.length && <div className="max-h-72 divide-y divide-border overflow-y-auto">
-            {result.results.map((hit, index) => <article className="grid min-w-0 gap-1 py-3 text-sm" key={hit.url + index}>
+          {result && <Alert variant={result.success ? 'success' : 'destructive'}><AlertDescription>{result.message} · {result.elapsedMs} ms</AlertDescription></Alert>}
+          {!!result?.results?.length && <div className="divide-y divide-border">
+            {result.results.map((hit, index) => <article className="grid min-w-0 gap-1 py-2.5 text-sm" key={hit.url + index}>
               {httpLink(hit.url) ? <a className="font-semibold text-primary wrap-anywhere" href={httpLink(hit.url)} target="_blank" rel="noopener noreferrer">{hit.title}</a> : <strong>{hit.title}</strong>}
               <small className="text-muted-foreground wrap-anywhere">{hit.url}</small><p className="wrap-anywhere">{hit.snippet}</p>
             </article>)}
           </div>}
-          <div className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={busy} onClick={onClose}>关闭</Button><Button type="submit" disabled={busy}>{busy ? '正在测试' : '开始测试'}</Button></div>
         </form>
       </DialogContent>
     </Dialog>

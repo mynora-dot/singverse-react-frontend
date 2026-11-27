@@ -81,9 +81,13 @@ export function MetadataEditor({ draft, before, candidate, onClose, onSave, onCo
 
   return (
     <Dialog open onOpenChange={open => { if (!open) void close() }}>
-      <DialogContent className="max-w-3xl grid-rows-[auto_minmax(0,1fr)]" onPointerDownOutside={event => event.preventDefault()}>
-        <DialogHeader><DialogTitle>预览与编辑歌曲资料</DialogTitle><DialogDescription>保存后更新审核草稿，确认应用后才更新曲库。</DialogDescription></DialogHeader>
-        <form className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)_auto] gap-3" onSubmit={save}>
+      <DialogContent className="max-w-3xl" onPointerDownOutside={event => event.preventDefault()}
+        header={<DialogHeader><DialogTitle>预览与编辑歌曲资料</DialogTitle><DialogDescription>保存后更新审核草稿，确认应用后才更新曲库。</DialogDescription></DialogHeader>}
+        footer={<>
+          <Button type="button" variant="outline" onClick={() => close()}>取消编辑</Button>
+          <Button type="submit" form={`${tabId}-form`}>保存编辑到草稿</Button>
+        </>}>
+        <form id={`${tabId}-form`} className="grid min-w-0 gap-3" onSubmit={save}>
           <div className="flex flex-wrap gap-2 border-b border-border pb-2" role="tablist" aria-label="编辑歌曲资料" onKeyDown={switchPanel}>
             {panels.map(({ id, name }) => (
               <Button key={id} type="button" role="tab" variant={panel === id ? 'secondary' : 'ghost'}
@@ -92,7 +96,7 @@ export function MetadataEditor({ draft, before, candidate, onClose, onSave, onCo
             ))}
           </div>
           <div className="grid min-h-0">
-            <section className="min-h-0 overflow-y-auto overscroll-contain" hidden={panel !== 'fields'} role="tabpanel" id={`${tabId}-fields`} aria-labelledby={`${tabId}-fields-tab`}>
+            <section className="min-w-0" hidden={panel !== 'fields'} role="tabpanel" id={`${tabId}-fields`} aria-labelledby={`${tabId}-fields-tab`}>
               <div className="grid gap-3 p-1">
                 {editableReviewFields.map(field => (
                   <div key={field} className="grid items-start gap-2 border-b border-border pb-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)]">
@@ -109,12 +113,9 @@ export function MetadataEditor({ draft, before, candidate, onClose, onSave, onCo
                 ))}
               </div>
             </section>
-            <section className="min-h-0 overflow-y-auto p-1" hidden={panel !== 'cover'} role="tabpanel" id={`${tabId}-cover`} aria-labelledby={`${tabId}-cover-tab`}>
+            <section className="min-w-0" hidden={panel !== 'cover'} role="tabpanel" id={`${tabId}-cover`} aria-labelledby={`${tabId}-cover-tab`}>
               <Button type="button" variant="outline" onClick={onCover}>选择或上传封面</Button>
             </section>
-          </div>
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button type="button" variant="outline" onClick={() => close()}>取消编辑</Button><Button type="submit">保存编辑到草稿</Button>
           </div>
         </form>
         {dialog}

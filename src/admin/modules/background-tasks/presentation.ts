@@ -94,6 +94,7 @@ export const skipReasons: Record<string, string> = {
 
 const errorNames: Record<string, string> = {
   AUDIO_EXECUTION_FAILED: '音轨处理失败，请到原唱与伴奏页面查看处理详情后重试。',
+  LX_DOWNLOAD_FAILED: '部分或全部歌曲下载失败，请查看下载记录后重试。',
 }
 export function failureText(value: string) { return errorNames[value.trim()] || value.trim() }
 export const unsuccessful = (status: string) => ['FAILED', 'INTERRUPTED', 'BLOCKED', 'PARTIAL'].includes(status)

@@ -24,14 +24,14 @@ export interface AudioRolesPanelProps {
 const inFlight = (job?: AudioJob) => !!job && ['QUEUED', 'RUNNING'].includes(job.state)
 const emptyDevices: Backend[] = []
 const actionRow = 'flex flex-wrap items-center gap-2'
-const sectionBox = 'grid gap-3 rounded-lg border border-border p-3 sm:p-4'
+const sectionBox = 'grid min-w-0 gap-2.5 border-t border-border pt-3'
 const dateFormatter = new Intl.DateTimeFormat('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
 const versionTitle = (version: AudioVersion) => `${profileName(version.separationProfile)} · ${version.preview ? '12 秒试听' : '整曲'} · ${version.outputFormat === 'flac' ? 'FLAC' : 'AAC'}`
 const versionDate = (version: AudioVersion) => version.createdAt ? dateFormatter.format(version.createdAt) : ''
 
 function Options({ title, children, label }: { title: ReactNode; label?: string; children: ReactNode }) {
-  return <details className="min-w-0 rounded-lg border border-border px-3" aria-label={label}>
-    <summary className="min-h-11 py-2.5 text-sm font-semibold">{title}</summary>
+  return <details className="min-w-0 border-t border-border" aria-label={label}>
+    <summary className="min-h-10 py-2 text-sm font-semibold">{title}</summary>
     <div className="grid min-w-0 gap-3 pb-3">{children}</div>
   </details>
 }
@@ -209,19 +209,19 @@ function Panel({ songId, song, canProcess = true, separation, backends, workbenc
     root.current?.querySelectorAll('audio').forEach(audio => { if (audio !== event.target && !audio.paused) audio.pause() })
   }
 
-  return <section ref={root} className="grid min-w-0 gap-4" aria-label="原唱与伴奏" onPlayCapture={pauseOther}>
-    {song && <header className="flex min-w-0 flex-wrap items-center gap-3 rounded-lg border border-border p-3">
-      <SongCover songId={songId} title={song.title} fallbackOnly={!song.coverAvailable} variant="original" className="size-14" />
+  return <section ref={root} className="grid min-w-0 gap-3" aria-label="原唱与伴奏" onPlayCapture={pauseOther}>
+    {song && <header className="flex min-w-0 flex-wrap items-center gap-2.5 border-b border-border pb-3">
+      <SongCover songId={songId} title={song.title} fallbackOnly={!song.coverAvailable} variant="original" className="size-11 rounded-md" />
       <div className="min-w-0 grow"><h2 className="font-semibold wrap-anywhere">{song.title}</h2><p className="text-sm text-muted-foreground wrap-anywhere">{song.artists?.join(' / ') || '未知歌手'}</p></div>
-      <div className="flex flex-wrap gap-1">{[song.sourceName, extension, durationLabel].filter(Boolean).map((item, index) => <Badge key={index} variant="outline">{item}</Badge>)}</div>
+      <p className="min-w-0 text-xs text-muted-foreground wrap-anywhere">{[song.sourceName, extension, durationLabel].filter(Boolean).join(' · ')}</p>
     </header>}
     {!deleting && <ErrorNotice error={error} />}
     {!deleting && <ErrorNotice error={readError} retryLabel="重试读取音轨" retry={retryRead} />}
     {notice && <p className="text-sm text-primary" role="status">{notice}</p>}
     {detail?.backingResource && <AccompanimentPreview ref={preview} songId={songId} version={detail.backingResource} originalDuration={detail.duration} />}
-    {(!detail?.backingResource || detail.packageRoleHint) && <div className={sectionBox}>
+    {(!detail?.backingResource || detail.packageRoleHint) && <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
       <StatusBadge tone={summary.tone}>{summary.tag}</StatusBadge>
-      <div className="grid gap-1"><h3 className="font-semibold">{summary.title}</h3>{summary.hint && <p className={muted}>{summary.hint}</p>}</div>
+      <h3 className="font-semibold">{summary.title}</h3>{summary.hint && <p className={muted}>{summary.hint}</p>}
     </div>}
     {detail?.state === 'CONFIRMED' && detail.origin && <dl className="flex flex-wrap gap-2 text-sm"><dt className={muted}>标记来源</dt><dd>{originLabel(detail.origin)}</dd></dl>}
     {detail && !detail.streams && !uniqueOriginal && <div className={actionRow}>
@@ -230,7 +230,7 @@ function Panel({ songId, song, canProcess = true, separation, backends, workbenc
 
     {streams.length === 2 ? <fieldset disabled={busy} className={sectionBox}>
       <legend className="px-1 font-semibold">哪一条是原唱？</legend>
-      {streams.map((stream, index) => <label key={stream.id} className="flex min-h-11 min-w-0 items-center gap-2 rounded-md border border-border p-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-secondary">
+      {streams.map((stream, index) => <label key={stream.id} className="flex min-h-11 min-w-0 items-center gap-2 rounded-md border border-transparent px-2 py-1.5 text-sm hover:bg-muted/40 has-[:checked]:border-primary/50 has-[:checked]:bg-secondary">
         <input type="radio" className="size-4 shrink-0 accent-primary" name={radioGroup} value={stream.id} checked={original === stream.id} onChange={() => setOriginal(stream.id)} />
         <span className="min-w-0 grow wrap-anywhere">{streamLabel(stream, index)}</span>{original && <Badge variant={original === stream.id ? 'secondary' : 'outline'}>{original === stream.id ? '原唱' : '伴奏'}</Badge>}
       </label>)}
@@ -261,10 +261,10 @@ function Panel({ songId, song, canProcess = true, separation, backends, workbenc
       </Button>
     </div>}
 
-    {!!running.length && <ul className="divide-y divide-border rounded-lg border border-border px-3 text-sm" aria-label="进行中的任务">
+    {!!running.length && <ul className="divide-y divide-border border-y border-border text-sm" aria-label="进行中的任务">
       {running.map(job => <li key={job.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
         <span>{jobKinds[job.kind] || job.kind} · {jobStates[job.state]}{job.error ? ` · ${audioFailureMessage(job.error)}` : ''}</span>
-        <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void action(() => authRequest(`${base}/audio-jobs/${encodeURIComponent(job.id)}/cancel`, 'POST'), '已取消任务')}>取消任务</Button>
+        <Button type="button" variant="destructive-outline" size="sm" disabled={busy} onClick={() => void action(() => authRequest(`${base}/audio-jobs/${encodeURIComponent(job.id)}/cancel`, 'POST'), '已取消任务')}>取消任务</Button>
       </li>)}
     </ul>}
 
@@ -288,7 +288,7 @@ function Panel({ songId, song, canProcess = true, separation, backends, workbenc
       </label>}
     </Options>}
 
-    {!!versions.length && <Options title={<>伴奏版本与删除 <Badge variant="outline">{versions.length}</Badge></>} label="伴奏版本">
+    {!!versions.length && <Options title={<>伴奏版本与删除 <Badge variant="secondary">{versions.length}</Badge></>} label="伴奏版本">
       {versions.map(version => {
         const current = isCurrent(version)
         const url = accompanimentUrl(songId, version.jobId)
@@ -302,7 +302,7 @@ function Panel({ songId, song, canProcess = true, separation, backends, workbenc
             <Button variant="outline" size="sm" asChild><a href={url} download={`${songId}-${version.jobId}.${version.outputFormat === 'flac' ? 'flac' : 'm4a'}`}>下载{version.outputFormat === 'flac' ? ' FLAC' : ''}</a></Button>
             {!version.preview && version.outputFormat !== 'flac' && !current && <Button type="button" variant="outline" size="sm" disabled={busy}
               onClick={() => void action(() => authRequest<AudioRoles>(`${url}/activate`, 'POST'), '已切换当前伴奏，下次播放生效', accept)}>设为当前伴奏</Button>}
-            <Button type="button" variant="ghost" size="sm" className="text-destructive" aria-label={current ? '当前伴奏不能删除' : '删除 ' + versionTitle(version)} disabled={busy || current}
+            <Button type="button" variant="destructive-outline" size="sm" aria-label={current ? '当前伴奏不能删除' : '删除 ' + versionTitle(version)} disabled={busy || current}
               onClick={() => { setError(''); setDeleting(version) }}>删除</Button>
           </div>
         </article>
@@ -318,7 +318,7 @@ function Panel({ songId, song, canProcess = true, separation, backends, workbenc
         return <li key={index}>片段 {index + 1}{window ? `（${Math.round(window.start)} 秒起）` : ''} · 音轨 1：{pair[0].toFixed(3)} · 音轨 2：{pair[1].toFixed(3)}</li>
       })}</ul>
     </Options>}
-    {!!history.length && <Options title={<>处理记录 <Badge variant="outline">{history.length}</Badge></>}>
+    {!!history.length && <Options title={<>处理记录 <Badge variant="secondary">{history.length}</Badge></>}>
       <ul className="space-y-2 text-sm">{history.map(job => <li key={job.id} className="wrap-anywhere">
         {job.createdAt ? `${new Date(job.createdAt).toLocaleString('zh-CN')} · ` : ''}{jobKinds[job.kind] || job.kind} · {jobStates[job.state] || job.state}
         {job.backend ? ` · ${backendName(job.backend)}` : ''}{job.error && <span className="text-destructive"> · {audioFailureMessage(job.error)}</span>}
@@ -330,20 +330,20 @@ function Panel({ songId, song, canProcess = true, separation, backends, workbenc
     </Options>}
 
     {deleting && <Dialog open onOpenChange={open => { if (!open && !busy) setDeleting(undefined) }}>
-      <DialogContent showCloseButton={!busy} onPointerDownOutside={event => { if (busy) event.preventDefault() }}>
-        <DialogHeader>
+      <DialogContent showCloseButton={!busy} onPointerDownOutside={event => { if (busy) event.preventDefault() }}
+        header={<DialogHeader>
           <DialogTitle>删除这个伴奏版本？</DialogTitle>
           <DialogDescription>该伴奏版本将被永久删除。源歌曲和当前使用的伴奏会保留。</DialogDescription>
-        </DialogHeader>
+        </DialogHeader>}
+        footer={<>
+          <Button type="button" variant="outline" disabled={busy} onClick={() => setDeleting(undefined)}>保留版本</Button>
+          <Button type="button" variant="destructive" disabled={busy || isCurrent(deleting)} onClick={() => void deleteVersion()}>确认删除</Button>
+        </>}>
         <p className="font-semibold">{versionTitle(deleting)}</p>
         {versionDate(deleting) && <p className={muted}>{versionDate(deleting)} 生成</p>}
         <ErrorNotice error={error} />
         <ErrorNotice error={readError} retryLabel="重试读取音轨" retry={retryRead} />
         {isCurrent(deleting) && <p className="text-sm text-destructive">此版本已成为当前伴奏，请先切换其他版本。</p>}
-        <div className={actionRow + ' justify-end'}>
-          <Button type="button" variant="outline" disabled={busy} onClick={() => setDeleting(undefined)}>保留版本</Button>
-          <Button type="button" variant="outline" className="text-destructive" disabled={busy || isCurrent(deleting)} onClick={() => void deleteVersion()}>确认删除</Button>
-        </div>
       </DialogContent>
     </Dialog>}
   </section>

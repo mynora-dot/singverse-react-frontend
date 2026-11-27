@@ -4,7 +4,8 @@ import { Link, Outlet, useLocation, useNavigate, useOutletContext } from 'react-
 import { ThemeToggle } from '@/components/site-header'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
+import { Dialog, DialogTrigger } from '@/components/ui/dialog'
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { authRequest, type Account } from '@/lib/auth'
 import { disableAutomaticLogin } from '@/lib/login-preferences'
 import { cn } from '@/lib/utils'
@@ -17,7 +18,7 @@ import { useVisiblePolling } from './use-visible-polling'
 const primaryGroups = navigationGroups.filter(group => group.id !== 'settings')
 const settings = navigationGroups.find(group => group.id === 'settings')!
 const navItem = 'inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md px-3 text-sm font-medium hover:bg-accent [&>svg]:size-4'
-const toolItem = cn(navItem, 'whitespace-nowrap max-[761px]:justify-center max-[761px]:px-2')
+const toolItem = cn(navItem, 'whitespace-nowrap max-[761px]:min-h-9 max-[761px]:justify-center max-[761px]:gap-1.5 max-[761px]:px-2 max-[761px]:text-xs')
 const selected = 'bg-secondary text-primary'
 const AssistantWidget = lazy(async () => ({ default: (await import('./modules/assistant/widget')).AssistantWidget }))
 
@@ -34,8 +35,8 @@ export function useAdminAccount() {
   return useAdminSession().account
 }
 
-function LinkTab({ path, current, children, onClick }: { path: string; current: boolean; children: ReactNode; onClick?: () => void }) {
-  return <Link to={path} aria-current={current ? 'page' : undefined} className={cn(navItem, current && selected)} onClick={onClick}>{children}</Link>
+function LinkTab({ path, current, children, className, onClick }: { path: string; current: boolean; children: ReactNode; className?: string; onClick?: () => void }) {
+  return <Link to={path} aria-current={current ? 'page' : undefined} className={cn(navItem, current && selected, className)} onClick={onClick}>{children}</Link>
 }
 
 function AccountMenu({ account, onLogout, disabled }: { account: Account; onLogout: () => void; disabled: boolean }) {
@@ -139,31 +140,31 @@ function MobileNavigation({ groupPath, taskLabel, taskCount }: { groupPath: stri
   useEffect(() => setOpen(false), [location.key])
 
   function items(path: string, label: string, icon: ReactNode) {
-    return <LinkTab path={path} current={groupPath === path} onClick={() => setOpen(false)}>{icon}{label}</LinkTab>
+    return <LinkTab key={path} path={path} current={groupPath === path} onClick={() => setOpen(false)}>{icon}{label}</LinkTab>
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger asChild>
         <Button type="button" variant="ghost" size="icon" className="min-[901px]:hidden" aria-label="打开导航菜单"><Menu aria-hidden="true" /></Button>
-      </DialogTrigger>
-      <DialogContent className="top-0 right-0 left-auto h-dvh max-h-dvh w-[min(24rem,100vw)] max-w-none translate-x-0 translate-y-0 content-start rounded-none border-0 border-l border-border"
+      </SheetTrigger>
+      <SheetContent size="sm" scrollBody={{ className: 'px-3 py-2' }}
+        header={<SheetHeader>
+          <SheetTitle>全部功能</SheetTitle>
+          <SheetDescription className="sr-only">选择管理页面</SheetDescription>
+        </SheetHeader>}
         onOpenAutoFocus={event => {
           const first = links.current?.querySelector<HTMLAnchorElement>('a[aria-current="page"]') ?? links.current?.querySelector('a')
           if (!first) return
           event.preventDefault()
           first.focus()
         }}>
-        <DialogHeader>
-          <DialogTitle>全部功能</DialogTitle>
-          <DialogDescription className="sr-only">选择管理页面</DialogDescription>
-        </DialogHeader>
-        <nav ref={links} aria-label="全部导航" className="grid gap-3">
+        <nav ref={links} aria-label="全部导航" className="grid min-w-0 content-start gap-2">
           {items(overviewEntry.path, overviewEntry.label, <overviewEntry.icon aria-hidden="true" />)}
           {navigationGroups.map(group => (
             <section key={group.id} className="grid gap-1 border-t border-border pt-2" aria-labelledby={`nav-${group.id}`}>
               <h2 className="px-3 py-1 text-xs font-semibold text-muted-foreground" id={`nav-${group.id}`}>{group.label}</h2>
-              {group.children.map(({ path, label, icon: Icon }) => <div key={path}>{items(path, label, <Icon aria-hidden="true" />)}</div>)}
+              {group.children.map(({ path, label, icon: Icon }) => items(path, label, <Icon aria-hidden="true" />))}
             </section>
           ))}
           {items('/system/assistant', '管理助手', <MessageSquare aria-hidden="true" />)}
@@ -174,8 +175,8 @@ function MobileNavigation({ groupPath, taskLabel, taskCount }: { groupPath: stri
           <ThemeToggle variant="sheet" />
           <a className={navItem} href="/party/" target="_blank" rel="noopener">亲友点歌页 <ArrowUpRight aria-hidden="true" /></a>
         </nav>
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   )
 }
 
@@ -184,7 +185,6 @@ export function AdminShell({ account }: { account: Account }) {
   const navigate = useNavigate()
   const { group, activePath } = navigationContext(location.pathname)
   const main = useRef<HTMLElement>(null)
-  const sections = useRef<HTMLElement>(null)
   const [serverTaskCount, setTaskCount] = useState(0)
   const uploads = useSyncExternalStore(subscribePackageUploads, getPackageUploads)
   const taskCount = serverTaskCount + uploads.items.length
@@ -198,16 +198,6 @@ export function AdminShell({ account }: { account: Account }) {
   const taskLabel = taskCount ? `任务中心，${taskCount} 个进行中` : '任务中心'
 
   useEffect(() => setSearch(locationSearch), [location.key, locationSearch])
-  useEffect(() => {
-    const nav = sections.current
-    const entry = nav?.querySelector('[aria-current="page"]')
-    if (!nav || !entry) return
-    const bounds = nav.getBoundingClientRect()
-    const active = entry.getBoundingClientRect()
-    if (active.left < bounds.left) nav.scrollLeft += active.left - bounds.left - 12
-    if (active.right > bounds.right) nav.scrollLeft += active.right - bounds.right + 12
-  }, [activePath])
-
   useEffect(() => {
     if (lastAccount.current !== account.username) clearPackageUploads()
     lastAccount.current = account.username
@@ -251,8 +241,8 @@ export function AdminShell({ account }: { account: Account }) {
         event.preventDefault()
         main.current?.focus()
       }}>跳转到主要内容</a>
-      <header className="sv-panel sticky top-0 z-20 border-b border-border">
-        <div className="mx-auto flex min-h-16 max-w-[1480px] items-center justify-between gap-2 px-3 sm:px-6 xl:min-h-[72px] max-[761px]:grid max-[761px]:grid-cols-[minmax(0,1fr)_auto] max-[761px]:grid-rows-[4rem_auto] max-[761px]:gap-y-0 max-[761px]:pb-3">
+      <header className="sticky top-0 z-20 border-b border-border bg-card [@media(max-height:500px)]:relative">
+        <div className="mx-auto flex min-h-16 max-w-[83rem] items-center justify-between gap-2 px-3 sm:px-6 max-[761px]:grid max-[761px]:grid-cols-[minmax(0,1fr)_auto] max-[761px]:grid-rows-[3rem_auto] max-[761px]:gap-y-0 max-[761px]:pb-1">
           <Link to={overviewEntry.path} className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md font-bold tracking-tight sm:text-xl" aria-label="SingVerse 家庭音乐中心首页">
             <img src="/assets/brand/logo-mark.svg" width="34" height="34" alt="" className="size-8 rounded-lg" />
             <span>SingVerse<span className="text-primary">.</span></span>
@@ -287,16 +277,18 @@ export function AdminShell({ account }: { account: Account }) {
       </header>
       {group && (
         <div className="border-b border-border bg-card">
-          <nav ref={sections} aria-label={`${group.label}分区`} className="mx-auto flex max-w-[1480px] gap-1 overflow-x-auto px-3 py-1 sm:px-6">
-            {group.children.map(item => <LinkTab key={item.path} path={item.path} current={activePath === item.path}>{item.label}</LinkTab>)}
+          <nav aria-label={`${group.label}分区`} className={cn('mx-auto flex min-w-0 max-w-[83rem] flex-wrap gap-1 px-3 py-0.5 sm:px-6',
+            group.children.length > 4 && 'max-sm:grid max-sm:grid-cols-5 max-sm:gap-0')}>
+            {group.children.map(item => <LinkTab key={item.path} path={item.path} current={activePath === item.path}
+              className={cn('min-h-10 px-2 sm:px-3 max-sm:min-h-9 max-sm:justify-center max-sm:text-xs', group.children.length > 4 && 'max-sm:px-0.5 max-sm:text-[11px]')}>{item.label}</LinkTab>)}
           </nav>
         </div>
       )}
-      <main id="main-content" ref={main} tabIndex={-1} className="mx-auto w-full max-w-[1480px] grow px-4 py-6 outline-none sm:px-6 md:py-8">
-        {error && <Alert variant="destructive" className="mb-4"><AlertDescription>{error}</AlertDescription></Alert>}
+      <main id="main-content" ref={main} tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[83rem] grow px-3 py-3 outline-none sm:px-6 sm:py-4">
+        {error && <Alert variant="destructive" className="mx-auto mb-4 max-w-7xl"><AlertDescription>{error}</AlertDescription></Alert>}
         <Outlet context={{ account, suspendSessionChecks } satisfies AdminSession} />
       </main>
-      <footer className="mx-auto flex w-full max-w-[1480px] items-center justify-between gap-3 px-4 py-4 text-sm text-muted-foreground sm:px-6">
+      <footer className="mx-auto flex w-full min-w-0 max-w-[83rem] items-center justify-between gap-3 px-3 pt-3 pb-20 text-sm text-muted-foreground sm:px-6 sm:pb-16">
         <span>SingVerse</span>
         <a className="inline-flex min-h-11 items-center gap-2 hover:text-primary" href="/party/" target="_blank" rel="noopener">打开亲友点歌页 <ArrowUpRight className="size-4" aria-hidden="true" /></a>
       </footer>

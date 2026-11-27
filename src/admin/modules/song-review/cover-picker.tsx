@@ -27,7 +27,7 @@ export function CoverImage({ src, label, onFailure, onSize, retry = 0, retryable
   const failed = status?.url === url && status?.failed
   const loading = !!url && status?.url !== url
   const description = !url ? empty : failed ? '封面加载失败' : '加载封面…'
-  return <span className={className + ' relative grid shrink-0 place-items-center overflow-hidden bg-muted text-muted-foreground'} aria-busy={loading || undefined}>
+  return <span className={className + ' relative grid shrink-0 place-items-center overflow-hidden bg-muted text-muted-foreground ring-1 ring-inset ring-border'} aria-busy={loading || undefined}>
     {url && !failed && <img key={url} src={url} className={'absolute inset-0 size-full object-cover' + (loading ? ' opacity-0' : '')} alt={label} loading="lazy"
       onLoad={event => {
         setStatus({ url, failed: false })
@@ -145,8 +145,8 @@ function CoverPreview({ expanded, onClose }: { expanded: ExpandedCover; onClose:
         event.preventDefault()
         toggleSize()
       }
-    }}>
-      <DialogHeader><DialogTitle>{expanded.label}</DialogTitle><DialogDescription className="sr-only">查看放大的歌曲封面</DialogDescription></DialogHeader>
+    }}
+      header={<DialogHeader><DialogTitle>{expanded.label}</DialogTitle><DialogDescription className="sr-only">查看放大的歌曲封面</DialogDescription></DialogHeader>}>
       <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="封面预览控制">
         <Button type="button" size="icon" variant="outline" aria-label="缩小封面" title="缩小封面" disabled={!image || zoom <= -9} onClick={() => zoomBy(-1)}><ZoomOut aria-hidden="true" /></Button>
         <Button type="button" size="icon" variant="outline" aria-label="放大封面" title="放大封面" disabled={!image || zoom >= 11} onClick={() => zoomBy(1)}><ZoomIn aria-hidden="true" /></Button>
@@ -284,15 +284,18 @@ export function CoverPicker({ songId, fingerprint, keyword, candidates, availabl
 
   return (
     <Dialog open onOpenChange={value => { if (!value) onClose() }}>
-      <DialogContent className="max-w-3xl grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden" onPointerDownOutside={event => event.preventDefault()} onEscapeKeyDown={event => {
+      <DialogContent className="max-w-3xl" onPointerDownOutside={event => event.preventDefault()} onEscapeKeyDown={event => {
         if (expanded) { event.preventDefault(); event.stopImmediatePropagation(); setExpanded(null) }
-      }}>
-        <DialogHeader><DialogTitle>选择歌曲封面</DialogTitle><DialogDescription>从平台候选中选取，或上传本地 JPEG / PNG。</DialogDescription></DialogHeader>
-        <div className="grid min-h-0 gap-4 overflow-y-auto overscroll-contain p-1">
+      }}
+        header={<DialogHeader><DialogTitle>选择歌曲封面</DialogTitle><DialogDescription>从平台候选中选取，或上传本地 JPEG / PNG。</DialogDescription></DialogHeader>}
+        footer={<>
+          <Button type="button" variant="outline" onClick={onClose}>取消选择</Button>
+          <Button type="button" disabled={!selectedImage || failed || busy === 'upload'} onClick={() => { if (selectedImage) onSelect({ ...selectedImage, ...size }) }}>使用此封面</Button>
+        </>}>
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label="平台封面画质">
             {(['ORIGINAL', 'HIGH'] as const).map(option => <Button key={option} type="button" variant={quality === option ? 'secondary' : 'outline'} aria-pressed={quality === option} onClick={() => applyQuality(option)}>{option === 'ORIGINAL' ? '原图' : '高清'}</Button>)}
           </div>
-          {(current || selectedImage) && <div className="flex flex-wrap gap-4 rounded-md bg-muted p-3">
+          {(current || selectedImage) && <div className="flex min-w-0 flex-wrap gap-4 border-b border-border pb-3">
             {current && <div className="grid justify-items-start gap-2"><span className="text-sm font-semibold">当前有效封面</span>
               <button type="button" className="rounded-md" aria-label="放大当前有效封面" onClick={event => setExpanded({ src: current.url, label: '当前有效封面', opener: event.currentTarget })}>
                 <CoverImage src={current.url} label="当前有效封面" className="size-24 rounded-md" empty="暂无封面" />
@@ -301,7 +304,7 @@ export function CoverPicker({ songId, fingerprint, keyword, candidates, availabl
             {selectedImage && <div className="grid justify-items-start gap-2"><span className="text-sm font-semibold">本次选择</span>
               {failed ? <span role="status">封面加载失败</span> : <button type="button" className="rounded-md" aria-label="放大本次选择的封面"
                 onClick={event => setExpanded({ src: previewUrl, label: '本次选择的封面', opener: event.currentTarget })}>
-                <img key={previewUrl} alt="本次选择的封面" className="size-28 rounded-md bg-card object-contain" src={previewUrl}
+                <img key={previewUrl} alt="本次选择的封面" className="size-28 rounded-md border border-border bg-muted/40 object-contain" src={previewUrl}
                   onError={() => setPreview({ url: previewUrl, failed: true })} onLoad={event => setPreview({
                     url: previewUrl, failed: false, size: { width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight },
                   })} />
@@ -342,11 +345,6 @@ export function CoverPicker({ songId, fingerprint, keyword, candidates, availabl
             {busy === 'upload' && <div className="grid w-full gap-1" role="status"><progress className="w-full" max={100} value={progress} aria-label="上传封面进度" />
               <span className="text-sm">{progress === 100 ? '文件已传输，服务器正在校验图片…' : '正在上传文件…'}</span></div>}
           </div>
-        </div>
-        <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-3">
-          <Button type="button" variant="outline" onClick={onClose}>取消选择</Button>
-          <Button type="button" disabled={!selectedImage || failed || busy === 'upload'} onClick={() => { if (selectedImage) onSelect({ ...selectedImage, ...size }) }}>使用此封面</Button>
-        </div>
         {expanded && <CoverPreview expanded={expanded} onClose={() => setExpanded(null)} />}
       </DialogContent>
     </Dialog>

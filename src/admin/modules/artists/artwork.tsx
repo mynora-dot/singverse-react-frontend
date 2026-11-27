@@ -75,9 +75,12 @@ export function ArtworkDialog({ open, selectedIds, single, filter, total, onClos
   }
 
   if (!open) return null
-  return <Modal title="获取歌手封面" description="选择范围和图片平台，提交后在后台获取封面。" busy={busy} className="grid-rows-[auto_minmax(0,1fr)] overflow-hidden sm:max-w-[660px]" onClose={onClose}>
-    <form className="grid min-h-0 grid-rows-[minmax(0,1fr)_auto] gap-3" onSubmit={event => { event.preventDefault(); void start() }}>
-      <div className="grid min-h-0 gap-4 overflow-y-auto overscroll-contain scroll-py-1 p-1">
+  return <Modal title="获取歌手封面" description="选择范围和图片平台，提交后在后台获取封面。" busy={busy} className="sm:max-w-[660px]" onClose={onClose} footer={<>
+        <Button type="button" variant="outline" disabled={busy} onClick={onClose}>取消</Button>
+        <Button type="submit" form="artist-artwork-form" disabled={!canStart}>{busy ? '正在提交…' : `开始获取 · ${count} 位`}</Button>
+      </>}>
+    <form id="artist-artwork-form" className="grid min-w-0 gap-3" onSubmit={event => { event.preventDefault(); void start() }}>
+      <div className="grid min-w-0 gap-3">
         {single ? <p className="text-sm">为 <strong>{single}</strong> 查找封面</p> : (
           <fieldset className="grid gap-2 sm:grid-cols-2">
             <legend className="mb-2 text-sm font-semibold">获取哪些歌手的封面</legend>
@@ -104,10 +107,6 @@ export function ArtworkDialog({ open, selectedIds, single, filter, total, onClos
         </Link>
         <ErrorAlert error={count > limit ? '每批最多 1000 位歌手，请缩小筛选范围或分批选择。' : error} />
       </div>
-      <footer className="flex flex-wrap justify-end gap-2 border-t border-border pt-3">
-        <Button type="button" variant="outline" disabled={busy} onClick={onClose}>取消</Button>
-        <Button type="submit" disabled={!canStart}>{busy ? '正在提交…' : `开始获取 · ${count} 位`}</Button>
-      </footer>
     </form>
   </Modal>
 }
@@ -163,7 +162,7 @@ function ArtworkProgressPanel({ batchId, refresh, onChanged, onArtist }: Artwork
 
   if (!error && !record) return null
   const percent = record?.total ? Math.floor(record.completed / record.total * 100) : 0
-  return <section className="sv-panel grid gap-4 rounded-xl border border-border p-4 sm:p-5" aria-label="封面获取进度">
+  return <section className="grid min-w-0 gap-2 rounded-[0.625rem] border border-border bg-card px-3 py-2.5 sm:px-4" aria-label="封面获取进度">
     {record && <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="grid gap-1">
@@ -175,9 +174,9 @@ function ArtworkProgressPanel({ batchId, refresh, onChanged, onArtist }: Artwork
           <span><b className="text-foreground">{record.counts.REVIEW || 0}</b> 待确认</span>
           <span><b className="text-foreground">{record.counts.FAILED || 0}</b> 失败</span>
         </div>
-        <Button variant="outline" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? '收起结果' : '查看结果'}</Button>
+        <Button variant="outline" size="sm" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? '收起结果' : '查看结果'}</Button>
       </div>
-      {record.status === 'RUNNING' && <progress className="h-2 w-full accent-primary" value={record.completed} max={record.total || 1} aria-label={`封面获取进度 ${percent}%`} />}
+      {record.status === 'RUNNING' && <progress className="h-1.5 w-full accent-primary" value={record.completed} max={record.total || 1} aria-label={`封面获取进度 ${percent}%`} />}
       {expanded && <div className="grid gap-2">
         <p className="text-sm text-muted-foreground">{record.counts.NO_MATCH || 0} 位未找到匹配 · {record.counts.SKIPPED || 0} 位保留原有设置</p>
         <ul className="divide-y divide-border">{record.items.map(item => <li key={item.id} className="flex flex-wrap items-center gap-2 py-2">

@@ -5,18 +5,25 @@ import type { IconName } from './icon'
 import type { PartySession } from './session'
 
 export type Finder = 'category' | 'artists' | 'recent' | 'popular' | 'favorites'
-export const finders: { id: Finder; label: string; icon: IconName }[] = [
-  { id: 'category', label: '分类', icon: 'grid' }, { id: 'artists', label: '歌手', icon: 'person' },
-  { id: 'recent', label: '最近', icon: 'clock' }, { id: 'popular', label: '热门', icon: 'fire' },
-  { id: 'favorites', label: '家庭收藏', icon: 'heart' },
+export type Subview = null | 'artists' | 'charts' | 'categories' | 'collections'
+export type ArtistGroup = 'ALL' | 'MALE' | 'FEMALE' | 'GROUP'
+
+export const kingKongEntries: { id: NonNullable<Subview>; label: string; icon: IconName; tintClass: string }[] = [
+  { id: 'artists', label: '歌星点歌', icon: 'artists', tintClass: 'kk-tint-sky' },
+  { id: 'charts', label: '热歌榜单', icon: 'charts', tintClass: 'kk-tint-amber' },
+  { id: 'categories', label: '分类歌单', icon: 'grid', tintClass: 'kk-tint-violet' },
+  { id: 'collections', label: '收藏常唱', icon: 'heart', tintClass: 'kk-tint-rose' },
 ]
+
 export const dimensions = [
   { id: 'LANGUAGE', label: '语种' }, { id: 'DECADE', label: '年代' }, { id: 'GENRE', label: '风格' },
   { id: 'MOOD', label: '情绪' }, { id: 'SCENE', label: '场景' },
 ]
 
 interface Catalog {
+  subview: Subview
   entry: Finder
+  artistGroup: ArtistGroup
   query: string
   period: string
   selected: string[]
@@ -34,15 +41,23 @@ interface Catalog {
 
 type Scroll = { position: () => number; move: (position: number) => void }
 
+const subviewEntryMap: Record<NonNullable<Subview>, Finder> = {
+  artists: 'artists',
+  charts: 'popular',
+  categories: 'category',
+  collections: 'favorites',
+}
+
 function createLibrary(session: Pick<PartySession, 'get' | 'call'>) {
   const emptyPage = { songs: [] as Song[], artists: [] as Artist[], page: 0, total: 0, error: '', moreFailed: false }
   const initial: Catalog = {
-    ...emptyPage, entry: 'category', query: '', period: '30d', selected: [], tags: [], artist: null,
+    ...emptyPage, subview: null, entry: 'category', artistGroup: 'ALL', query: '', period: '30d', selected: [], tags: [], artist: null,
     loading: false, tagError: '',
   }
   const state = externalState(initial)
   const { get, update } = state
   let sequence = 0
+  let homeScroll = 0
   let artistQuery = ''
   let artistScroll = 0
   let cache: Pick<Catalog, 'artists' | 'total' | 'page'> | null = null
@@ -101,8 +116,8 @@ function createLibrary(session: Pick<PartySession, 'get' | 'call'>) {
   function reset(token?: string) {
     close()
     cache = null
-    const { entry, period } = get()
-    update({ ...initial, entry, period })
+    const { subview, entry, period } = get()
+    update({ ...initial, subview, entry, period })
     if (token) void Promise.allSettled([loadTags(), load()])
   }
 
@@ -142,12 +157,48 @@ function createLibrary(session: Pick<PartySession, 'get' | 'call'>) {
     requestAnimationFrame(() => { if (sequence === turn) onSettled() })
   }
 
+  async function openSubview(subview: NonNullable<Subview>, scroll: Scroll, onSettled: () => void, initialTagIds?: string[]) {
+    if (get().subview === null) homeScroll = scroll.position()
+    const entry = subviewEntryMap[subview]
+    const selected = initialTagIds ?? []
+    update({ ...emptyPage, subview, entry, artist: null, artistGroup: 'ALL', selected })
+    const loading = load()
+    const turn = sequence
+    await loading
+    requestAnimationFrame(() => {
+      if (sequence === turn) {
+        scroll.move(0)
+        onSettled()
+      }
+    })
+  }
+
+  async function closeSubview(scroll: Scroll, onSettled: () => void) {
+    update({ ...emptyPage, subview: null, entry: 'category', artist: null, artistGroup: 'ALL', selected: [] })
+    const loading = load()
+    const turn = sequence
+    await loading
+    requestAnimationFrame(() => {
+      if (sequence === turn) {
+        scroll.move(homeScroll)
+        onSettled()
+      }
+    })
+  }
+
   function toggleTag(id: string) {
     const { selected } = get()
     changeFilters({ selected: selected.includes(id) ? selected.filter(tag => tag !== id) : [...selected, id] })
   }
 
-  return { ...state, load, loadTags, reset, close, changeFilters, openArtist, closeArtist, switchEntry, toggleTag }
+  function setArtistGroup(artistGroup: ArtistGroup) {
+    update({ artistGroup })
+  }
+
+  return {
+    ...state, load, loadTags, reset, close, changeFilters, openArtist, closeArtist, switchEntry,
+    openSubview, closeSubview, toggleTag, setArtistGroup,
+  }
 }
 
 export function usePartyLibrary(session: PartySession) {

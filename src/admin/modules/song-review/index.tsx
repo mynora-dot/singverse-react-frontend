@@ -74,7 +74,7 @@ function savedCoverUrl(songId: string, value: string, metadata: MediaSong['metad
   return reviewPlatforms.songCover(songId, version)
 }
 
-function ReviewSummary({ result, songId, onClose }: { result: ReviewResult; songId: string; onClose: () => void }) {
+function ReviewSummary({ result, songId }: { result: ReviewResult; songId: string }) {
   const [coverFailed, setCoverFailed] = useState(false)
   const cover = result.after.cover
   let asset: string | undefined
@@ -98,7 +98,6 @@ function ReviewSummary({ result, songId, onClose }: { result: ReviewResult; song
       </table>
       {!!result.skipped.length && <p className="text-sm">跳过（无变化或无值）{result.skipped.map(field => fieldNames[field]).join('、')}</p>}
       <p className="text-sm">保留 {result.retained.map(field => fieldNames[field]).join('、') || '无'}。媒体文件未修改。</p>
-      <Button type="button" variant="outline" className="justify-self-end" onClick={onClose}>完成</Button>
     </section>
   )
 }
@@ -143,7 +142,7 @@ function SongReview({ songId, initialCandidates, batchId, itemId, autoSelectThre
       : state.platforms.length === state.available.length ? '全部已启用平台'
         : state.platforms.length === 1 ? providerNames[state.platforms[0]!] : `已选 ${state.platforms.length} 个平台`
   const canSearch = !busy && !state.pending.length && !!state.keyword.trim() && state.platforms.some(platform => state.available.includes(platform))
-  const discard = (message: string) => confirm({ title: '有尚未应用的修改', text: message, accept: '放弃修改', cancel: '继续审核' })
+  const discard = (message: string) => confirm({ title: '有尚未应用的修改', text: message, accept: '放弃修改', cancel: '继续审核', tone: 'destructive' })
   const closeDraft = (message: string) => !state.dirty || discard(message)
   const isDrawer = presentation === 'drawer'
   const tabbed = !isDrawer && !wide
@@ -256,11 +255,28 @@ function SongReview({ songId, initialCandidates, batchId, itemId, autoSelectThre
           details.querySelector('summary')?.focus()
         }
       }}
-        className={cn('flex max-h-[92dvh] flex-col gap-4', result ? 'max-w-3xl' : isDrawer
+        className={cn('max-h-[92dvh]', result ? 'max-w-3xl' : isDrawer
           ? 'top-0 right-0 left-auto h-dvh max-h-dvh w-[min(680px,100vw)] max-w-none translate-none rounded-none border-0 border-l border-border'
-          : 'h-[92dvh] max-w-[min(85rem,calc(100%-2rem))]')}>
-        <DialogHeader><DialogTitle>核对歌曲信息</DialogTitle><DialogDescription className="sr-only">查询候选、核对字段，并明确确认要应用的变更。</DialogDescription></DialogHeader>
-        {result ? <ReviewSummary result={result} songId={songId} onClose={close} /> :
+          : 'h-[92dvh] max-w-[min(85rem,calc(100%-2rem))]')}
+        header={<DialogHeader>
+          <DialogTitle>核对歌曲信息</DialogTitle>
+          <DialogDescription className="sr-only">查询候选、核对字段，并明确确认要应用的变更。</DialogDescription>
+          {context && !result && <div className="flex min-w-0 items-center gap-2.5">
+            <CoverImage src={currentCover?.url} label="当前有效封面" empty="暂无封面" retryable retry={coverRetry} />
+            <div className="min-w-0"><h2 className="font-semibold wrap-anywhere">{display(context.values, 'title')}</h2>
+              <p className="text-xs text-muted-foreground wrap-anywhere sm:text-sm">{display(context.values, 'artists')}</p>
+            </div>
+          </div>}
+        </DialogHeader>}
+        footer={result ? <Button type="button" variant="outline" onClick={close}>完成</Button> : <>
+          <div className="mr-auto min-w-0 text-xs text-muted-foreground sm:text-sm" role="status">
+            <p>{state.changed.length} 项变更已勾选</p>
+            {!isDrawer && !!state.changed.length && <p className="wrap-anywhere">将应用{state.changed.map(field => fieldNames[field]).join('、')}</p>}
+          </div>
+          <Button type="button" variant="outline" disabled={busy} onClick={close}>取消</Button>
+          <Button type="button" disabled={busy || !state.changed.length} onClick={() => void apply()}>{busy ? '正在应用…' : `确认应用（${state.changed.length} 项）`}</Button>
+        </>}>
+        {result ? <ReviewSummary result={result} songId={songId} /> :
           <>
             {state.error && <Alert variant="destructive"><AlertDescription className="flex flex-wrap items-center gap-2">
               <span>{state.error}</span><Button type="button" variant="ghost" size="sm" onClick={reload} disabled={busy}>重新加载歌曲</Button>
@@ -268,11 +284,7 @@ function SongReview({ songId, initialCandidates, batchId, itemId, autoSelectThre
             </AlertDescription></Alert>}
             {state.loading && <p role="status" className="text-muted-foreground">正在读取当前歌曲与确认歌曲资料…</p>}
             {context && draft && <>
-              <div className="flex min-w-0 items-start gap-3 rounded-lg bg-muted p-3">
-                <CoverImage src={currentCover?.url} label="当前有效封面" empty="暂无封面" retryable retry={coverRetry} />
-                <div className="min-w-0">
-                  <h2 className="font-semibold wrap-anywhere">{display(context.values, 'title')}</h2>
-                  <p className="text-sm text-muted-foreground wrap-anywhere">{display(context.values, 'artists')}</p>
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
                   <div className="flex flex-wrap gap-x-3 text-sm text-muted-foreground" role="group" aria-label="媒体信息">
                     <span>文件格式 {fileExtension || '未知'}</span>
                     <span>文件大小 {context.song.fileSize == null ? '未知' : `${(context.song.fileSize / 1024 ** 2).toFixed(1)} MiB`}</span>
@@ -283,11 +295,10 @@ function SongReview({ songId, initialCandidates, batchId, itemId, autoSelectThre
                     <p className="text-sm wrap-anywhere">{context.song.sourceName} / {context.song.relativePath}</p>
                     {fileStatus && <p role="status" className="text-sm text-muted-foreground wrap-anywhere">{fileStatus}</p>}
                   </details>
-                </div>
               </div>
-              <SearchDisclosure data-review-disclosure={isDrawer ? '' : undefined} className="rounded-lg border border-border px-3">
+              <SearchDisclosure data-review-disclosure={isDrawer ? '' : undefined} className="border-y border-border px-1">
                 {isDrawer && <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">重新搜索或更换平台</summary>}
-                <form onSubmit={search} className="grid gap-2 py-3">
+                <form onSubmit={search} className="grid gap-2 py-2">
                   {isDrawer && platformOptions}
                   <div className="flex flex-wrap gap-2">
                     <input type="search" className={fieldClass + ' min-w-36 flex-1 basis-48'} aria-label="单曲搜索关键词" value={state.keyword}
@@ -316,22 +327,22 @@ function SongReview({ songId, initialCandidates, batchId, itemId, autoSelectThre
               {coverFailed && <div className="flex flex-wrap items-center gap-2 text-sm" role="status">部分封面加载失败。
                 <Button type="button" variant="ghost" size="sm" onClick={() => { setCoverFailed(false); setCoverRetry(value => value + 1) }}>重试封面</Button>
               </div>}
-              {tabbed && <div className="flex flex-wrap gap-2" role="tablist" aria-label="审核工作区" onKeyDown={navigateTabs}>
+              {tabbed && <div className="flex flex-wrap gap-1 border-b border-border" role="tablist" aria-label="审核工作区" onKeyDown={navigateTabs}>
                 <Button ref={compareTab} id={`${tabId}-compare-tab`} type="button" role="tab" data-review-tab="compare" aria-controls={`${tabId}-compare`} aria-selected={panel === 'compare'} tabIndex={panel === 'compare' ? 0 : -1}
-                  variant={panel === 'compare' ? 'secondary' : 'ghost'} onClick={() => setPanel('compare')}>核对与编辑字段</Button>
+                  variant="ghost" className="rounded-none border-b-2 border-transparent px-2 aria-selected:border-primary aria-selected:text-primary" onClick={() => setPanel('compare')}>核对与编辑字段</Button>
                 <Button id={`${tabId}-candidates-tab`} type="button" role="tab" data-review-tab="candidates" aria-controls={`${tabId}-candidates`} aria-selected={panel === 'candidates'} tabIndex={panel === 'candidates' ? 0 : -1}
-                  variant={panel === 'candidates' ? 'secondary' : 'ghost'} onClick={() => setPanel('candidates')}>查找匹配候选</Button>
+                  variant="ghost" className="rounded-none border-b-2 border-transparent px-2 aria-selected:border-primary aria-selected:text-primary" onClick={() => setPanel('candidates')}>查找匹配候选</Button>
               </div>}
               <div className={cn('min-w-0 flex-1', isDrawer ? 'grid gap-4' : 'grid gap-4 sm:grid-cols-[minmax(16rem,1fr)_minmax(0,2fr)]')}>
                 <section id={`${tabId}-candidates`} role={tabbed ? 'tabpanel' : undefined}
                   aria-labelledby={tabbed ? `${tabId}-candidates-tab` : undefined} aria-label={tabbed ? undefined : '歌曲候选'}
-                  className={cn('min-w-0 rounded-lg border border-border p-3', tabbed && panel !== 'candidates' && 'hidden')}>
+                  className={cn('min-w-0', !tabbed && 'sm:border-r sm:border-border sm:pr-3', tabbed && panel !== 'candidates' && 'hidden')}>
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">匹配候选</h3>
                     <small className="text-muted-foreground">{state.pending.length ? '查询中' : state.searchError ? '查询失败' : state.searched ? `${state.candidates.length} 条结果` : '尚未搜索'}</small>
                     {!!state.available.length && <Button type="button" variant="ghost" size="sm" disabled={busy || !!state.pending.length} onClick={openSettings}>平台设置</Button>}
                   </div>
                   {isDrawer && !!state.candidates.length ? (
-                    <label className="grid gap-1 text-sm">匹配候选
+                    <label className="grid gap-1 text-sm"><span className="sr-only">匹配候选</span>
                       <select className={fieldClass} value={draft.selected?.id ?? ''} disabled={busy} onChange={event => {
                         const candidate = state.candidates.find(item => item.id === event.target.value)
                         if (candidate) void choose(candidate)
@@ -341,16 +352,16 @@ function SongReview({ songId, initialCandidates, batchId, itemId, autoSelectThre
                         {state.candidates.map(candidate => <option key={candidate.id} value={candidate.id}>{providerNames[candidate.track.provider]} · {candidate.track.title} / {candidate.track.artists.join('、')} / {candidateDetails(candidate)} / {Math.round(candidate.score * 100)}%</option>)}
                       </select>
                     </label>
-                  ) : <ul className="grid max-h-80 gap-2 overflow-y-auto" onKeyDown={focusCandidate}>
+                  ) : <ul className="grid max-h-80 divide-y divide-border overflow-y-auto overscroll-contain" onKeyDown={focusCandidate}>
                     {state.candidates.map(candidate => <li key={candidate.id}>
                       <button type="button" aria-pressed={draft.selected?.id === candidate.id} disabled={busy} onClick={() => choose(candidate)}
-                        className="flex w-full items-start gap-2 rounded-md border border-border p-2 text-left aria-pressed:border-primary aria-pressed:bg-secondary">
+                        className="flex w-full items-start gap-2 p-2 text-left hover:bg-muted/40 aria-pressed:bg-secondary">
                         <CoverImage retry={coverRetry} src={candidate.track.coverUrl ? reviewPlatforms.candidateCover(candidate.id, 'ORIGINAL') : null} label="候选歌曲封面" onFailure={() => setCoverFailed(true)} />
                         <span className="grid min-w-0 flex-1 gap-0.5 text-sm">
                           <strong className="wrap-anywhere">{candidate.track.title}</strong>
                           <span className="wrap-anywhere">{candidate.track.artists.join('、') || '未知歌手'}</span>
                           <small className="text-muted-foreground wrap-anywhere">{candidateDetails(candidate)}</small>
-                          <Badge variant="outline"><img src={providerIcons[candidate.track.provider]} width={14} height={14} alt="" />{providerNames[candidate.track.provider]}</Badge>
+                          <Badge variant="secondary"><img src={providerIcons[candidate.track.provider]} width={14} height={14} alt="" />{providerNames[candidate.track.provider]}</Badge>
                         </span>
                         <span className="text-xs font-semibold tabular-nums">{Math.round(candidate.score * 100)}%</span>
                       </button>
@@ -364,7 +375,7 @@ function SongReview({ songId, initialCandidates, batchId, itemId, autoSelectThre
                 </section>
                 <section id={`${tabId}-compare`} role={tabbed ? 'tabpanel' : undefined}
                   aria-labelledby={tabbed ? `${tabId}-compare-tab` : undefined} aria-label={tabbed ? undefined : '歌曲资料预览与审核'}
-                  className={cn('grid min-w-0 content-start gap-3 rounded-lg border border-border p-3', tabbed && panel !== 'compare' && 'hidden')}>
+                  className={cn('grid min-w-0 content-start gap-2.5', tabbed && panel !== 'compare' && 'hidden')}>
                   <div className="flex flex-wrap items-center gap-2">
                     <CoverImage retry={coverRetry} src={previewCover} label="审核草稿封面" retryable empty="尚未选择封面" onFailure={() => setCoverFailed(true)} />
                     <div className="min-w-0 grow"><h3 className="font-semibold">{draft.selected ? '选中候选与应用预览' : manualDraft ? '手工编辑草稿 · 尚未应用' : '当前入库信息 · 尚未选择候选'}</h3>
@@ -377,21 +388,21 @@ function SongReview({ songId, initialCandidates, batchId, itemId, autoSelectThre
                     <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => addEditor('cover')}><Image aria-hidden="true" />选择封面</Button>
                   </div>
                   {warning && <Alert><AlertDescription>{warning}</AlertDescription></Alert>}
-                  <dl className="grid gap-2">
+                  <dl className="divide-y divide-border overflow-hidden rounded-[0.625rem] border border-border">
                     {reviewFields.map(field => {
                       const hasValue = fieldPresent(draft.values, field)
                       const changed = hasValue && !fieldEqual(context.values, draft.values, field)
                       const selected = draft.checked.includes(field)
                       const status = !hasValue ? '无候选值' : !changed ? '无变化' : !selected ? '不应用' : fieldPresent(context.values, field) ? '将修改' : '待补全'
-                      return <div key={field} data-field={field} className="grid gap-2 rounded-md border border-border p-2 text-sm md:grid-cols-[8rem_1fr_1fr]">
-                        <dt className="min-w-0">
+                      return <div key={field} data-field={field} className="grid min-w-0 grid-cols-2 gap-x-2 gap-y-1 p-2 text-sm md:grid-cols-[7rem_minmax(0,1fr)_minmax(0,1fr)]">
+                        <dt className="col-span-2 min-w-0 md:col-span-1">
                           <label className="flex min-h-9 items-center gap-2 font-semibold"><input type="checkbox" aria-label={`更新${fieldNames[field]}`} checked={selected} disabled={!changed || busy}
                             onChange={event => state.setChecked(field, event.target.checked)} />{fieldNames[field]}</label>
-                          {(field !== 'lyrics' || state.lyricsState === 'AVAILABLE') && <Badge variant={changed && selected ? 'secondary' : 'outline'}>{status}</Badge>}
+                          {(field !== 'lyrics' || state.lyricsState === 'AVAILABLE') && <Badge variant={changed && selected ? 'warning' : 'secondary'}>{status}</Badge>}
                           {field !== 'lyrics' && field !== 'cover' && field in draft.edits && <small className="text-primary">手工草稿</small>}
                         </dt>
-                        <dd className="min-w-0 rounded-md bg-muted p-2"><small className="block text-muted-foreground">当前值</small><FieldValue values={context.values} field={field} label={field === 'cover' ? '当前有效封面' : '当前入库歌词'} image={field === 'cover' ? currentCover?.url : undefined} retry={coverRetry} /></dd>
-                        <dd className="min-w-0 rounded-md bg-muted p-2">
+                        <dd className="min-w-0 border-l border-border px-2 py-1"><small className="block text-muted-foreground">当前值</small><FieldValue values={context.values} field={field} label={field === 'cover' ? '当前有效封面' : '当前入库歌词'} image={field === 'cover' ? currentCover?.url : undefined} retry={coverRetry} /></dd>
+                        <dd className="min-w-0 border-l border-border px-2 py-1">
                           <small className="block text-muted-foreground">草稿值</small>
                           <FieldValue values={draft.values} field={field} label={field === 'cover' ? '待核对封面' : '候选歌词'} image={field === 'cover' ? draftCoverUrl : undefined}
                             retry={coverRetry} onImageFailure={() => setCoverFailed(true)} />
@@ -407,14 +418,6 @@ function SongReview({ songId, initialCandidates, batchId, itemId, autoSelectThre
                 </section>
               </div>
             </>}
-            <footer className="sticky bottom-[-1.25rem] z-10 mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border bg-card pt-3 pb-2 sm:bottom-[-1.5rem]">
-              <div className="min-w-0 text-sm text-muted-foreground" role="status">
-                <p>{state.changed.length} 项变更已勾选</p>
-                {!isDrawer && !!state.changed.length && <p className="wrap-anywhere">将应用{state.changed.map(field => fieldNames[field]).join('、')}</p>}
-              </div>
-              <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={busy} onClick={close}>取消</Button>
-                <Button type="button" disabled={busy || !state.changed.length} onClick={() => void apply()}>{busy ? '正在应用…' : `确认应用（${state.changed.length} 项）`}</Button></div>
-            </footer>
           </>}
         {metadataOpen && context && draft && <MetadataEditor before={context.values} draft={draft.values} candidate={draft.selected ? candidateValues(draft.selected) : undefined}
           onClose={() => setMetadataOpen(false)} onCover={() => addEditor('cover')} onSave={values => { state.saveValues(values); setPanel('compare'); setMetadataOpen(false) }} />}

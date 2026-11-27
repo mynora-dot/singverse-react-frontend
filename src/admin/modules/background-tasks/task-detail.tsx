@@ -3,16 +3,18 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
+import { DataPanel, DataToolbar } from '@/components/admin'
+import { PageHeader } from '@/components/ui/page-header'
 import type { BackgroundTask, ChildPage, ItemPage } from './api'
 import { compactTaskName, countNames, date, failureGuidance, failureText, frameProgress, itemStatusNames, progressText, skipReasons, stageName, statistics, statusNames, typeNames, unsuccessful } from './presentation'
 import { TaskProgressOverview, TaskStatus } from './progress'
 
 const timingNames: Record<string, string> = { queue: '等待', download: '读取素材', probe: '探测', decode: '解码', inference: '推理', encode: '编码', total: '合计' }
 const selectClass = 'min-h-11 max-w-full rounded-md border border-input bg-card px-3 text-sm'
-const panelHeading = 'text-lg font-semibold'
+const panelHeading = 'font-semibold'
+const surface = 'grid min-w-0 gap-2.5 rounded-[0.625rem] border border-border bg-card px-3 py-2.5 sm:px-4'
 const caption = 'block wrap-anywhere text-xs text-muted-foreground'
-const entryRow = 'grid gap-3 py-3 md:table-row'
+const entryRow = 'grid gap-1.5 px-3 py-2.5 hover:bg-muted/40 md:table-row'
 const resultLabels = ['歌曲 / 条目', '状态', '说明'] as const
 const childLabels = ['具体任务 / 歌曲', '状态', '当前阶段与进度', '说明'] as const
 
@@ -72,16 +74,19 @@ export function TaskPagination({ page, total, onChange }: { page: number; total:
 }
 
 function EntryTable({ labels, children }: { labels: readonly string[]; children: ReactNode }) {
-  return <table role="table" className="mt-4 block w-full text-left text-sm md:table">
-    <thead role="rowgroup" className="sr-only bg-muted text-muted-foreground md:not-sr-only md:table-header-group">
-      <tr role="row">{labels.map(label => <th key={label} scope="col" className="px-3 py-2">{label}</th>)}</tr>
+  const columnWidths = labels.length === 3
+    ? ['md:w-[32%]', 'md:w-32 md:whitespace-nowrap', 'md:w-auto']
+    : ['md:w-[30%]', 'md:w-28 md:whitespace-nowrap', 'md:w-[24%]', 'md:w-auto']
+  return <table role="table" className="block w-full text-left text-sm md:table md:table-fixed">
+    <thead role="rowgroup" className="sr-only bg-muted/70 text-xs text-muted-foreground md:not-sr-only md:table-header-group">
+      <tr role="row">{labels.map((label, index) => <th key={label} scope="col" className={`px-3 py-2.5 font-medium ${columnWidths[index] ?? ''}`}>{label}</th>)}</tr>
     </thead>
     <tbody role="rowgroup" className="block divide-y divide-border md:table-row-group">{children}</tbody>
   </table>
 }
 
-function EntryCell({ label, children }: { label: string; children: ReactNode }) {
-  return <td role="cell" className="block min-w-0 wrap-anywhere md:table-cell md:px-3 md:py-3 md:align-top">
+function EntryCell({ label, className = '', children }: { label: string; className?: string; children: ReactNode }) {
+  return <td role="cell" className={`block min-w-0 wrap-anywhere md:table-cell md:px-3 md:py-2 md:align-top ${className}`}>
     <span aria-hidden="true" className="mb-1 block text-xs text-muted-foreground md:hidden">{label}</span>
     {children}
   </td>
@@ -96,22 +101,23 @@ function TaskEntries({ detail, filters, toChild, current, loading }: {
   const options = Object.fromEntries(Object.entries((native ? items : children)?.counts ?? {}).map(([key, count]) => [key, `${(native ? itemStatusNames : statusNames)[key] || key}（${count}）`]))
   const total = (native ? items : children)?.totalElements ?? 0
   return (
-    <Card className="sv-panel min-w-0 xl:col-span-2" role="region" aria-label={native ? '结果明细' : '任务明细'}>
-      <CardContent>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className={panelHeading}>任务明细</h2>
-          <div className="flex flex-wrap gap-2">
+    <section className="grid min-w-0 gap-2 xl:col-span-2" aria-label={native ? '结果明细' : '任务明细'}>
+      <DataToolbar actions={<>
             {!native && <DetailsFilter heading="全部类型" label="明细类型" options={typeNames} value={type} onChange={itemType => onChange({ itemType: itemType || undefined, itemPage: undefined })} />}
             <DetailsFilter heading={native ? '全部结果' : '全部状态'} label="明细状态" options={options} value={status} onChange={itemStatus => onChange({ itemStatus: itemStatus || undefined, itemPage: undefined })} />
-          </div>
-        </div>
-        {!current ? (loading && <p role="status" className="py-8 text-center text-sm text-muted-foreground">正在读取任务明细…</p>) : native ? (
+      </>}><h2 className={panelHeading}>任务明细</h2></DataToolbar>
+      <DataPanel aria-busy={loading} loading={!current && loading} loadingLabel="正在读取任务明细…"
+        pagination={canPage && total > 20 && <div className="flex flex-wrap items-center justify-between gap-2 text-muted-foreground">
+          <span>共 {total.toLocaleString()} 条</span>
+          <TaskPagination page={page} total={total} onChange={itemPage => onChange({ itemPage: itemPage ? String(itemPage) : undefined })} />
+        </div>}>
+        {current && (native ? (
           items?.items.length ? <EntryTable labels={resultLabels}>
             {items.items.map(item => (
               <tr key={item.id} role="row" className={entryRow}>
                 <EntryCell label={resultLabels[0]}>{item.title || item.songId || item.id}</EntryCell>
                 <EntryCell label={resultLabels[1]}>{['PROBING', 'PROCESSING'].includes(item.status) && item.execution?.jobState === 'QUEUED' ? '排队中' : itemStatusNames[item.status] || item.status}</EntryCell>
-                <EntryCell label={resultLabels[2]}>
+                <EntryCell label={resultLabels[2]} className="break-all">
                   {failureText(item.message || '') || (item.execution?.stage ? stageName(item.execution.stage) : '—')}
                   {frameProgress(item.execution) && <small className={caption}>{frameProgress(item.execution)}</small>}
                 </EntryCell>
@@ -128,24 +134,18 @@ function TaskEntries({ detail, filters, toChild, current, loading }: {
                 </EntryCell>
                 <EntryCell label={childLabels[1]}><TaskStatus status={child.status} />{child.execution?.resultState === 'UNKNOWN' && <small className={caption}>识别不确定</small>}</EntryCell>
                 <EntryCell label={childLabels[2]}>{stageName(child.stage)}<small className={caption}>{progressText(child)}</small>{frameProgress(child.execution) && <small className={caption}>{frameProgress(child.execution)}</small>}</EntryCell>
-                <EntryCell label={childLabels[3]}>{failureText(child.error || child.execution?.reason || '') || '—'}</EntryCell>
+                <EntryCell label={childLabels[3]} className="break-all">{failureText(child.error || child.execution?.reason || '') || '—'}</EntryCell>
               </tr>
             ))}
-          </EntryTable> : <p className="flex items-center gap-2 py-8 text-sm text-muted-foreground"><FileText className="size-4" aria-hidden="true" />{status || type ? '暂无符合条件的任务' : '尚无子任务记录'}</p>
-        )}
-        {canPage && total > 20 && (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
-            <span>共 {total.toLocaleString()} 条</span>
-            <TaskPagination page={page} total={total} onChange={itemPage => onChange({ itemPage: itemPage ? String(itemPage) : undefined })} />
-          </div>
-        )}
-      </CardContent>
-    </Card>
+          </EntryTable> : <p className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground"><FileText className="size-4" aria-hidden="true" />{status || type ? '暂无符合条件的任务' : '尚无子任务记录'}</p>
+        ))}
+      </DataPanel>
+    </section>
   )
 }
 
 export function TaskBack({ to, batch }: { to: string; batch: boolean }) {
-  return <Button asChild variant="ghost" className="justify-self-start"><Link to={to}><ArrowLeft aria-hidden="true" />{batch ? '返回批次' : '返回任务列表'}</Link></Button>
+  return <Button asChild variant="ghost" size="sm" className="justify-self-start px-0"><Link to={to}><ArrowLeft aria-hidden="true" />{batch ? '返回批次' : '返回任务列表'}</Link></Button>
 }
 
 export function TaskDetailView({ detail, filters, toChild, refresh, loading, entriesCurrent }: {
@@ -166,13 +166,14 @@ export function TaskDetailView({ detail, filters, toChild, refresh, loading, ent
 
   return (
     <>
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div><div className="flex flex-wrap items-center gap-2"><h1 className="text-3xl font-semibold wrap-anywhere">{compactTaskName(task)}</h1><TaskStatus status={task.status} /></div><p className="mt-2 flex flex-wrap gap-2 text-sm text-muted-foreground"><span>{task.subjectName || '全部或选定范围'}</span><span>创建于 {date(task.createdAt)}</span></p></div>
-        <div className="flex flex-wrap gap-2">{task.relatedAvailable && <Button asChild variant="outline"><Link to={task.relatedPath}>前往相关页面</Link></Button>}<Button type="button" variant="outline" disabled={loading} onClick={refresh}><RefreshCw aria-hidden="true" />刷新</Button></div>
-      </header>
-      <div className={task.isBatch ? 'grid gap-4 xl:grid-cols-[2fr_1fr]' : 'grid gap-4'}>
-        <Card className="sv-panel" role="region" aria-label="任务概览">
-          <CardContent className="grid gap-4">
+      <PageHeader title={<span className="wrap-anywhere">{compactTaskName(task)}</span>} badge={<TaskStatus status={task.status} />}
+        description={<>{task.subjectName || '全部或选定范围'} · 创建于 {date(task.createdAt)}</>}
+        actions={<>
+          {task.relatedAvailable && <Button asChild variant="outline" size="sm"><Link to={task.relatedPath}>前往相关页面</Link></Button>}
+          <Button type="button" variant="ghost" size="sm" disabled={loading} onClick={refresh}><RefreshCw aria-hidden="true" />刷新</Button>
+        </>} />
+      <div className={task.isBatch ? 'grid min-w-0 gap-3 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]' : 'grid min-w-0 gap-3'}>
+        <section className={surface} aria-label="任务概览">
             {task.batchKind === 'LEGACY' && <p className="text-sm text-muted-foreground">未记录原始批次：这些历史任务按来源和类型归档，未推断扫描归属。</p>}
             {!task.relatedAvailable && <p className="text-sm text-muted-foreground">关联对象或原业务任务已移除或过期，任务记录仍保留。</p>}
             {(failureReason || failed) && <Alert variant={['FAILED', 'INTERRUPTED'].includes(task.status) ? 'destructive' : 'default'}>
@@ -186,16 +187,15 @@ export function TaskDetailView({ detail, filters, toChild, refresh, loading, ent
               </AlertDescription>
             </Alert>}
             <TaskProgressOverview task={task} />
-            <details className="rounded-lg border border-border px-3 py-2">
+            <details className="border-t border-border pt-1">
               <summary className="py-2 text-sm font-semibold">编号、处理范围与时间</summary>
               <dl className="grid gap-3 py-2 sm:grid-cols-2">{fields.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="text-sm wrap-anywhere">{value}</dd></div>)}</dl>
             </details>
             {task.timeIncomplete && <p className="text-sm text-muted-foreground">这条历史任务的部分时间未记录，无法还原准确耗时。</p>}
-          </CardContent>
-        </Card>
-        {task.isBatch && <Card className="sv-panel" role="complementary" aria-label="子任务统计"><CardContent><h2 className={panelHeading}>子任务统计</h2><dl className="mt-3 grid grid-cols-2 gap-3">{Object.entries(countNames).map(([key, label]) => <div key={key}><dt className="text-sm text-muted-foreground">{label}</dt><dd className={`text-lg font-semibold tabular-nums ${key === 'failed' && task.childrenCounts[key] ? 'text-destructive' : ''}`}>{task.childrenCounts[key] || 0}</dd></div>)}</dl></CardContent></Card>}
+        </section>
         <TaskEntries detail={detail} filters={filters} toChild={toChild} current={entriesCurrent} loading={loading} />
-        {!!stats.length && <Card className="sv-panel" role="region" aria-label="处理结果"><CardContent className="grid gap-3">
+        {task.isBatch && <aside className={surface + ' content-start xl:col-start-2 xl:row-start-1'} aria-label="子任务统计"><h2 className={panelHeading}>子任务统计</h2><dl className="grid grid-cols-3 gap-2">{Object.entries(countNames).map(([key, label]) => <div key={key}><dt className="text-sm text-muted-foreground">{label}</dt><dd className={`text-lg font-semibold tabular-nums ${key === 'failed' && task.childrenCounts[key] ? 'text-destructive' : ''}`}>{task.childrenCounts[key] || 0}</dd></div>)}</dl></aside>}
+        {!!stats.length && <section className={surface + (task.isBatch && !(execution?.backend || execution?.fallbackReason || execution?.reason || !!timings.length) ? ' xl:col-span-2' : '')} aria-label="处理结果">
           <h2 className={panelHeading}>处理结果</h2>
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">{stats.map(({ key, label, value }) => <div key={key}><dt className="text-sm text-muted-foreground">{label}</dt><dd className="font-semibold tabular-nums">{value}</dd></div>)}</dl>
           {!!task.statistics.review && <p className="text-sm text-muted-foreground">待审核的结果尚需人工确认，处理完成不代表已全部保存。</p>}
@@ -203,14 +203,14 @@ export function TaskDetailView({ detail, filters, toChild, refresh, loading, ent
           {task.statistics.targetReached === false && <p className="text-sm text-muted-foreground">本次清理未达到目标。</p>}
           {skipped && <ul className="list-disc pl-5 text-sm">{Object.entries(skipped).map(([key, count]) => <li key={key}>{skipReasons[key] || key}：{count}</li>)}</ul>}
           {!!task.statistics.errorDetailsLimited && <p className="text-sm text-muted-foreground">失败明细保留业务任务提供的前 20 项，失败总数见上方统计。</p>}
-        </CardContent></Card>}
-        {(execution?.backend || execution?.fallbackReason || execution?.reason || !!timings.length) && <Card className="sv-panel" role="region" aria-label="执行信息"><CardContent className="grid gap-2 text-sm wrap-anywhere">
+        </section>}
+        {(execution?.backend || execution?.fallbackReason || execution?.reason || !!timings.length) && <section className={surface + ' text-sm wrap-anywhere'} aria-label="执行信息">
           <h2 className={panelHeading}>执行信息</h2>
           {execution.backend && <p>处理设备：{execution.backend}{execution.modelVersion && ' · 模型 ' + execution.modelVersion}</p>}
           {execution.fallbackReason && <p>{execution.fallbackReason}</p>}
           {execution.reason && <p>{execution.reason}</p>}
           {timings.map(([key, ms]) => <p key={key}>{timingNames[key] || key}：{(ms / 1000).toFixed(2)} 秒</p>)}
-        </CardContent></Card>}
+        </section>}
       </div>
     </>
   )

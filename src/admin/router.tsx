@@ -4,7 +4,9 @@ import {
   Link, Navigate, Outlet, replace, useLoaderData, useLocation, useNavigate, useOutletContext, useParams,
   type LoaderFunctionArgs, type RouteObject,
 } from 'react-router'
+import { AdminPage } from '@/components/admin'
 import { Button } from '@/components/ui/button'
+import { PageHeader } from '@/components/ui/page-header'
 import { ClientDownloads } from '@/downloads/ClientDownloads'
 import { readAccount, sessionExpiredEvent, type Account } from '@/lib/auth'
 import { readLoginPreferences, safeLoginRedirect } from '@/lib/login-preferences'
@@ -34,7 +36,16 @@ function Root() {
   const location = useLocation()
   const navigate = useNavigate()
   const [notice, setNotice] = useState('')
-  useEffect(() => { window.scrollTo(0, 0) }, [location.key])
+  const songQuery = location.pathname === '/library/songs' ? new URLSearchParams(location.search) : undefined
+  if (songQuery) {
+    if (!songQuery.has('lens')) songQuery.set('lens', 'songs')
+    songQuery.delete('detailSongId')
+    songQuery.delete('reviewSongId')
+    songQuery.sort()
+  }
+  const pageSearch = songQuery?.toString() ?? location.search
+  // Song drawers share the underlying list and its scroll position.
+  useEffect(() => { window.scrollTo(0, 0) }, [location.pathname, pageSearch, location.hash])
   useEffect(() => {
     if (!notice) return
     const timeout = window.setTimeout(() => setNotice(''), 5000)
@@ -134,13 +145,12 @@ function SongsRoute() {
 
 function DownloadsView() {
   return (
-    <section className="grid gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-semibold tracking-tight">客户端下载</h1>
-        <Button asChild variant="outline"><a href="/downloads/" target="_blank" rel="noopener"><Download aria-hidden="true" />打开免登录下载页</a></Button>
-      </div>
+    <AdminPage width="narrow" className="gap-3 sm:gap-3">
+      <PageHeader title="客户端下载" actions={<Button asChild variant="outline" size="sm">
+        <a href="/downloads/" target="_blank" rel="noopener"><Download aria-hidden="true" />打开免登录下载页</a>
+      </Button>} />
       <ClientDownloads />
-    </section>
+    </AdminPage>
   )
 }
 

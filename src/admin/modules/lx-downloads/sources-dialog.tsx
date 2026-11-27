@@ -117,8 +117,12 @@ export function SourcesDialog({ open, close, restoreFocus, onChanged }: {
   }
 
   return <Dialog open={open} onOpenChange={next => { if (!next) closeDialog() }}>
-    <DialogContent className="sm:max-w-[760px]" onInteractOutside={event => event.preventDefault()} onCloseAutoFocus={restoreFocus} showCloseButton={!busy && !removing} aria-describedby={undefined}>
-      <DialogHeader><DialogTitle>管理音源</DialogTitle></DialogHeader>
+    <DialogContent className="sm:max-w-[760px]" onInteractOutside={event => event.preventDefault()} onCloseAutoFocus={restoreFocus} showCloseButton={!busy && !removing} aria-describedby={undefined}
+      header={<DialogHeader><DialogTitle>管理音源</DialogTitle></DialogHeader>}
+      footer={<>
+        <Button type="button" variant="outline" disabled={!!busy} onClick={closeDialog}>完成</Button>
+        <Button type="submit" form="add-download-source" disabled={!!busy || (mode === 'file' ? !script : !url.trim())}>导入并启用</Button>
+      </>}>
       <DownloadError error={error} retry={sources.length || busy ? undefined : () => void loadSources()} />
       {notice && <p role="status" className={muted}>{notice}</p>}
       <section className="divide-y divide-border" aria-label="已保存音源" aria-busy={loading}>
@@ -130,19 +134,18 @@ export function SourcesDialog({ open, close, restoreFocus, onChanged }: {
               await lx.activate(source.id)
             })}>启用</Button>}
             <Button type="button" variant="outline" disabled={!!busy} onClick={() => void execute(source.id, async () => (await lx.test(source.id)).message)}>测试</Button>
-            <Button type="button" variant="ghost" className="text-destructive" disabled={!!busy} onClick={() => setRemoving(source)}>移除</Button>
+            <Button type="button" variant="ghost" size="sm" className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive" disabled={!!busy} onClick={() => setRemoving(source)}>移除</Button>
           </div>
         </article>)}
       </section>
       <h3 className="font-semibold">添加音源</h3>
       <div className={group}><Button type="button" variant={mode === 'file' ? 'secondary' : 'outline'} disabled={!!busy} onClick={() => setMode('file')}>上传 .js 文件</Button><Button type="button" variant={mode === 'url' ? 'secondary' : 'outline'} disabled={!!busy} onClick={() => setMode('url')}>HTTPS 链接</Button></div>
-      <form className="grid gap-3" onSubmit={event => { event.preventDefault(); void add() }}>
+      <form id="add-download-source" className="grid min-w-0 gap-3" onSubmit={event => { event.preventDefault(); void add() }}>
         {mode === 'file' ? (
-          <label className="grid gap-2 text-sm">LX 2.0 音源文件（.js，UTF-8，≤9 MB）<input key={fileKey} type="file" className={field} accept=".js" disabled={!!busy} onChange={event => void readFile(event)} />{filename && <span className={muted}>{filename}</span>}</label>
+          <label className="grid gap-2 text-sm">LX 2.0 音源文件（.js，UTF-8，≤9 MB）<input key={fileKey} type="file" className={field + ' py-1.5 file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-primary hover:file:bg-secondary/80'} accept=".js" disabled={!!busy} onChange={event => void readFile(event)} />{filename && <span className={muted}>{filename}</span>}</label>
         ) : <label className="grid gap-2 text-sm">音源公网 HTTPS 地址<input type="url" className={field} autoComplete="off" placeholder="https://example.com/source.js" maxLength={4096} disabled={!!busy} value={url} onChange={event => setUrl(event.target.value)} /></label>}
         <label className="grid gap-2 text-sm">名称（可选）<input className={field} maxLength={100} placeholder="留空使用脚本名称" disabled={!!busy} value={name} onChange={event => setName(event.target.value)} /></label>
         <details open={compatibilityOpen} onToggle={event => setCompatibilityOpen(event.currentTarget.open)}><summary className="py-2 text-sm">兼容性设置</summary><label className="grid gap-2 text-sm">运行模式<select className={field} aria-label="音源兼容模式" disabled={!!busy} value={environment} onChange={event => setEnvironment(event.target.value as 'mobile' | 'desktop')}><option value="mobile">Mobile（默认）</option><option value="desktop">Desktop</option></select></label></details>
-        <div className="flex flex-wrap justify-end gap-2"><Button type="button" variant="outline" disabled={!!busy} onClick={closeDialog}>完成</Button><Button type="submit" disabled={!!busy || (mode === 'file' ? !script : !url.trim())}>导入并启用</Button></div>
       </form>
       {removing && <ConfirmAction title="移除音源" message={`移除“${removing.name}”？下载记录会保留。`} confirmLabel="移除" cancelLabel="保留" onCancel={() => setRemoving(undefined)}
         onConfirm={() => { const id = removing.id; setRemoving(undefined); void execute(id, () => lx.remove(id)) }} />}

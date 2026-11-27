@@ -269,7 +269,7 @@ export function ShareImportPanel({ source, jobId, summary, activity, loadJobs, o
   const inspectReceipt = !!job?.id && (jobId || stage || legacy || superseded || (recorded && (!quality || quality.mediaIssues === recorded)))
   const inspectMaintenance = !inspectReceipt && !!(summary?.files?.failed || activity)
 
-  return <div className="grid min-w-0 gap-3">
+  return <div className="grid min-w-0 gap-2">
     <input ref={picker} type="file" accept=".zip,application/zip" aria-label="选择资料包" hidden disabled={uploading || working} onChange={event => {
       const input = event.currentTarget
       const selected = input.files?.[0]
@@ -282,7 +282,7 @@ export function ShareImportPanel({ source, jobId, summary, activity, loadJobs, o
       } catch (cause) { setFile(undefined); setError(cause instanceof Error ? cause.message : '无法读取资料包') }
     }} />
     {toolbar({ choose: target => { opener.current = target; picker.current?.click() }, selected: !!file, disabled: uploading || working })}
-    {file && <div className="flex min-w-0 flex-wrap items-center gap-2 rounded-lg border border-border p-3">
+    {file && <div className="flex min-w-0 flex-wrap items-center gap-2 border-t border-border pt-2">
       <strong className="wrap-anywhere text-sm">{file.name}</strong>
       <Button ref={confirm} disabled={uploading || working} onClick={() => submit('auto')}>导入</Button>
       <Button variant="outline" disabled={uploading || working} onClick={() => submit('preview')}>预览并调整目录</Button>
@@ -290,7 +290,7 @@ export function ShareImportPanel({ source, jobId, summary, activity, loadJobs, o
     </div>}
     {!status && jobId && job?.id && <Button size="sm" variant="ghost" className="justify-self-start" aria-expanded={open} onClick={() => setOpen(!open)}>
       {open ? '收起详情' : '查看任务详情'}</Button>}
-    {(status || transfer?.error) && <div ref={statusLine} tabIndex={-1} className="grid min-w-0 gap-3">
+    {(status || transfer?.error) && <div ref={statusLine} tabIndex={-1} className="grid min-w-0 gap-2">
       {status && <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" role="status">
         <span className="wrap-anywhere">{status}</span>
         {uploading ? <Button size="sm" variant="ghost" onClick={() => transfer?.controller?.abort()}>取消上传</Button> :
@@ -313,7 +313,7 @@ export function ShareImportPanel({ source, jobId, summary, activity, loadJobs, o
     {readError && <Alert variant="destructive"><AlertTitle>{readError}</AlertTitle><AlertDescription>
       <Button size="sm" variant="outline" disabled={busy || uploadBlocksRead} onClick={() => refresh(value => value + 1)}>重试读取导入任务</Button>
     </AlertDescription></Alert>}
-    {job?.id && open && <div id={'import-details-' + source.id} className="grid min-w-0 justify-items-start gap-3 rounded-lg border border-border bg-muted p-4 text-sm" role="region" aria-label="导入详情">
+    {job?.id && open && <div id={'import-details-' + source.id} className="grid min-w-0 justify-items-start gap-3 border-t border-border pt-3 text-sm" role="region" aria-label="导入详情">
       {!!job.deletionCount && <p>共享方提示移除了 {job.deletionCount} 首歌曲，仅供核对，本机资料会保留。</p>}
       {job.error && <p>{job.error}</p>}
       {job.state === 'PREVIEW' ? <>

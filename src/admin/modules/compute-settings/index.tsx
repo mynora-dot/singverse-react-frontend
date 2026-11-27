@@ -4,7 +4,9 @@ import { useLocation } from 'react-router'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
+import { AdminPage, DataPanel, StatusStrip } from '@/components/admin'
+import { PageHeader } from '@/components/ui/page-header'
+import { Switch } from '@/components/ui/switch'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ApiError } from '@/lib/auth'
 import { useAdminNavigationBlocker } from '../../navigation-blocker'
@@ -319,51 +321,51 @@ export function ComputeSettingsView() {
     finally { operation.current = false; if (current.current) setSaving(false) }
   }
 
-  return <section className="mx-auto grid w-full max-w-7xl gap-5">
-    <h1 className="text-3xl font-semibold tracking-tight">计算服务</h1>
+  return <AdminPage width="narrow">
+    <PageHeader title="计算服务" />
     {error && <Alert variant="destructive"><AlertTitle>{error}</AlertTitle><AlertDescription>
       <Button variant="outline" size="sm" disabled={loading} onClick={() => { void load() }}>重新读取</Button>
     </AlertDescription></Alert>}
-    {loading && !settings && <p role="status" className="text-sm text-muted-foreground">正在读取连接配置…</p>}
+    {loading && !settings && <DataPanel loading loadingLabel="正在读取连接配置…" />}
     {settings && <>
-      <Card className="sv-panel" aria-label="当前计算服务"><CardContent className="flex flex-wrap items-center justify-between gap-3">
-        <div className="grid min-w-0 gap-2">
+      <StatusStrip role="region" aria-label="当前计算服务">
+        <div className="grid min-w-0 gap-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className={`size-2 shrink-0 rounded-full ${connected ? 'bg-green-500' : checking ? 'bg-primary' : 'bg-amber-500'}`} aria-hidden="true" />
+            <span className={`size-2 shrink-0 rounded-full ${connected ? 'bg-success' : checking ? 'bg-primary' : 'bg-warning'}`} aria-hidden="true" />
             <h2 className="font-semibold" aria-live="polite">{headline}</h2>
-            {connected && !checking && <Badge variant="outline">{currentCheck.elapsedMs} ms</Badge>}
+            {connected && !checking && <Badge variant="success">{currentCheck.elapsedMs} ms</Badge>}
           </div>
           {!connected && !checking && (endpoint || currentError) && settings.mode !== 'DISABLED' && <p className="wrap-anywhere text-sm text-muted-foreground" role="status">
             {currentError?.message || currentCheck?.message || '请检查服务是否已启动。'}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button ref={checkButton} variant={connected ? 'outline' : 'default'} disabled={checking || editing || loading} onClick={openEditor}>
+          <Button ref={checkButton} size="sm" variant={connected ? 'outline' : 'default'} disabled={checking || editing || loading} onClick={openEditor}>
             {!connected && <ArrowRight aria-hidden="true" />}{next}
           </Button>
-          {settings.mode !== 'DISABLED' && <Button variant="ghost" aria-label={recheckLabel} disabled={checking || loading || busy}
+          {settings.mode !== 'DISABLED' && <Button variant="ghost" size="sm" aria-label={recheckLabel} disabled={checking || loading || busy}
             onClick={() => { if (currentError?.configurationChanged) void load(); else void checkCurrent(settings) }}>
             <RefreshCw aria-hidden="true" />{currentError?.configurationChanged ? recheckLabel : '重新检查'}
           </Button>}
           {saved && <span className="inline-flex items-center gap-1 text-sm text-muted-foreground" role="status"><Check className="size-4" aria-hidden="true" />配置已保存</span>}
         </div>
-      </CardContent></Card>
+      </StatusStrip>
       <ComputeOverview key={`${settings.mode}:${settings.revision}:${connected}:${currentCheck?.capabilities.join(',')}`}
         connected={connected} capabilities={currentCheck?.capabilities ?? []} onConnect={openEditor} onGuard={setOverviewGuard} ref={overview} />
     </>}
     {editing && <ComputeDrawer title="连接设置" titleRef={heading} busy={busy} onClose={closeEditor} opener={opener.current ?? checkButton.current}
-      footer={<footer className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3">
+      footer={<>
         {enabled && !draft.clearToken && <Button type="button" variant="ghost" disabled={busy} onClick={() => { void submit(true) }}>仅测试连接</Button>}
         <Button type="button" variant="outline" disabled={busy} onClick={closeEditor}>取消</Button>
         <Button type="submit" form="compute-connection-form" disabled={!dirty || busy || loading}>{saving ? '正在保存…' : '保存设置'}</Button>
-      </footer>}>
+      </>}>
       {dirty && <p className="text-sm text-muted-foreground" role="status">尚未保存</p>}
-      <label className="flex min-h-11 items-center justify-between gap-2 rounded-lg border border-border p-3">
-        启用计算服务<input type="checkbox" role="switch" className="size-5 accent-[var(--primary)]" aria-label="启用计算服务" checked={enabled} disabled={busy}
+      <label className="flex min-h-10 items-center justify-between gap-2 border-b border-border pb-2 text-sm font-medium">
+        启用计算服务<Switch aria-label="启用计算服务" checked={enabled} disabled={busy}
           onChange={event => patch({ mode: event.currentTarget.checked ? lastEnabled.current : 'DISABLED' }, false)} />
       </label>
       {enabled && <section aria-label="局域网计算节点" className="grid gap-3 border-b border-border pb-4">
         <h3 className="font-semibold">局域网节点</h3>
-        <details className="rounded-lg border border-border p-3"><summary>指定扫描范围</summary>
+        <details className="rounded-md bg-muted/65 px-3 py-2"><summary>指定扫描范围</summary>
           <div className="mt-2 grid gap-2">
             <label className="grid gap-2 text-sm">IPv4 网段（/24～/32）<input className={field} aria-label="扫描网段" value={network} placeholder="留空使用当前网段"
               maxLength={32} disabled={busy || scanning} onChange={event => { setNetwork(event.currentTarget.value); setScanError('') }}
@@ -380,7 +382,7 @@ export function ComputeSettingsView() {
         {(scanning || scanMessage || scanCompleted && !discovered.length) && <p role="status" className="text-sm text-muted-foreground">
           {scanning ? '正在扫描…' : scanMessage || '未发现计算节点'}</p>}
         {scanError && <Alert variant="destructive"><AlertTitle>{scanError}</AlertTitle></Alert>}
-        {!!discovered.length && <ul className="grid gap-2" aria-label="扫描到的计算节点">{discovered.map(node => <li key={node.id} className="flex flex-wrap items-center gap-3 rounded-lg bg-muted p-3">
+        {!!discovered.length && <ul className="divide-y divide-border" aria-label="扫描到的计算节点">{discovered.map(node => <li key={node.id} className="flex flex-wrap items-center gap-2 py-2.5">
           <div className="grid min-w-0 flex-1 gap-1 wrap-anywhere"><strong>{node.name || '计算节点'}</strong><code className="text-xs">{node.endpoint}</code>
             {node.message && <p className="text-sm text-muted-foreground">{node.message}</p>}</div>
           <Button variant="outline" disabled={busy || loading || scanning || !node.pairingAvailable || !!discoveryConflict} aria-label={`连接${node.name || '计算节点'}（${node.endpoint}）`}
@@ -396,7 +398,7 @@ export function ComputeSettingsView() {
           <h3 className="font-semibold">手动连接</h3>
           <label className="grid gap-2 text-sm">计算服务地址<input className={field} aria-label="计算服务地址" value={draft.endpoint}
             placeholder="例如 http://192.168.1.20:18090" maxLength={512} disabled={busy} onChange={event => patch({ endpoint: event.currentTarget.value })} /></label>
-          <label className="grid gap-2 text-sm"><span>连接密钥 {(canKeepToken || hasDeploymentToken) && <Badge variant="outline">已配置</Badge>}</span>
+          <label className="grid gap-2 text-sm"><span>连接密钥 {(canKeepToken || hasDeploymentToken) && <Badge variant="success">已配置</Badge>}</span>
             <input className={field} aria-label="计算节点认证凭据" type={revealed ? 'text' : 'password'} autoComplete="new-password" maxLength={256}
               value={draft.token} disabled={busy || draft.clearToken} placeholder={hasDeploymentToken ? '已使用部署密钥，留空保留'
                 : canKeepToken ? '留空保留已保存密钥' : '填写计算服务的连接密钥'} onChange={event => patch({ token: event.currentTarget.value })} />
@@ -428,14 +430,13 @@ export function ComputeSettingsView() {
         if (!helpButton.current?.isConnected) return
         event.preventDefault()
         helpButton.current.focus({ preventScroll: true })
-      }}>
-        <DialogHeader><DialogTitle>获取连接信息</DialogTitle></DialogHeader>
+      }} header={<DialogHeader><DialogTitle>获取连接信息</DialogTitle></DialogHeader>}
+        footer={<Button variant="outline" onClick={() => setConnectionHelp(false)}>关闭</Button>}>
         <p className="text-sm">填写主服务可访问的计算设备地址。内网可用 HTTP，公网需用 HTTPS。独立部署默认端口为 18090。</p>
         <p className="text-sm">在计算设备上执行以下命令获取密钥。</p>
         <code className="rounded-md bg-muted p-3 text-xs wrap-anywhere">docker compose --project-directory . -f infra/docker/compose/compose.compute.yaml exec -T singverse-compute cat /run/singverse-compute/token</code>
-        <Button variant="outline" className="justify-self-end" onClick={() => setConnectionHelp(false)}>关闭</Button>
       </DialogContent>
     </Dialog>}
     {dialog}
-  </section>
+  </AdminPage>
 }

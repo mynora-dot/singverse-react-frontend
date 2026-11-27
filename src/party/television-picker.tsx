@@ -129,7 +129,7 @@ export function TelevisionPicker({ nickname, busy, onJoined }: {
     {joinError && <p className="inline-error" role="alert">{joinError}</p>}
     {televisions.length ? <ul className="television-list" aria-label="正在运行的电视" aria-busy={reading}>
       {televisions.map(tv => <li key={tv.deviceId}>
-        <button type="button" className="television-choice" disabled={!!joining || busy} aria-busy={joining === tv.deviceId}
+        <button type="button" className="television-choice glass-card" disabled={!!joining || busy} aria-busy={joining === tv.deviceId}
           onClick={() => operations.current?.join(tv, nickname)}>
           <PartyIcon name="tv" />
           <span className="television-name">

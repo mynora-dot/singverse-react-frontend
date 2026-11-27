@@ -7,13 +7,15 @@ const alertVariants = cva('relative grid grid-cols-[0_1fr] gap-y-1 rounded-lg bo
     variant: {
       default: 'text-card-foreground',
       destructive: 'border-destructive/35 text-destructive',
+      warning: 'border-warning/35 bg-warning-surface text-warning',
+      success: 'border-success/35 bg-success-surface text-success',
     },
   },
   defaultVariants: { variant: 'default' },
 })
 
-export function Alert({ className, variant, ...props }: ComponentProps<'div'> & VariantProps<typeof alertVariants>) {
-  return <div data-slot="alert" role="alert" className={cn(alertVariants({ variant }), className)} {...props} />
+export function Alert({ className, variant, role = 'alert', ...props }: ComponentProps<'div'> & VariantProps<typeof alertVariants>) {
+  return <div data-slot="alert" role={role} className={cn(alertVariants({ variant }), className)} {...props} />
 }
 
 export function AlertTitle({ className, ...props }: ComponentProps<'div'>) {

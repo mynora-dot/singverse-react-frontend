@@ -56,20 +56,20 @@ export function SettingNumberInput({ label, min, max, value, disabled, onChange 
 
   return <div className="grid gap-1.5 text-sm">
     <label htmlFor={id}>{label}</label>
-    <div className="flex items-center gap-1.5">
-      <Button type="button" size="icon" variant="outline" className="touch-manipulation" aria-label={`减少${label}`}
+    <div className="flex max-w-52 items-center gap-1.5">
+      <Button type="button" size="icon" variant="outline" className="shrink-0 touch-manipulation" aria-label={`减少${label}`}
         disabled={disabled || value <= min} onPointerDown={event => startStepping(event, -1)}
         onPointerUp={stopStepping} onPointerCancel={stopStepping} onPointerLeave={stopStepping}
         onLostPointerCapture={stopStepping} onPointerMove={stopOutside} onBlur={stopStepping}
         onClick={event => { if (!event.detail) step(-1) }}><Minus aria-hidden="true" /></Button>
       <input ref={input} id={id} type="number" min={min} max={max} value={Number.isNaN(value) ? '' : value}
-        className={fieldClass + ' min-w-0 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none'}
+        className={fieldClass + ' min-w-0 text-center tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none'}
         disabled={disabled} required onChange={event => onChange(event.currentTarget.valueAsNumber)} onBlur={event => {
           const current = event.currentTarget.valueAsNumber
           const bounded = clamp(current)
           if (Number.isFinite(bounded) && bounded !== current) onChange(bounded)
         }} />
-      <Button type="button" size="icon" variant="outline" className="touch-manipulation" aria-label={`增加${label}`}
+      <Button type="button" size="icon" variant="outline" className="shrink-0 touch-manipulation" aria-label={`增加${label}`}
         disabled={disabled || value >= max} onPointerDown={event => startStepping(event, 1)}
         onPointerUp={stopStepping} onPointerCancel={stopStepping} onPointerLeave={stopStepping}
         onLostPointerCapture={stopStepping} onPointerMove={stopOutside} onBlur={stopStepping}

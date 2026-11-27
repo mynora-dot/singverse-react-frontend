@@ -74,7 +74,7 @@ export function listSongs(query: URLSearchParams, signal: AbortSignal) {
 }
 
 export interface SourceOption { id: string; name: string; location: string }
-export interface SongTag { id: string; name: string; active: boolean; dimension?: string; aliases?: string[] }
+export interface SongTag { id: string; name: string; active: boolean; dimension?: string; aliases?: string[]; count?: number }
 
 export async function listSourceOptions(signal: AbortSignal) {
   const items: SourceOption[] = []

@@ -5,6 +5,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { SongCover } from '@/components/song-cover'
 import { mediaVerification } from '../background-tasks/share-imports'
 import { rolesSummary, type RolesSummary } from '../audio-processing/presentation'
@@ -141,13 +142,21 @@ export function SongDetailDialog({ song, tags, reviewHref, opener, onClose, onPl
   const displayedIdentityFacts = identityFacts.filter(([, value]) => !!value)
 
   return (
-    <Dialog open onOpenChange={open => {
+    <Sheet open onOpenChange={open => {
       if (!open) {
         dismissed.current = true
         onClose()
       }
     }}>
-      <DialogContent className="left-auto right-0 top-0 h-dvh max-h-dvh w-[min(680px,100vw)] max-w-none translate-none grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden rounded-none border-0 border-l border-border p-0 sm:p-0"
+      <SheetContent className="max-w-[680px]"
+        header={<SheetHeader>
+          <SheetTitle>歌曲详情</SheetTitle>
+          <SheetDescription className="sr-only">查看歌曲身份、音轨、歌词、分类及文件信息。</SheetDescription>
+        </SheetHeader>}
+        footer={<>
+          <Button asChild variant="outline"><Link to={reviewHref}>{needsReview(song) ? '核对信息' : '编辑信息'}</Link></Button>
+          <Button type="button" onClick={event => onPlay(event.currentTarget)}><Play aria-hidden="true" />播放</Button>
+        </>}
         onCloseAutoFocus={event => {
           if (!dismissed.current || !opener?.isConnected) return
           event.preventDefault()
@@ -158,53 +167,44 @@ export function SongDetailDialog({ song, tags, reviewHref, opener, onClose, onPl
           event.preventDefault()
           setConfirmDeep(false)
         }}>
-        <DialogHeader className="border-b border-border py-4 pr-12 pl-5 sm:pl-6">
-          <DialogTitle>歌曲详情</DialogTitle>
-          <DialogDescription className="sr-only">查看歌曲身份、音轨、歌词、分类及文件信息。</DialogDescription>
-        </DialogHeader>
-        <div className="grid min-h-0 min-w-0 content-start gap-4 overflow-y-auto overscroll-contain p-5 sm:p-6">
           {song.mediaVerification && <p role="status" className="text-sm text-muted-foreground">{mediaVerification(song.mediaVerification)}</p>}
-          <section aria-label="歌曲概览" className="grid min-w-0 grid-cols-[5.5rem_minmax(0,1fr)] items-start gap-4 sm:grid-cols-[10rem_minmax(0,1fr)]">
-            {embeddedArtwork && !embeddedCoverFailed ? <img src={embeddedArtwork} alt={`${title}的封面`} className="aspect-square w-full rounded-lg object-cover" onError={() => setEmbeddedCoverFailed(true)} /> :
+          <section aria-label="歌曲概览" className="grid min-w-0 grid-cols-[4rem_minmax(0,1fr)] items-start gap-3 sm:grid-cols-[5rem_minmax(0,1fr)]">
+            {embeddedArtwork && !embeddedCoverFailed ? <img src={embeddedArtwork} alt={`${title}的封面`} className="aspect-square w-full rounded-lg border border-border bg-muted/40 object-cover" onError={() => setEmbeddedCoverFailed(true)} /> :
               <SongCover songId={song.id} title={title} variant="original" metadata={song.metadata ?? null} className="aspect-square size-auto w-full rounded-lg" />}
-            <div className="grid min-w-0 gap-2">
-              <h2 className="text-xl font-semibold wrap-anywhere">{title}</h2>
+            <div className="grid min-w-0 gap-1">
+              <h2 className="text-lg font-semibold wrap-anywhere">{title}</h2>
               <p className="text-sm text-muted-foreground wrap-anywhere">{songArtists(song).join('、') || '未知歌手'}</p>
               {album && !['未知专辑', 'Unknown Album'].includes(album) && <p className="text-sm wrap-anywhere">{album}</p>}
               <div className="flex flex-wrap gap-1.5">
-                <Badge variant="outline">{format}</Badge>
-                {duration && <Badge variant="outline" title="媒体实际时长"><span className="sr-only">媒体实际时长 </span>{duration}</Badge>}
-                {reference && <Badge variant="outline" title="曲目参考时长，不作为播放时间轴">
+                <Badge variant="secondary">{format}</Badge>
+                {duration && <Badge variant="secondary" title="媒体实际时长"><span className="sr-only">媒体实际时长 </span>{duration}</Badge>}
+                {reference && <Badge variant="secondary" title="曲目参考时长，不作为播放时间轴">
                   <span>曲目参考 {reference}</span><span className="sr-only">，不作为播放时间轴</span>
                 </Badge>}
-                {song.sourceName && <Badge variant="outline" title={`媒体库：${song.sourceName}`}>{song.sourceName}</Badge>}
-                {needsReview(song) && <Badge variant="outline">待核对</Badge>}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Button type="button" onClick={event => onPlay(event.currentTarget)}><Play aria-hidden="true" />播放</Button>
-                <Button asChild variant="outline"><Link to={reviewHref}>{needsReview(song) ? '核对信息' : '编辑信息'}</Link></Button>
+                {song.sourceName && <Badge variant="secondary" title={`媒体库：${song.sourceName}`}>{song.sourceName}</Badge>}
+                {needsReview(song) && <Badge variant="warning">待核对</Badge>}
               </div>
             </div>
           </section>
           {metadata?.stale && <Alert><AlertCircle aria-hidden="true" /><AlertDescription>媒体属性需要重新核验，已保存的歌曲资料会保留。</AlertDescription></Alert>}
           {!!displayedIdentityFacts.length && <dl className="flex flex-wrap gap-x-5 gap-y-2 text-sm">{displayedIdentityFacts.map(([label, value]) =>
             <div className="flex gap-2" key={label}><dt className="text-muted-foreground">{label}</dt><dd>{value}</dd></div>)}</dl>}
-          <section className="grid gap-2 rounded-lg border border-border p-3" aria-label="原唱与伴奏">
+          <section className="grid min-w-0 gap-2 border-t border-border pt-2.5" aria-label="原唱与伴奏">
             <div className="flex flex-wrap items-center justify-between"><h3 className="font-semibold">原唱与伴奏</h3><Button asChild variant="ghost" size="sm"><Link to={'/library/audio-processing?' + new URLSearchParams({ song: song.id })}>{audio?.tone === 'warning' && audio.tag ? '去处理' : '管理音轨'}</Link></Button></div>
             <div className="flex flex-wrap items-center gap-2 text-sm">{audio?.tag && <Badge variant="secondary">{audio.tag}</Badge>}<span>{audio?.title ?? '正在读取音轨信息'}</span></div>
             {audio?.hint && <p className="text-sm text-muted-foreground">{audio.hint}</p>}
           </section>
-          <section className="grid gap-2 rounded-lg border border-border p-3" aria-label="歌曲歌词">
+          <section className="grid min-w-0 gap-2 border-t border-border pt-2.5" aria-label="歌曲歌词">
             <div className="flex items-baseline gap-2"><h3 className="font-semibold">歌词</h3>{text && ['milliseconds', 'lrc', 'mpeg-frames'].includes(actualLyrics?.timing ?? '') && <span className="text-xs text-muted-foreground">同步歌词</span>}</div>
             {text ? <p className="max-h-48 overflow-auto rounded-md bg-muted p-3 text-sm leading-relaxed whitespace-pre-wrap wrap-anywhere" tabIndex={0} aria-label="歌词内容">{text}</p> :
               <p className="text-sm text-muted-foreground">{lyrics?.warning ? '本机歌词资源暂时无法读取' : '暂无可显示的歌词'}</p>}
           </section>
-          <section className="grid gap-2 rounded-lg border border-border p-3" aria-label="歌曲分类">
+          <section className="grid min-w-0 gap-2 border-t border-border pt-2.5" aria-label="歌曲分类">
             <div className="flex items-center justify-between"><h3 className="font-semibold">分类标签</h3><Button type="button" variant="ghost" size="sm" onClick={onClassify}>编辑标签</Button></div>
-            {classifications.length ? <div className="flex flex-wrap gap-2">{classifications.map(({ id, dimension, locked, tag }) => <Badge key={`${dimension}:${id}`} variant={tag?.active ? 'secondary' : 'outline'}
+            {classifications.length ? <div className="flex flex-wrap gap-2">{classifications.map(({ id, dimension, locked, tag }) => <Badge key={`${dimension}:${id}`} variant="secondary" data-dimension={tag?.active ? dimension : undefined} className="sv-song-tag"
               title={`${dimensionNames[dimension as Dimension] ?? dimension}${locked ? ' · 已锁定' : ''}`}>{tag?.name ?? '标签信息未加载'}</Badge>)}</div> : <p className="text-sm text-muted-foreground">还没有分类标签</p>}
           </section>
-          <details className="rounded-lg border border-border px-3">
+          <details className="border-t border-border">
             <summary className="py-3 font-semibold">文件与技术信息</summary>
             <div className="grid gap-3 pb-3 text-sm">
               <p className="flex items-start gap-2 text-muted-foreground wrap-anywhere"><FileAudio className="size-4 shrink-0" aria-hidden="true" /><span>{song.relativePath}</span></p>
@@ -232,7 +232,6 @@ export function SongDetailDialog({ song, tags, reviewHref, opener, onClose, onPl
               )}
             </div>
           </details>
-        </div>
         <Dialog open={confirmDeep} onOpenChange={setConfirmDeep}>
           <DialogContent onCloseAutoFocus={event => {
             const trigger = deepReadButton.current
@@ -240,16 +239,18 @@ export function SongDetailDialog({ song, tags, reviewHref, opener, onClose, onPl
               event.preventDefault()
               trigger.focus({ preventScroll: true })
             }
-          }}>
-            <DialogHeader>
+          }}
+            header={<DialogHeader>
               <DialogTitle>深入读取文件信息</DialogTitle>
               <DialogDescription>将为这首歌扩大读取范围，最多读取 128 MiB，以查找普通读取未取得的歌名、歌手、封面等信息。提取结果会更新曲库资料。</DialogDescription>
-            </DialogHeader>
-            <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setConfirmDeep(false)}>取消</Button>
-              <Button type="button" onClick={() => { setConfirmDeep(false); void extract(true) }}>加入提取队列</Button></div>
+            </DialogHeader>}
+            footer={<>
+              <Button type="button" variant="outline" onClick={() => setConfirmDeep(false)}>取消</Button>
+              <Button type="button" onClick={() => { setConfirmDeep(false); void extract(true) }}>加入提取队列</Button>
+            </>}>
           </DialogContent>
         </Dialog>
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   )
 }

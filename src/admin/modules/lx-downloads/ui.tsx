@@ -10,9 +10,9 @@ export const field = 'min-h-11 w-full rounded-md border border-input bg-card px-
 export const muted = 'text-sm text-muted-foreground wrap-anywhere'
 export const group = 'flex flex-wrap items-center gap-2'
 
-export function PlatformBadge({ platform }: { platform: string }) {
+export function PlatformBadge({ platform, compact = false }: { platform: string; compact?: boolean }) {
   const icon = { wy: providerIcons.NETEASE, tx: providerIcons.QQ, kg: providerIcons.KUGOU, kw: providerIcons.KUWO, mg: providerIcons.MIGU, qs: providerIcons.QISHUI }[platform]
-  return <span className="inline-flex shrink-0 items-center gap-1.5 text-xs">{icon && <img src={icon} width={18} height={18} className="rounded-sm" alt="" />}<span>{platforms[platform] || platform}</span></span>
+  return <span className="inline-flex shrink-0 items-center gap-1.5 text-xs">{icon && <img src={icon} width={18} height={18} className="rounded-sm" alt="" />}<span className={compact && icon ? 'sr-only lg:not-sr-only' : undefined}>{platforms[platform] || platform}</span></span>
 }
 export function TrackArtwork({ url }: { url?: string }) {
   return <ArtworkImage key={url} url={url} />
@@ -20,7 +20,7 @@ export function TrackArtwork({ url }: { url?: string }) {
 
 function ArtworkImage({ url }: { url?: string }) {
   const [failed, setFailed] = useState(false)
-  return <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg bg-muted text-muted-foreground">
+  return <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-md sm:size-10 bg-muted text-muted-foreground">
     {url && !failed
       ? <img width={48} height={48} src={url} alt="" referrerPolicy="no-referrer" loading="lazy" className="size-full object-cover" onError={() => setFailed(true)} />
       : <Headphones className="size-5" aria-hidden="true" />}
@@ -34,17 +34,17 @@ export function ConfirmAction({ title, message, confirmLabel, cancelLabel = '返
 }) {
   return (
     <Dialog open onOpenChange={open => { if (!open && !busy) onCancel() }}>
-      <DialogContent showCloseButton={!busy}>
-        <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{message}</DialogDescription></DialogHeader>
+      <DialogContent showCloseButton={!busy}
+        header={<DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{message}</DialogDescription></DialogHeader>}
+        footer={<><Button type="button" variant="outline" disabled={busy} onClick={onCancel}>{cancelLabel}</Button><Button type="button" disabled={busy} onClick={onConfirm}>{confirmLabel}</Button></>}>
         <DownloadError error={error} />
-        <div className="flex flex-wrap justify-end gap-2"><Button type="button" variant="outline" disabled={busy} onClick={onCancel}>{cancelLabel}</Button><Button type="button" disabled={busy} onClick={onConfirm}>{confirmLabel}</Button></div>
       </DialogContent>
     </Dialog>
   )
 }
 
-export function RadioGroup({ label, options, value, disabled, onChange }: {
-  label: string; options: { value: string; label: ReactNode }[]; value: string; disabled?: boolean; onChange: (value: string) => void
+export function RadioGroup({ label, options, value, disabled, compact = false, onChange }: {
+  label: string; options: { value: string; label: ReactNode }[]; value: string; disabled?: boolean; compact?: boolean; onChange: (value: string) => void
 }) {
   const buttons = useRef(new Map<string, HTMLButtonElement>())
   function onKey(event: KeyboardEvent) {
@@ -58,7 +58,7 @@ export function RadioGroup({ label, options, value, disabled, onChange }: {
     buttons.current.get(option.value)?.focus()
   }
 
-  return <div className={group} role="radiogroup" aria-label={label} onKeyDown={onKey}>
-    {options.map(option => <Button key={option.value} ref={node => { if (node) buttons.current.set(option.value, node); else buttons.current.delete(option.value) }} type="button" size="sm" role="radio" variant={value === option.value ? 'secondary' : 'outline'} aria-checked={value === option.value} tabIndex={value === option.value ? 0 : -1} disabled={disabled} onClick={() => onChange(option.value)}>{option.label}</Button>)}
+  return <div className={compact ? 'flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-md p-0.5 lg:flex-wrap lg:gap-1' : 'flex min-w-0 flex-wrap items-center gap-1 sm:gap-1.5'} role="radiogroup" aria-label={label} onKeyDown={onKey}>
+    {options.map(option => <Button key={option.value} ref={node => { if (node) buttons.current.set(option.value, node); else buttons.current.delete(option.value) }} type="button" size="sm" className="h-8 rounded-full px-1.5 text-xs [@media(pointer:coarse)]:h-9 sm:px-2.5 sm:text-sm" role="radio" variant={value === option.value ? 'secondary' : 'ghost'} aria-checked={value === option.value} tabIndex={value === option.value ? 0 : -1} disabled={disabled} onClick={() => onChange(option.value)}>{option.label}</Button>)}
   </div>
 }

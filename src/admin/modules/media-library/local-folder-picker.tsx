@@ -131,8 +131,8 @@ export function LocalFolderPicker({ initialPath, sources, download, onSelect, on
 
   return <Dialog open onOpenChange={open => { if (!open) onClose() }}>
     <DialogContent className="sm:max-w-3xl" aria-describedby={undefined} onPointerDownOutside={event => event.preventDefault()}
-      onOpenAutoFocus={event => { event.preventDefault(); pathField.current?.focus() }} onCloseAutoFocus={onCloseAutoFocus}>
-      <DialogHeader><DialogTitle>选择歌曲文件夹</DialogTitle></DialogHeader>
+      onOpenAutoFocus={event => { event.preventDefault(); pathField.current?.focus() }} onCloseAutoFocus={onCloseAutoFocus}
+      header={<DialogHeader><DialogTitle>选择歌曲文件夹</DialogTitle></DialogHeader>}>
       <div className="grid gap-4 sm:grid-cols-[10.75rem_minmax(0,1fr)]">
         <section aria-label="常用位置" className="grid min-w-0 content-start gap-2">
           {places.length > 0 && <>

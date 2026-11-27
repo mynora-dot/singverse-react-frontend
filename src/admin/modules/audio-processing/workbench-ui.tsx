@@ -47,11 +47,15 @@ export function Progress({ value, label }: { value: number; label: string }) {
   </div>
 }
 export function StatusBadge({ tone, children }: { tone?: string; children: ReactNode }) {
-  return <Badge variant={tone === 'primary' ? 'default' : 'secondary'} className={tone === 'danger' ? 'text-destructive' : undefined}>{children}</Badge>
+  return <Badge variant={tone === 'primary' ? 'default' : tone === 'danger' ? 'destructive' : tone === 'success' ? 'success' : tone === 'warning' ? 'warning' : 'secondary'}>{children}</Badge>
 }
 export function ConfirmStop({ title, description, confirm, cancel, onConfirm, onClose }: { title: string; description: string; confirm: string; cancel: string; onConfirm: () => void; onClose: () => void }) {
-  return <Dialog open onOpenChange={open => { if (!open) onClose() }}><DialogContent>
-    <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{description}</DialogDescription></DialogHeader>
-    <div className={group + ' justify-end'}><Button type="button" variant="outline" onClick={onClose}>{cancel}</Button><Button type="button" onClick={onConfirm}>{confirm}</Button></div>
-  </DialogContent></Dialog>
+  return <Dialog open onOpenChange={open => { if (!open) onClose() }}>
+    <DialogContent
+      header={<DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{description}</DialogDescription></DialogHeader>}
+      footer={<>
+        <Button type="button" variant="outline" onClick={onClose}>{cancel}</Button>
+        <Button type="button" variant="destructive" onClick={onConfirm}>{confirm}</Button>
+      </>} />
+  </Dialog>
 }

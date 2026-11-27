@@ -21,7 +21,7 @@ export function CachePageNav({ label, total, page, disabled, setPage }: { label:
 }
 function CacheDetails({ entry, title }: { entry: CacheEntry; title: string }) {
   return (
-    <div id={`cache-detail-${entry.id}`} role="region" aria-label={title + '的缓存详情'} className="m-2 rounded-lg bg-muted p-4">
+    <div id={`cache-detail-${entry.id}`} role="region" aria-label={title + '的缓存详情'} className="bg-muted/60 px-3 py-2.5 sm:px-4">
       <dl className="grid gap-3 sm:grid-cols-3">
         <div><dt className="font-semibold">缓存规格</dt><dd className={muted}>{format(entry)}</dd></div>
         <div><dt className="font-semibold">使用记录</dt><dd className={muted}>命中 {entry.hits} 次<br />最近访问 {date(entry.lastAccessAt)}<br />生成于 {date(entry.createdAt)}</dd></div>
@@ -36,30 +36,30 @@ export function CacheEntries({ entries, expanded, busy, disableDeletion, toggle,
   toggle: (id: string) => void; pin: (entry: CacheEntry) => void; remove: (entry: CacheEntry) => void
 }) {
   return <table className="w-full text-left text-sm" aria-label="歌曲缓存副本" role="table">
-    <thead className="sr-only bg-muted text-muted-foreground lg:not-sr-only" role="rowgroup"><tr role="row">{['歌曲', '缓存版本', '占用', '保护', '最近访问', '操作'].map(column => <th scope="col" key={column} className="px-3 py-2">{column}</th>)}</tr></thead>
+    <thead className="sr-only bg-muted/70 text-xs text-muted-foreground lg:not-sr-only" role="rowgroup"><tr role="row">{['歌曲', '缓存版本', '占用', '保护', '最近访问', '操作'].map(column => <th scope="col" key={column} className="px-3 py-1">{column}</th>)}</tr></thead>
     <tbody role="rowgroup" className="divide-y divide-border">{entries.map(entry => {
       const title = entry.title || '未命名歌曲'
       const protections = entry.protectionReasons ?? []
       const details = expanded.has(entry.id)
       const blocked = deletionBlocked(entry)
       return <Fragment key={entry.id}>
-        <tr role="row" data-cache-id={entry.id} data-song-id={entry.songId} className="grid grid-cols-2 gap-2 px-3 py-3 wrap-anywhere lg:table-row">
-          <th scope="row" role="rowheader" className="col-span-2 font-normal lg:p-3">
-            <div className="flex items-center gap-2"><SongCover songId={entry.songId ?? ''} title={title} /><button type="button" className="flex min-h-11 items-center gap-2 text-left" aria-label={'查看' + title + '的缓存详情'} aria-describedby={entry.artist || entry.songId ? 'cache-artist-' + entry.id : undefined} aria-expanded={details} aria-controls={'cache-detail-' + entry.id} onClick={() => toggle(entry.id)}>
+        <tr role="row" data-cache-id={entry.id} data-song-id={entry.songId} className="grid grid-cols-2 items-center gap-x-2 gap-y-1.5 px-3 py-2 wrap-anywhere hover:bg-muted/40 lg:table-row">
+          <th scope="row" role="rowheader" className="col-span-2 font-normal lg:px-3 lg:py-2.5">
+            <div className="flex items-center gap-2"><SongCover songId={entry.songId ?? ''} title={title} className="size-9 rounded-md sm:size-10" /><button type="button" className="flex min-h-11 items-center gap-2 text-left" aria-label={'查看' + title + '的缓存详情'} aria-describedby={entry.artist || entry.songId ? 'cache-artist-' + entry.id : undefined} aria-expanded={details} aria-controls={'cache-detail-' + entry.id} onClick={() => toggle(entry.id)}>
               <div className="min-w-0 wrap-anywhere"><strong>{title}</strong>{(entry.artist || entry.songId) && <span id={'cache-artist-' + entry.id} className={muted + ' block'}>{entry.artist || entry.songId}</span>}</div><ChevronDown aria-hidden="true" className={`size-4 shrink-0 ${details ? 'rotate-180' : ''}`} />
             </button></div>
           </th>
-          <td role="cell" className="lg:p-3">{entry.target.mode === 'ORIGINAL' ? '原片' : '兼容缓存'} · {entry.mediaType === 'AUDIO' ? '音频' : '视频'}{entry.target.mode !== 'ORIGINAL' && <small className="block text-muted-foreground">{shortFormat(entry)}</small>}</td>
-          <td role="cell" className="tabular-nums lg:p-3">{bytes(entry.bytes)}{completeness(entry).startsWith('部分') && <small className="block text-muted-foreground">{completeness(entry)}</small>}{(entry.residueBytes ?? 0) > 0 && <small className="block text-muted-foreground">另有残留占用 {bytes(entry.residueBytes ?? 0)}</small>}</td>
-          <td role="cell" className="lg:p-3"><div className={flex}>
+          <td role="cell" className="lg:px-3 lg:py-2.5">{entry.target.mode === 'ORIGINAL' ? '原片' : '兼容缓存'} · {entry.mediaType === 'AUDIO' ? '音频' : '视频'}{entry.target.mode !== 'ORIGINAL' && <small className="block text-muted-foreground">{shortFormat(entry)}</small>}</td>
+          <td role="cell" className="tabular-nums lg:px-3 lg:py-2.5">{bytes(entry.bytes)}{completeness(entry).startsWith('部分') && <small className="block text-muted-foreground">{completeness(entry)}</small>}{(entry.residueBytes ?? 0) > 0 && <small className="block text-muted-foreground">另有残留占用 {bytes(entry.residueBytes ?? 0)}</small>}</td>
+          <td role="cell" className="lg:px-3 lg:py-2.5"><div className={flex}>
             {entry.pinned && !protections.includes('PINNED') && <Badge variant="secondary">固定保护</Badge>}
-            {protections.map(reason => <Badge key={reason} variant={reason === 'PINNED' ? 'secondary' : 'outline'}>{reasons[reason] || reason}</Badge>)}
+            {protections.map(reason => <Badge key={reason} variant={reason === 'PINNED' ? 'secondary' : 'warning'}>{reasons[reason] || reason}</Badge>)}
             {!protections.length && !entry.pinned && <span className={muted}>{entry.state === 'DELETING' ? '正在删除' : entry.leased ? '正在使用' : '可回收'}</span>}
           </div></td>
-          <td role="cell" className="lg:p-3"><time className={muted} dateTime={entry.lastAccessAt} title={date(entry.lastAccessAt)}>{shortDate(entry.lastAccessAt)}</time></td>
-          <td role="cell" className="col-span-2 lg:p-3"><div className={flex + ' justify-end'}>
+          <td role="cell" className="lg:px-3 lg:py-2.5"><time className={muted} dateTime={entry.lastAccessAt} title={date(entry.lastAccessAt)}>{shortDate(entry.lastAccessAt)}</time></td>
+          <td role="cell" className="col-span-2 lg:px-3 lg:py-2.5"><div className={flex + ' justify-end'}>
             {entry.songId && <Button type="button" variant={entry.pinned ? 'secondary' : 'ghost'} size="icon" aria-pressed={!!entry.pinned} aria-label={'固定' + title + '的缓存'} title={entry.pinned ? '取消整首歌的固定' : '固定此歌曲的全部缓存'} disabled={busy || entry.state === 'DELETING'} onClick={() => pin(entry)}><Bookmark aria-hidden="true" /></Button>}
-            <Button type="button" variant="ghost" size="icon" className="text-destructive" aria-label={'删除' + title + '的缓存'} title={blocked ? '固定或使用中的缓存暂不能删除' : entry.protectionReasons?.includes('RECENT_PLAY') ? '单份删除需确认覆盖近期保护' : '删除这一份缓存'} disabled={blocked || busy || disableDeletion} onClick={() => remove(entry)}><Trash2 aria-hidden="true" /></Button>
+            <Button type="button" variant="ghost" size="icon" className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive" aria-label={'删除' + title + '的缓存'} title={blocked ? '固定或使用中的缓存暂不能删除' : entry.protectionReasons?.includes('RECENT_PLAY') ? '单份删除需确认覆盖近期保护' : '删除这一份缓存'} disabled={blocked || busy || disableDeletion} onClick={() => remove(entry)}><Trash2 aria-hidden="true" /></Button>
           </div></td>
         </tr>
         <tr role="row" hidden={!details}><td role="cell" colSpan={6}><CacheDetails entry={entry} title={title} /></td></tr>
@@ -69,8 +69,8 @@ export function CacheEntries({ entries, expanded, busy, disableDeletion, toggle,
 }
 export function CachePinList({ pins, busy, toggle }: { pins: CachePin[]; busy: boolean; toggle: (pin: CachePin) => void }) {
   return <ul role="list" className="divide-y divide-border">{pins.map(pin => (
-    <li className={flex + ' py-3'} data-pin-song-id={pin.songId} key={pin.songId}><SongCover songId={pin.songId} title={pin.title} /><div className="min-w-0 grow wrap-anywhere"><strong>{pin.title || pin.songId}</strong>{pin.artist && <p className={muted}>{pin.artist}</p>}</div>{pin.hasCache === false && <span className={muted}>尚无缓存</span>}
-      <Button type="button" variant="outline" disabled={busy} aria-label={'取消固定' + (pin.title || pin.songId)} onClick={() => toggle(pin)}>取消固定</Button>
+    <li className={flex + ' px-3 py-2.5 hover:bg-muted/40 sm:px-4'} data-pin-song-id={pin.songId} key={pin.songId}><SongCover songId={pin.songId} title={pin.title} /><div className="min-w-0 grow wrap-anywhere"><strong>{pin.title || pin.songId}</strong>{pin.artist && <p className={muted}>{pin.artist}</p>}</div>{pin.hasCache === false && <span className={muted}>尚无缓存</span>}
+      <Button type="button" variant="outline" size="sm" disabled={busy} aria-label={'取消固定' + (pin.title || pin.songId)} onClick={() => toggle(pin)}>取消固定</Button>
     </li>
   ))}</ul>
 }

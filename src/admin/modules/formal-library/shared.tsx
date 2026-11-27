@@ -4,11 +4,11 @@ import { NumberedPages } from '@/admin/modules/classification/numbered-pages'
 import { Alert, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { SheetContent } from '@/components/ui/sheet'
 import { cn } from '@/lib/utils'
 import { formalTitle, type FormalDocument } from './api'
 
 export const field = 'min-h-11 min-w-0 rounded-md border border-border bg-card px-3 text-sm'
-export const panel = 'sv-panel grid min-w-0 gap-4 rounded-xl border border-border p-4 sm:p-5'
 export const versionKinds: Record<string, string> = {
   UNKNOWN: '待确认类型', MV: '音乐视频', KTV: 'KTV', LIVE: '现场', AUDIO: '音频', OTHER: '其他',
 }
@@ -56,13 +56,16 @@ export function PageControls({ page, total, loading = false, showTotal, label = 
   </nav>
 }
 
-export function FormalDialog({ title, description, className, visibleDescription, busy, outside, onClose, children }: {
+export function FormalDialog({ title, description, className, visibleDescription, busy, outside, drawer, summary, footer, onClose, children }: {
   title: string; description: string; className?: string; visibleDescription?: boolean; busy?: boolean; outside?: boolean;
-  onClose: () => void; children: ReactNode
+  drawer?: boolean; summary?: ReactNode; footer?: ReactNode; onClose: () => void; children: ReactNode
 }) {
   const opener = useRef<HTMLElement | null>(null)
+  const Content = drawer ? SheetContent : DialogContent
   return <Dialog open onOpenChange={open => { if (!open && !busy) onClose() }}>
-    <DialogContent showCloseButton={!busy} className={className} onPointerDownOutside={event => { if (!outside || busy) event.preventDefault() }}
+    <Content showCloseButton={!busy} className={className} onPointerDownOutside={event => { if (!outside || busy) event.preventDefault() }}
+      header={<DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription className={!visibleDescription ? 'sr-only' : undefined}>{description}</DialogDescription>{summary}</DialogHeader>}
+      footer={footer}
       onOpenAutoFocus={() => {
         const active = document.activeElement
         if (active instanceof HTMLElement) opener.current = active
@@ -71,8 +74,7 @@ export function FormalDialog({ title, description, className, visibleDescription
         event.preventDefault()
         opener.current.focus()
       }}>
-      <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription className={!visibleDescription ? 'sr-only' : undefined}>{description}</DialogDescription></DialogHeader>
       {children}
-    </DialogContent>
+    </Content>
   </Dialog>
 }

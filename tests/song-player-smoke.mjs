@@ -260,7 +260,7 @@ try {
   }
 
   await app.goto(origin + '/admin/#/library/songs?lens=songs')
-  const listedSong = app.getByRole('button', { name: '查看 视频回归 的详情', exact: true })
+  const listedSong = app.getByRole('table', { name: '歌曲明细' }).getByRole('button', { name: '视频回归', exact: true })
   await listedSong.click()
   const songDetail = app.getByRole('dialog', { name: '歌曲详情', exact: true })
   await songDetail.getByRole('heading', { name: '视频回归', exact: true }).waitFor()

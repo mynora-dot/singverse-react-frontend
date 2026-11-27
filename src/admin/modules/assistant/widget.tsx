@@ -11,6 +11,25 @@ import './widget.css'
 
 type Position = { x: number; y: number }
 type Gesture = { id: number; x: number; y: number; left: number; top: number }
+const positionStorageKey = (account: string) => `singverse.react.assistant-position:${account}`
+function readStoredPosition(account: string): Position | null {
+  try {
+    const raw = localStorage.getItem(positionStorageKey(account))
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<Position>
+    return typeof parsed.x === 'number' && Number.isFinite(parsed.x) && typeof parsed.y === 'number' && Number.isFinite(parsed.y)
+      ? { x: parsed.x, y: parsed.y } : null
+  } catch {
+    return null
+  }
+}
+function saveStoredPosition(account: string, value: Position | null) {
+  try {
+    if (value) localStorage.setItem(positionStorageKey(account), JSON.stringify(value))
+  } catch {
+    // Ignore storage quota or privacy-mode errors.
+  }
+}
 const greetingFrames = [
   { transform: 'none' },
   { transform: 'translateY(-9px) rotate(-7deg)', offset: 0.25 },
@@ -38,7 +57,7 @@ function WidgetConversation({ onClose }: { onClose: () => void }) {
 export function AssistantWidget({ account }: { account: string }) {
   const settings = useAssistantSettings()
   const [open, setOpen] = useState(false)
-  const [position, setPosition] = useState<Position | null>(null)
+  const [position, setPosition] = useState<Position | null>(() => readStoredPosition(account))
   const [panelStyle, setPanelStyle] = useState<CSSProperties>()
   const [dragging, setDragging] = useState(false)
   const [hidden, setHidden] = useState(document.hidden)
@@ -66,6 +85,10 @@ export function AssistantWidget({ account }: { account: string }) {
   }
 
   useEffect(() => {
+    setPosition(() => {
+      const stored = readStoredPosition(account)
+      return stored ? clamp(stored.x, stored.y) : null
+    })
     const request = new AbortController()
     void loadAssistantSettings(request.signal)
     return () => request.abort()
@@ -116,7 +139,9 @@ export function AssistantWidget({ account }: { account: string }) {
     greeting.current?.cancel()
     setDragging(true)
     setOpen(false)
-    setPosition(clamp(pointer.left + x, pointer.top + y))
+    const next = clamp(pointer.left + x, pointer.top + y)
+    setPosition(next)
+    saveStoredPosition(account, next)
   }
 
   function end({ pointerId }: { pointerId: number }) {
@@ -145,7 +170,7 @@ export function AssistantWidget({ account }: { account: string }) {
         </header>
         <WidgetConversation onClose={close} />
       </section>}
-      <Button ref={launcher} type="button" className={cn('touch-none rounded-full shadow-lg select-none', dragging ? 'cursor-grabbing' : 'cursor-grab')}
+      <Button ref={launcher} type="button" className={cn('touch-none rounded-full shadow-lg select-none max-sm:size-11 max-sm:px-0', dragging ? 'cursor-grabbing' : 'cursor-grab')}
         aria-label={open ? '关闭 AI 助手面板' : '打开 AI 助手'} aria-expanded={open} aria-controls={open ? 'sv-assistant-panel' : undefined}
         title="拖动可移动，点击打开 AI 助手"
         onPointerDown={begin} onLostPointerCapture={end}
@@ -160,7 +185,7 @@ export function AssistantWidget({ account }: { account: string }) {
         }}>
         {petMode ? <span ref={reaction} className={cn('assistant-pet-reaction', dragging && 'is-dragging')}>
           <PetAppearance id={settings.petId} still={false} paused={hidden || dragging} className="size-8!" />
-        </span> : <MessageSquare aria-hidden="true" />}AI 助手
+        </span> : <MessageSquare aria-hidden="true" />}<span className="hidden sm:inline">AI 助手</span>
       </Button>
     </aside>
   )

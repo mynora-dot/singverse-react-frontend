@@ -1,12 +1,15 @@
-import { ArrowDown, ArrowUp, Copy, FileText, Plus, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Copy, Plus, Settings2, X } from 'lucide-react'
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react'
-import { useLocation, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { Alert, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
+import { AdminPage, DataPanel, DataToolbar } from '@/components/admin'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { PageHeader } from '@/components/ui/page-header'
+import { Switch } from '@/components/ui/switch'
 import { ApiError } from '@/lib/auth'
+import { cn } from '@/lib/utils'
 import { parserProfiles } from './api'
 import { definitionsPath, profilesPath } from './filename-parser-view'
 import { RuleEditor, type RuleEditorOptions } from './rule-editor'
@@ -16,6 +19,7 @@ import { attemptFor, candidateEntries, errorMessage, expressionFor, formatItems 
 import { inputClass, WorkbenchNavigationGuard, useWorkbenchConfirmation, type WorkbenchHandle } from './workbench-dialog'
 
 const initialDraft: ProfileInput = { name: '', entries: [] }
+const profileField = cn(inputClass, 'min-h-9 px-2 max-sm:text-base')
 const exampleIds = ['hyphen', 'reverse-hyphen', 'book', 'parentheses', 'underscore-version']
 const formatRanks: Record<string, number> = { MATCHED: 0, PARTIAL: 1, AMBIGUOUS: 2, NO_MATCH: 3, DISABLED: 4 }
 const exampleFields: Record<string, string> = { artist: '周杰伦', title: '晴天', code: '00128', language: '国语', version: '伴奏', quality: '1080P', extra: '流行' }
@@ -419,29 +423,49 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
   const canCreate = canAdd && !!workspace && workspace.definitions.length < 1000
   const saveLabel = embedded ? dirty ? '保存并使用' : '使用此方案并返回' : '保存方案'
   const savingDisabled = !editable || conflict || (!embedded ? !dirty : !dirty && !selectedId)
+  const profileActions = workspace && <div ref={saveControls} className="flex min-w-0 flex-wrap items-center gap-1">
+    <Badge className="hidden sm:inline-flex" variant={dirty ? 'warning' : 'secondary'} role="status">{dirty ? '未保存草稿' : '已保存方案'}</Badge>
+    <Button size="sm" variant="outline" className="max-sm:size-9 max-sm:px-0" aria-label="新建" title="新建" disabled={!editable || workspace.profiles.length >= 100} onClick={() => { void startDraft(false) }}>
+      <Plus aria-hidden="true" /><span className="hidden sm:inline">新建</span>
+    </Button>
+    <Button size="sm" variant="outline" className="max-sm:size-9 max-sm:px-0" aria-label="复制" title="复制" disabled={!editable || workspace.profiles.length >= 100} onClick={() => { void startDraft(true) }}>
+      <Copy aria-hidden="true" /><span className="hidden sm:inline">复制</span>
+    </Button>
+    <Button size="sm" variant="ghost" className="max-sm:size-9 max-sm:px-0" aria-label="管理" title="管理" disabled={!editable} onClick={event => setManageOpener(event.currentTarget)}>
+      <Settings2 aria-hidden="true" /><span className="hidden sm:inline">管理</span>
+    </Button>
+    <Button size="sm" disabled={savingDisabled} onClick={save}>{busy ? '保存中…' : saveLabel}</Button>
+  </div>
 
-  return <section className="grid min-w-0 gap-4">
+  return <AdminPage width="narrow" className={embedded ? 'max-w-none gap-3' : 'gap-1.5 sm:gap-2.5'}>
     {!embedded && <WorkbenchNavigationGuard callback={guarded ? next => {
       if (next.path === profilesPath && profileFromSearch(next.search) === (bypass.current ?? requested)) return true
       return canLeave()
     } : undefined} />}
-    {!embedded && <h1 className="text-3xl font-semibold tracking-tight">文件名识别</h1>}
+    {!embedded && <PageHeader
+      breadcrumb={<><Link className="hover:text-primary" to="/library/media">歌曲来源</Link><span aria-hidden="true">/</span><span>文件名识别</span></>}
+      title="文件名识别"
+      className="items-end gap-2"
+      actions={profileActions}
+    />}
     {notice && <p role="status" className="text-sm text-muted-foreground">{notice}</p>}
     {(error || requestedError) && <Alert variant="destructive"><AlertTitle>{error || requestedError}</AlertTitle></Alert>}
     {(error || requestedError || conflict || parseError) && <Button type="button" variant="outline" className="justify-self-start" disabled={loading || busy}
       onClick={() => { void load(!!workspace) }}>{workspace ? '加载最新配置，保留草稿' : '重试加载'}</Button>}
     {loading && <p className="text-sm text-muted-foreground" role="status">正在读取解析方案…</p>}
     {workspace && <>
-      <Card><CardContent className="grid min-w-0 gap-3">
-        <div className="grid gap-3 md:grid-cols-2" aria-label="方案设置">
-          <label className="grid min-w-0 gap-2 text-sm">当前方案
-            <select className={inputClass} value={selectedId ?? ''} disabled={!editable} aria-label="当前方案" onChange={event => { void choose(event.currentTarget.value) }}>
+      <DataPanel>
+        {embedded && <div className="border-b border-border px-3 py-2">{profileActions}</div>}
+        <div className="grid min-w-0 items-end gap-1 px-3 py-1 sm:gap-2 sm:px-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="grid min-w-0 grid-cols-2 gap-2" aria-label="方案设置">
+          <label className="grid min-w-0 gap-1 text-xs font-medium sm:text-sm">当前方案
+            <select className={profileField} value={selectedId ?? ''} disabled={!editable} aria-label="当前方案" onChange={event => { void choose(event.currentTarget.value) }}>
               {!selectedId && <option value="">{draft.name || '未命名方案'}（未保存）</option>}
               {workspace.profiles.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}
             </select>
           </label>
-          <label className="grid min-w-0 gap-2 text-sm">方案名称
-            <input className={inputClass} value={draft.name} disabled={!editable} aria-label="方案名称" maxLength={100} placeholder="未命名方案"
+          <label className="grid min-w-0 gap-1 text-xs font-medium sm:text-sm">方案名称
+            <input className={profileField} value={draft.name} disabled={!editable} aria-label="方案名称" maxLength={100} placeholder="未命名方案"
               onChange={event => setDraft(value => ({ ...value, name: event.target.value }))}
               onKeyDown={event => {
                 if (event.key !== 'Enter') return
@@ -456,93 +480,72 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
               }} onBlur={() => { saveNameOnRelease.current = false }} />
           </label>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" disabled={!editable || workspace.profiles.length >= 100} onClick={() => { void startDraft(false) }}>新建</Button>
-            <Button variant="outline" disabled={!editable || workspace.profiles.length >= 100} onClick={() => { void startDraft(true) }}><Copy aria-hidden="true" />复制</Button>
-          </div>
-          <div ref={saveControls} className="flex flex-wrap items-center gap-2">
-            <Badge variant={dirty ? 'default' : 'outline'} role="status">{dirty ? '未保存草稿' : '已保存方案'}</Badge>
-            <Button variant="ghost" disabled={!editable} onClick={event => setManageOpener(event.currentTarget)}>管理</Button>
-            <Button disabled={savingDisabled} onClick={save}>{busy ? '保存中…' : saveLabel}</Button>
-          </div>
-        </div>
-        <p className="text-sm text-muted-foreground">保存影响所有引用来源的后续扫描。</p>
-      </CardContent></Card>
-
-      <Card><CardContent className="grid min-w-0 gap-4" aria-label="文件名试解析">
-        <form className="grid gap-2" onSubmit={event => { event.preventDefault(); void parse() }}>
-          <label htmlFor="parser-filename" className="text-sm font-medium">试一个文件名</label>
+        <form aria-label="文件名试解析" className="grid min-w-0 gap-1.5" onSubmit={event => { event.preventDefault(); void parse() }}>
+          <label htmlFor="parser-filename" className="sr-only text-sm font-medium md:not-sr-only">试一个文件名</label>
           <div className="flex min-w-0 items-center gap-2">
-            <FileText className="hidden size-4 shrink-0 sm:block" aria-hidden="true" />
-            <input id="parser-filename" className={inputClass} value={filename} maxLength={1024} aria-label="文件名"
+            <input id="parser-filename" className={profileField} value={filename} maxLength={1024} aria-label="文件名"
               placeholder="例如 周杰伦-晴天.mkv" disabled={busy} onChange={event => changeFilename(event.currentTarget.value)} />
-            <Button type="submit" disabled={!editable || !filename.trim() || conflict || parsing}>{parsing ? '解析中…' : '试解析'}</Button>
+            <Button type="submit" size="sm" className="[@media(pointer:coarse)]:h-9" disabled={!editable || !filename.trim() || conflict || parsing}>{parsing ? '解析中…' : '试解析'}</Button>
           </div>
-        </form>
-        {!!examples.length && <>
-          <div className="hidden flex-wrap items-center gap-1 text-sm sm:flex"><span className="text-muted-foreground">换个示例</span>
+          {!!examples.length && <div className="flex min-w-0 flex-wrap items-center gap-1 pt-0.5 text-xs" aria-label="文件名示例">
+            <span className="text-muted-foreground">换个示例：</span>
             {examples.map(example => <Button variant={filename === example.filename ? 'secondary' : 'ghost'} key={example.filename}
-              size="sm" disabled={!editable} onClick={() => changeFilename(example.filename)}>{example.label}</Button>)}
-          </div>
-          <label className="grid gap-2 text-sm sm:hidden">换个示例
-            <select className={inputClass} aria-label="换个文件名示例" value={examples.some(example => filename === example.filename) ? filename : ''}
-              disabled={!editable} onChange={event => changeFilename(event.currentTarget.value)}>
-              <option value="" disabled>选择示例文件名</option>
-              {examples.map(example => <option value={example.filename} key={example.filename}>{example.filename}</option>)}
-            </select></label>
-        </>}
+              size="sm" className="h-7 px-2 text-xs [@media(pointer:coarse)]:h-8" disabled={!editable} onClick={() => changeFilename(example.filename)}>{example.label}</Button>)}
+          </div>}
+        </form>
+        </div>
+        {(parseError || preview) && <section className="grid min-w-0 gap-2 border-t border-border px-3 py-2 sm:px-4" aria-label="试解析结果">
         {parseError && <Alert variant="destructive"><AlertTitle>{parseError}</AlertTitle></Alert>}
-        <PreviewSummary value={preview?.result} stale={!!preview?.stale}>
-          {preview && (preview.result.selectedRule ? <Button size="sm" variant="ghost" disabled={!editable} onClick={() => setReverseHelp(value => !value)}>歌名和歌手反了？</Button>
-            : <Button size="sm" variant="ghost" disabled={!editable || !filename.trim() || conflict} onClick={event => openCatalog(event.currentTarget, 'suggestions')}>找其他适合的格式</Button>)}
-        </PreviewSummary>
-        {reverseHelp && <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-3 text-sm">
+        {preview && <PreviewSummary value={preview.result} stale={preview.stale}>
+          {preview.result.selectedRule ? <Button size="sm" variant="ghost" disabled={!editable} onClick={() => setReverseHelp(value => !value)}>歌名和歌手反了？</Button>
+            : <Button size="sm" variant="ghost" disabled={!editable || !filename.trim() || conflict} onClick={event => openCatalog(event.currentTarget, 'suggestions')}>找其他适合的格式</Button>}
+        </PreviewSummary>}
+        {reverseHelp && <div className="flex flex-wrap items-center gap-2 py-2.5 text-sm">
           <p>连字符两侧都可能是名称。若文件名是“歌名-歌手”，请启用反向格式并移到最前，再试解析。</p>
           <Button variant="outline" disabled={!editable || !reverse} onClick={preferReverse}>启用反向并移到最前</Button>
           <Button variant="ghost" onClick={() => setReverseHelp(false)}>收起</Button>
         </div>}
-      </CardContent></Card>
+        </section>}
+      </DataPanel>
 
-      <Card><CardContent className="grid min-w-0 gap-4">
-        <section className="grid gap-3" aria-label="识别顺序">
-          <header className="flex flex-wrap items-start justify-between gap-2"><div>
-            <h2 className="text-xl font-semibold">识别顺序</h2>
-            <p className="text-sm text-muted-foreground">{draft.entries.length} 项 · 已启用 {draft.entries.filter(entry => entry.enabled).length} 项</p>
-          </div><div className="flex flex-wrap gap-2">
-            <Button variant="outline" disabled={!canAdd} onClick={event => openCatalog(event.currentTarget)}><Plus aria-hidden="true" />添加格式</Button>
-            <Button variant="outline" disabled={!canCreate} onClick={event => openFormat(event.currentTarget)}>自定义格式</Button>
-          </div></header>
-          <ol className="grid gap-2">{draft.entries.map((entry, index) => {
+      <section className="grid min-w-0 gap-1.5" aria-label="识别顺序">
+        <DataToolbar className="gap-x-1.5" actions={<>
+          <Button size="sm" variant="outline" className="px-2 [@media(pointer:coarse)]:h-9" disabled={!canAdd} onClick={event => openCatalog(event.currentTarget)}><Plus aria-hidden="true" />添加格式</Button>
+          <Button size="sm" variant="ghost" className="px-2 [@media(pointer:coarse)]:h-9" disabled={!canCreate} onClick={event => openFormat(event.currentTarget)}>自定义格式</Button>
+        </>}>
+          <h2 className="text-sm font-semibold">识别顺序</h2>
+          <p className="text-xs text-muted-foreground">{draft.entries.length} 项<span className="sr-only sm:not-sr-only"> · 已启用 {draft.entries.filter(entry => entry.enabled).length} 项</span></p>
+        </DataToolbar>
+        <DataPanel empty={!draft.entries.length && '这个方案还没有格式'}>
+          <ol className="divide-y divide-border">{draft.entries.map((entry, index) => {
             const rule = definition(entry.ruleId)
             const name = ruleName(entry.ruleId)
             const matched = preview && !preview.stale && preview.result.selectedRule?.id === entry.ruleId
             const issue = memberError && (memberError.ruleId === entry.ruleId || memberError.ruleIndex === index) ? memberError.message : ''
-            return <li key={entry.ruleId} className={`grid gap-2 rounded-lg border border-border p-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] ${entry.enabled ? '' : 'bg-muted'}`}>
-              <Badge variant="outline" className="self-start">{index+1}</Badge>
+            return <li key={entry.ruleId} className={`grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 px-3 py-2 hover:bg-muted/40 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:px-4 ${entry.enabled ? '' : 'bg-muted'}`}>
+              <span className="w-5 self-start text-center text-xs font-medium text-muted-foreground tabular-nums">{index + 1}</span>
               <div className="grid min-w-0 gap-1"><div className="flex flex-wrap items-center gap-2"><strong className="wrap-anywhere">{name}</strong>
                 {matched && <Badge variant="secondary">本次命中</Badge>}</div>
                 <p className="text-sm text-muted-foreground wrap-anywhere">{exampleFor(rule, entry.ruleId)}</p>
                 {!rule && <p className="text-sm text-destructive">引用已失效，请加载最新配置后移除此项或选择其他格式。</p>}
                 {issue && <p className="text-sm text-destructive" role="alert">{issue}</p>}
               </div>
-              <div className="flex flex-wrap items-center gap-1">
-                <label className="flex min-h-9 items-center gap-1 text-sm"><input type="checkbox" role="switch" className="accent-[var(--primary)]"
+              <div className="col-start-2 flex min-w-0 flex-wrap items-center gap-1 sm:col-auto">
+                <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm"><Switch
                   aria-label={'启用 ' + name} checked={entry.enabled} disabled={!editable} onChange={event => {
                     const enabled = event.currentTarget.checked
                     changeEntries(draft.entries.map((item, position) => position === index ? { ...item, enabled } : item))
                   }} />{entry.enabled ? '启用' : '停用'}</label>
                 {rule && rule.type !== 'BUILTIN' && <Button variant="ghost" size="sm" disabled={!editable} aria-label={'编辑 ' + name} onClick={event => openFormat(event.currentTarget, rule)}>编辑</Button>}
-                <Button variant="ghost" size="sm" disabled={!editable || index === 0} aria-label={'上移 ' + name} onClick={() => move(index,-1)}><ArrowUp aria-hidden="true" />上移</Button>
-                <Button variant="ghost" size="sm" disabled={!editable || index === draft.entries.length - 1} aria-label={'下移 ' + name} onClick={() => move(index,1)}><ArrowDown aria-hidden="true" />下移</Button>
-                <Button variant="ghost" size="sm" disabled={!editable} className="text-destructive" aria-label={'移除 ' + name}
+                <Button variant="ghost" size="sm" disabled={!editable || index === 0} aria-label={'上移 ' + name} onClick={() => move(index,-1)}><ArrowUp aria-hidden="true" /><span className="hidden lg:inline">上移</span></Button>
+                <Button variant="ghost" size="sm" disabled={!editable || index === draft.entries.length - 1} aria-label={'下移 ' + name} onClick={() => move(index,1)}><ArrowDown aria-hidden="true" /><span className="hidden lg:inline">下移</span></Button>
+                <Button variant="ghost" size="sm" className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive" disabled={!editable} aria-label={'移除 ' + name}
                   onClick={() => changeEntries(draft.entries.filter((_, position) => position !== index))}>移除</Button>
               </div>
             </li>
           })}</ol>
-          {!draft.entries.length && <p className="rounded-lg border border-dashed border-border p-4 text-sm">这个方案还没有格式</p>}
-        </section>
-        <details className="border-t border-border pt-3"><summary className="min-h-9">表达式与匹配诊断</summary>
+        </DataPanel>
+        <details className="border-t border-border pt-2"><summary className="min-h-9">表达式与匹配诊断</summary>
           <div className="grid gap-3"><div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-semibold">格式表达式</h3><Button variant="ghost" size="sm" disabled={!editable} onClick={() => { void rules() }}>管理共享格式</Button></div>
             <ol className="grid gap-2 text-sm">{draft.entries.map(entry => <li className="grid gap-1 rounded-md bg-muted p-2" key={entry.ruleId}>
@@ -550,8 +553,8 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
             <h3 className="font-semibold">逐项匹配记录</h3><PreviewDiagnostics value={preview?.result} stale={!!preview?.stale} profileName={preview?.name ?? ''} />
           </div>
         </details>
-      </CardContent></Card>
-      {dirty && !saveVisible && <div className="sticky bottom-2 z-10 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card p-3 shadow" role="region" aria-label="未保存方案">
+      </section>
+      {dirty && !saveVisible && <div className="sticky bottom-3 z-20 flex flex-wrap items-center justify-between gap-2 rounded-[0.625rem] border border-border bg-card p-2.5 shadow-sm" role="region" aria-label="未保存方案">
         <p><strong>{draft.name || '未命名方案'}</strong> <span className="text-sm text-muted-foreground">未保存草稿</span></p>
         <Button disabled={savingDisabled} onClick={save}>{saveLabel}</Button>
       </div>}
@@ -563,8 +566,12 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
             event.preventDefault()
             opener.focus({ preventScroll: true })
           }
-        }}>
-        <DialogHeader><DialogTitle>添加格式</DialogTitle></DialogHeader>
+        }}
+        header={<DialogHeader><DialogTitle>添加格式</DialogTitle></DialogHeader>}
+        footer={<>
+          <Button variant="outline" disabled={!canCreate} onClick={event => openFormat(event.currentTarget)}>自定义格式</Button>
+          <Button onClick={() => setCatalog(undefined)}>完成</Button>
+        </>}>
         <div className="relative min-w-0">
           <input ref={catalogSearchInput} type="search" className={inputClass + ' pr-11 [&::-webkit-search-cancel-button]:hidden'} aria-label="搜索格式"
             placeholder="搜索格式或文件名示例" value={catalogQuery} onChange={event => setCatalogQuery(event.currentTarget.value)} />
@@ -582,7 +589,7 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
         </>}
         {catalog === 'suggestions' && !conflict && (detectError || detectionStale) && <Button variant="outline" className="justify-self-start" disabled={!editable || detecting}
           onClick={() => { void detect() }}>重新检测</Button>}
-        <ul className="grid gap-2">{catalogItems.map(item => <li key={item.id} data-catalog-id={item.id} className="flex items-center justify-between gap-2 rounded-lg border border-border p-3">
+        <ul className="divide-y divide-border">{catalogItems.map(item => <li key={item.id} data-catalog-id={item.id} className="flex items-center justify-between gap-2 py-2.5">
           <div className="min-w-0 wrap-anywhere"><strong>{item.name}</strong><p className="text-sm text-muted-foreground">{item.example}</p>
             {catalog === 'suggestions' && !detectionStale && item.attempt && <p className="text-sm">
               {item.attempt.status === 'MATCHED' ? '可完整提取，仍需核对字段方向' : item.attempt.status === 'AMBIGUOUS' ? '存在多种读法'
@@ -592,8 +599,6 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
           <Button variant="outline" disabled={!canAdd || hasRule(item.id)} onClick={() => add(item.id)}>{hasRule(item.id) ? '已添加' : '添加'}</Button>
         </li>)}</ul>
         {!catalogItems.length && <p className="text-sm text-muted-foreground">没有找到格式</p>}
-        <footer className="flex flex-wrap justify-end gap-2"><Button variant="outline" disabled={!canCreate} onClick={event => openFormat(event.currentTarget)}>自定义格式</Button>
-          <Button onClick={() => setCatalog(undefined)}>完成</Button></footer>
       </DialogContent></Dialog>}
       {manageOpener && <Dialog open onOpenChange={open => { if (!open && !busy) setManageOpener(undefined) }}><DialogContent className="sm:max-w-xl" aria-describedby={undefined}
         onCloseAutoFocus={event => {
@@ -601,23 +606,23 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
             event.preventDefault()
             manageOpener.focus({ preventScroll: true })
           }
-        }}>
-        <DialogHeader><DialogTitle>方案管理</DialogTitle></DialogHeader>
+        }}
+        header={<DialogHeader><DialogTitle>方案管理</DialogTitle></DialogHeader>}
+        footer={<Button variant="outline" disabled={busy} onClick={() => setManageOpener(undefined)}>完成</Button>}>
         {error && <Alert variant="destructive"><AlertTitle>{error}</AlertTitle></Alert>}
         {conflict && <Button type="button" variant="outline" className="justify-self-start" disabled={loading || busy}
           onClick={() => { void load(true) }}>{loading ? '正在读取解析方案…' : '加载最新配置，保留草稿'}</Button>}
-        <ul className="grid gap-2">{workspace.profiles.map(item => <li key={item.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-3">
+        <ul className="divide-y divide-border">{workspace.profiles.map(item => <li key={item.id} className="flex flex-wrap items-center gap-2 py-2.5">
           <div className="min-w-0 flex-1"><strong className="wrap-anywhere">{item.name}</strong>
             <p className="text-sm text-muted-foreground">{item.entries.length} 个格式{item.id === 'default' && ' · 默认方案'}{item.id === selectedId && ' · 当前方案'}</p></div>
           <Button variant="outline" disabled={!editable || item.id === selectedId} onClick={() => { void choose(item.id) }}>使用</Button>
-          <Button variant="ghost" className="text-destructive" disabled={!editable || conflict || item.id === 'default'} aria-label={'删除方案 ' + item.name}
+          <Button variant="destructive-outline" disabled={!editable || conflict || item.id === 'default'} aria-label={'删除方案 ' + item.name}
             onClick={() => { void remove(item) }}>{item.id === 'default' ? '不可删除' : '删除方案'}</Button>
         </li>)}</ul>
-        <Button variant="outline" className="justify-self-end" disabled={busy} onClick={() => setManageOpener(undefined)}>完成</Button>
       </DialogContent></Dialog>}
       {editor && <RuleEditor ref={editorHandle} options={editor} workspace={workspace} format disabled={loading || busy} confirm={confirm}
         onGuard={setEditorGuard} onReload={() => load(true)} onSaved={formatSaved} onClose={() => setEditor(undefined)} />}
     </>}
     {dialog}
-  </section>
+  </AdminPage>
 }

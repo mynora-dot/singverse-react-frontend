@@ -121,7 +121,12 @@ export function ClassificationSongPicker({ selectedIds, onClose, onConfirm }: { 
     setNotice(limited ? `已达到 ${maximum} 首上限，其余歌曲未选中` : '')
   }
 
-  return <Modal title="选择要分类的歌曲" description="从当前曲库选择要分类的歌曲。" onClose={onClose} wide>
+  return <Modal title="选择要分类的歌曲" description="从当前曲库选择要分类的歌曲。" onClose={onClose} wide
+    footer={<>
+      <p className="mr-auto text-sm text-muted-foreground">已选择 {selection.length} 首 · 最多 {maximum} 首</p>
+      <Button variant="outline" onClick={onClose}>取消</Button>
+      <Button disabled={!selection.length && !selectedIds.length} onClick={() => onConfirm(selection)}>确认选择{selection.length ? `（${selection.length} 首）` : ''}</Button>
+    </>}>
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="flex flex-wrap gap-2" role="group" aria-label="分类状态">
         <Button type="button" variant={options.unclassified ? 'secondary' : 'outline'} aria-pressed={options.unclassified} onClick={() => changeScope(true)}>未分类</Button>
@@ -186,36 +191,38 @@ export function ClassificationSongPicker({ selectedIds, onClose, onConfirm }: { 
       {sourcesError && <span>{sourcesError}<Button variant="ghost" size="sm" onClick={() => setSourcesAttempt(value => value + 1)}>重试媒体库</Button></span>}
       {more && !options.unclassified && tagsError && <span>{tagsError}<Button variant="ghost" size="sm" onClick={() => setTagsAttempt(value => value + 1)}>重试标签</Button></span>}
     </div>}
-    <div className="flex flex-wrap items-center gap-3 text-sm">
-      <Check ref={selectAll} aria-label="选择本页歌曲" disabled={loading || !items.length} checked={allOnPage}
-        onChange={event => changeSelection(items.map(item => item.id), event.target.checked)}>选择本页</Check>
-      <span>已选 {selection.length} 首</span>
-      {selection.length > 0 && <Button variant="ghost" size="sm" onClick={() => { setSelection([]); setNotice('') }}>清空已选</Button>}
-      {notice && <span role="status">{notice}</span>}
+    <div className="overflow-hidden rounded-lg border border-border">
+      <div className="flex flex-wrap items-center gap-3 border-b border-border bg-muted/50 px-3 py-1.5 text-sm">
+        <Check ref={selectAll} aria-label="选择本页歌曲" disabled={loading || !items.length} checked={allOnPage}
+          onChange={event => changeSelection(items.map(item => item.id), event.target.checked)}>选择本页</Check>
+        <span className="text-muted-foreground">已选 {selection.length} 首</span>
+        {selection.length > 0 && <Button variant="ghost" size="sm" onClick={() => { setSelection([]); setNotice('') }}>清空已选</Button>}
+        {notice && <span role="status">{notice}</span>}
+      </div>
+      <ErrorAlert error={error}><Button variant="outline" size="sm" onClick={() => setOptions(current => ({ ...current }))}>重新加载</Button></ErrorAlert>
+      {loading ? <p className="py-6 text-center text-muted-foreground" role="status">正在读取歌曲…</p> : !error && (
+        items.length ? <div className="max-h-[36dvh] divide-y divide-border overflow-y-auto">
+          {items.map(item => {
+            const meta = item.metadata as (MediaSong['metadata'] & { track?: { coverUrl?: string } }) | null
+            const hasCover = !!(meta && !meta.stale && meta.fields.includes('cover') && meta.track?.coverUrl)
+            const title = songTitle(item)
+            return <label key={item.id} className={cn('grid min-w-0 grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 px-3 py-2 hover:bg-muted/40 sm:grid-cols-[auto_auto_minmax(0,1fr)_minmax(0,1fr)]', selected.has(item.id) && 'bg-secondary')}>
+              <input className="size-4 accent-primary" type="checkbox" aria-label={`选择歌曲：${title}`} checked={selected.has(item.id)} disabled={!selected.has(item.id) && selection.length >= maximum}
+                onChange={event => changeSelection([item.id], event.target.checked)} />
+              <SongCover songId={item.id} title={title} fallbackOnly={!hasCover} />
+              <span className="grid min-w-0"><strong className="truncate">{title}</strong><small className="truncate text-muted-foreground">{songArtists(item).join('、') || '未知歌手'}</small></span>
+              <span className="col-start-3 grid min-w-0 text-xs text-muted-foreground sm:col-start-auto sm:text-sm sm:text-foreground">
+                <strong className="font-normal wrap-anywhere sm:truncate sm:font-semibold">{item.sourceName}</strong>
+                <small className="hidden truncate text-muted-foreground sm:block" title={item.relativePath}>{item.relativePath}</small>
+              </span>
+            </label>
+          })}
+        </div> : <div className="grid justify-items-center gap-2 py-6">
+          <h3>{unclassifiedEmpty ? '没有未分类的歌曲' : filtered ? '没有找到匹配的歌曲' : '曲库中还没有歌曲'}</h3>
+          {unclassifiedEmpty ? <Button variant="outline" onClick={() => changeScope(false)}>查看全部歌曲</Button>
+            : filtered && <Button variant="outline" onClick={reset}>清除筛选</Button>}
+        </div>)}
     </div>
-    <ErrorAlert error={error}><Button variant="outline" size="sm" onClick={() => setOptions(current => ({ ...current }))}>重新加载</Button></ErrorAlert>
-    {loading ? <p className="py-6 text-center text-muted-foreground" role="status">正在读取歌曲…</p> : !error && (
-      items.length ? <div className="max-h-[36dvh] divide-y divide-border overflow-y-auto rounded-lg border border-border">
-        {items.map(item => {
-          const meta = item.metadata as (MediaSong['metadata'] & { track?: { coverUrl?: string } }) | null
-          const hasCover = !!(meta && !meta.stale && meta.fields.includes('cover') && meta.track?.coverUrl)
-          const title = songTitle(item)
-          return <label key={item.id} className={cn('grid min-w-0 grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 px-3 py-2 sm:grid-cols-[auto_auto_minmax(0,1fr)_minmax(0,1fr)]', selected.has(item.id) && 'bg-secondary')}>
-            <input className="size-4 accent-primary" type="checkbox" aria-label={`选择歌曲：${title}`} checked={selected.has(item.id)} disabled={!selected.has(item.id) && selection.length >= maximum}
-              onChange={event => changeSelection([item.id], event.target.checked)} />
-            <SongCover songId={item.id} title={title} fallbackOnly={!hasCover} />
-            <span className="grid min-w-0"><strong className="truncate">{title}</strong><small className="truncate text-muted-foreground">{songArtists(item).join('、') || '未知歌手'}</small></span>
-            <span className="col-start-3 grid min-w-0 text-xs text-muted-foreground sm:col-start-auto sm:text-sm sm:text-foreground">
-              <strong className="font-normal wrap-anywhere sm:truncate sm:font-semibold">{item.sourceName}</strong>
-              <small className="hidden truncate text-muted-foreground sm:block" title={item.relativePath}>{item.relativePath}</small>
-            </span>
-          </label>
-        })}
-      </div> : <div className="grid justify-items-center gap-2 py-6">
-        <h3>{unclassifiedEmpty ? '没有未分类的歌曲' : filtered ? '没有找到匹配的歌曲' : '曲库中还没有歌曲'}</h3>
-        {unclassifiedEmpty ? <Button variant="outline" onClick={() => changeScope(false)}>查看全部歌曲</Button>
-          : filtered && <Button variant="outline" onClick={reset}>清除筛选</Button>}
-      </div>)}
     <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
       {!loading && !error && <p>{items.length ? `第 ${(options.page - 1) * size + 1}–${(options.page - 1) * size + items.length} 首，共 ${total} 首` : `共 ${total} 首`}</p>}
       {pageCount > 1 && <nav className="ml-auto flex flex-wrap items-center gap-2" aria-label="选歌分页">
@@ -224,10 +231,5 @@ export function ClassificationSongPicker({ selectedIds, onClose, onConfirm }: { 
         <Button variant="outline" size="sm" disabled={loading || options.page >= pageCount} onClick={() => setOptions(current => ({ ...current, page: current.page + 1 }))}>下一页</Button>
       </nav>}
     </div>
-    <footer className="flex flex-wrap items-center justify-end gap-2">
-      <p className="mr-auto text-sm text-muted-foreground">已选择 {selection.length} 首 · 最多 {maximum} 首</p>
-      <Button variant="outline" onClick={onClose}>取消</Button>
-      <Button disabled={!selection.length && !selectedIds.length} onClick={() => onConfirm(selection)}>确认选择{selection.length ? `（${selection.length} 首）` : ''}</Button>
-    </footer>
   </Modal>
 }

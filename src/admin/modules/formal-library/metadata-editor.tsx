@@ -140,10 +140,15 @@ export function FormalMetadataEditor({ document, onClose, onReloaded, onSaved }:
   }
 
   return <FormalDialog title={version ? '订正版本资料' : '订正正式资料'} description={formalTitle(document) + (version ? '' : ' / ' + formalArtists(document))}
-    visibleDescription className="sm:max-w-[794px]" busy={busy} onClose={onClose}>
-    <div className="grid gap-4">
+    visibleDescription className="sm:max-w-[794px]" busy={busy} onClose={onClose} footer={<>
+      <span className="mr-auto text-sm text-muted-foreground" aria-live="polite">本次待保存 {changed.length} 项</span>
+      {conflict && <Button variant="outline" disabled={busy} onClick={() => void reload()}>{activity === 'reload' ? '正在读取最新资料…' : '读取最新资料'}</Button>}
+      <Button variant="outline" disabled={busy} onClick={onClose}>取消</Button>
+      <Button disabled={busy || conflict || !changed.length} onClick={() => void save()}>{activity === 'save' ? '正在保存…' : version ? '保存版本资料' : '保存正式资料'}</Button>
+    </>}>
+    <div className="grid gap-4 divide-y divide-border">
       {groups.map(group => (
-        <section key={group.title} className="grid gap-3 rounded-lg border border-border p-3" aria-label={group.title}>
+        <section key={group.title} className="grid gap-2 pb-4 last:pb-0" aria-label={group.title}>
           <h3 className="font-semibold">{group.title}</h3>
           {group.fields.map(name => {
             const choice = choices[name] ?? 'KEEP'
@@ -191,11 +196,5 @@ export function FormalMetadataEditor({ document, onClose, onReloaded, onSaved }:
     <ErrorAlert message={error} />
     {notice && <p role="status" className="text-sm text-primary">{notice}</p>}
     {reloaded && <p role="status" className="text-sm text-primary">已读取最新资料并保留草稿，请核对后保存。</p>}
-    <footer className="sticky bottom-0 flex flex-wrap items-center justify-end gap-2 border-t border-border bg-card py-2">
-      <span className="mr-auto text-sm text-muted-foreground" aria-live="polite">本次待保存 {changed.length} 项</span>
-      {conflict && <Button variant="outline" disabled={busy} onClick={() => void reload()}>{activity === 'reload' ? '正在读取最新资料…' : '读取最新资料'}</Button>}
-      <Button variant="outline" disabled={busy} onClick={onClose}>取消</Button>
-      <Button disabled={busy || conflict || !changed.length} onClick={() => void save()}>{activity === 'save' ? '正在保存…' : version ? '保存版本资料' : '保存正式资料'}</Button>
-    </footer>
   </FormalDialog>
 }

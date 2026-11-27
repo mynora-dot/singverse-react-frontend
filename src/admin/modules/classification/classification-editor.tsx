@@ -162,7 +162,11 @@ export function ClassificationEditor({ songIds, onClose, onChanged }: Classifica
   }
 
   return <>
-    <Modal title={`手动整理分类（${songIds.length} 首）`} description="选择要修改的维度和标签。" onClose={onClose} busy={busy} wide>
+    <Modal title={`手动整理分类（${songIds.length} 首）`} description="选择要修改的维度和标签。" onClose={onClose} busy={busy} wide
+      footer={<>
+        <Button variant="outline" disabled={busy} onClick={onClose}>关闭</Button>
+        <Button disabled={busy || loading || !selected.length || states.length !== songIds.length} onClick={confirmSave}>保存分类修改</Button>
+      </>}>
       <ErrorAlert error={error}>{!states.length && !loading && <Button size="sm" variant="outline" onClick={() => { setAttempt(value => value + 1); refreshHistory() }}>重新读取</Button>}</ErrorAlert>
       {notice && <p role="status" className="text-sm text-primary">{notice}</p>}
       {loading ? <p role="status" className="text-muted-foreground">正在读取当前分类…</p> : !!states.length && (
@@ -206,10 +210,6 @@ export function ClassificationEditor({ songIds, onClose, onChanged }: Classifica
           <Button variant="outline" size="sm" disabled={busy || history.length < 20} onClick={() => setHistoryPage(value => value + 1)}>下一页</Button>
         </div>
       </details>}
-      <footer className="flex flex-wrap justify-end gap-2">
-        <Button variant="outline" disabled={busy} onClick={onClose}>关闭</Button>
-        <Button disabled={busy || loading || !selected.length || states.length !== songIds.length} onClick={confirmSave}>保存分类修改</Button>
-      </footer>
     </Modal>
     {confirm && <Confirm value={confirm} onClose={() => setConfirm(null)} />}
   </>

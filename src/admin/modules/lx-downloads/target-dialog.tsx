@@ -58,11 +58,15 @@ export function TargetDialog({ target, close, restoreFocus, onSaved }: {
   }
 
   return <Dialog open onOpenChange={open => { if (!open && !saving) close() }}>
-    <DialogContent className="sm:max-w-[600px]" showCloseButton={!saving} onInteractOutside={event => event.preventDefault()} onCloseAutoFocus={restoreFocus} aria-describedby={undefined}>
-      <DialogHeader><DialogTitle>选择下载保存位置</DialogTitle></DialogHeader>
+    <DialogContent className="sm:max-w-[600px]" showCloseButton={!saving} onInteractOutside={event => event.preventDefault()} onCloseAutoFocus={restoreFocus} aria-describedby={undefined}
+      header={<DialogHeader><DialogTitle>选择下载保存位置</DialogTitle></DialogHeader>}
+      footer={<>
+        <Button type="button" variant="outline" disabled={saving} onClick={close}>返回</Button>
+        <Button type="submit" form="download-save-location" disabled={!selected || loading || saving}>保存位置</Button>
+      </>}>
       <p className={muted}>原保存位置：{target?.path || '尚未设置'}</p>
       <DownloadError error={error} retry={loadFailed ? () => setRequest({ ...request }) : undefined} />
-      <form className="grid gap-3" onSubmit={event => { event.preventDefault(); void save() }}>
+      <form id="download-save-location" className="grid min-w-0 gap-3" onSubmit={event => { event.preventDefault(); void save() }}>
         <label className="grid gap-2 text-sm">本地歌曲来源<select className={field} aria-label="下载保存来源" value={selectedId} disabled={saving || loading} onChange={event => setSelectedId(event.target.value)}>
           <option value="" disabled>选择本地歌曲来源</option>{selectedId && !selected && <option value={selectedId}>{target?.name || '当前保存位置'}</option>}{sources.map(source => <option key={source.id} value={source.id}>{source.name}</option>)}
         </select></label>
@@ -71,7 +75,6 @@ export function TargetDialog({ target, close, restoreFocus, onSaved }: {
         {pagination.hasMore && <Button type="button" variant="outline" disabled={loading || saving} className="justify-self-start" onClick={() => setRequest({ page: pagination.page + 1 })}>读取更多来源</Button>}
         <p className={muted}>保存前会检查实际写入能力。若原位置仍有未完成任务，请先完成或取消任务，再更换位置。</p>
         {!saving && <Link className="inline-flex min-h-11 items-center justify-self-start text-sm text-primary hover:underline" to="/library/media?add=LOCAL&download=1" onClick={close}>添加本地歌曲来源 ↗</Link>}
-        <div className="flex flex-wrap justify-end gap-2"><Button type="button" variant="outline" disabled={saving} onClick={close}>返回</Button><Button type="submit" disabled={!selected || loading || saving}>保存位置</Button></div>
       </form>
     </DialogContent>
   </Dialog>

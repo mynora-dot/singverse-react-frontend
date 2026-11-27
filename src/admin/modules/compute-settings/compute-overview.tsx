@@ -4,7 +4,8 @@ import { useLocation } from 'react-router'
 import { Alert, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
+import { StatusStrip } from '@/components/admin'
+import { Switch } from '@/components/ui/switch'
 import { authRequest } from '@/lib/auth'
 import { base, type Node } from '../audio-processing/api'
 import { detectedAudioBackends } from '../audio-processing/node-hardware'
@@ -181,23 +182,23 @@ export function ComputeOverview({ connected, capabilities, onConnect, onGuard, r
     if (refreshAudio) void reloadNode(false, true)
   }
 
-  return <div className="grid gap-4">
-    <div className="grid gap-4 md:grid-cols-2">
-      <Card className="sv-panel"><CardContent className="grid min-w-0 gap-4">
+  return <div className="grid min-w-0 gap-3">
+    <div className="grid min-w-0 gap-3 md:grid-cols-2">
+      <section className="grid min-w-0 content-start gap-2.5 rounded-[0.625rem] border border-border bg-card p-3 sm:p-4">
         <header className="flex items-center gap-2"><Monitor className="size-5" aria-hidden="true" /><h2 className="font-semibold">播放视频</h2></header>
-        <h3 className="text-xl font-semibold wrap-anywhere">{currentDescription}</h3>
+        <h3 className="text-[15px] font-semibold wrap-anywhere sm:text-base">{currentDescription}</h3>
         {videoHint && <p className="text-sm text-muted-foreground wrap-anywhere" role="status">{videoHint}</p>}
         <Button variant="outline" className="justify-self-start" disabled={busy} onClick={() => video ? show('video') : onConnect()}>
           {video ? '查看播放设置' : '查看连接设置'}</Button>
-      </CardContent></Card>
-      <Card className="sv-panel" id="accompaniment-settings"><CardContent className="grid min-w-0 gap-4">
+      </section>
+      <section id="accompaniment-settings" className="grid min-w-0 content-start gap-2.5 rounded-[0.625rem] border border-border bg-card p-3 sm:p-4">
         <header className="flex items-center gap-2"><Headphones className="size-5" aria-hidden="true" /><h2 className="font-semibold">生成伴奏</h2></header>
-        <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1" role="tablist" aria-label="伴奏档位" onKeyDown={rotate}>
-          {audioPlans.map(item => <Button variant={profile === item.id ? 'outline' : 'ghost'} key={item.id} id={'plan-' + item.id}
+        <div className="grid min-w-0 grid-cols-2 gap-1 rounded-md bg-muted p-0.5" role="tablist" aria-label="伴奏档位" onKeyDown={rotate}>
+          {audioPlans.map(item => <Button size="sm" className="px-1.5 text-xs sm:text-sm" variant={profile === item.id ? 'outline' : 'ghost'} key={item.id} id={'plan-' + item.id}
             data-profile={item.id} type="button" role="tab" aria-selected={profile === item.id} tabIndex={profile === item.id ? 0 : -1}
             aria-controls="audio-plan-panel" disabled={busy} onClick={() => selectPlan(item.id)}>{item.label}</Button>)}
         </div>
-        <div id="audio-plan-panel" className="grid gap-3" role="tabpanel" aria-labelledby={'plan-' + profile}>
+        <div id="audio-plan-panel" className="grid min-w-0 gap-2" role="tabpanel" aria-labelledby={'plan-' + profile}>
           {!audio ? <><h3 className="font-semibold">{connected ? '此服务未提供伴奏处理' : '尚未连接'}</h3>
             <Button className="justify-self-start" onClick={onConnect}>查看连接设置</Button></>
             : nodeError ? <><h3 className="font-semibold">暂时无法读取准备情况</h3><p role="status" className="text-sm">{nodeError}</p>
@@ -211,10 +212,10 @@ export function ComputeOverview({ connected, capabilities, onConnect, onGuard, r
                   <dt>处理设备</dt><dd>{backendName(plan.selected || plan.candidate?.id) || '尚未确认'}</dd></dl>}
               </>}
         </div>
-      </CardContent></Card>
+      </section>
     </div>
     {actionError && !drawer && <Alert variant="destructive"><AlertTitle>{actionError}</AlertTitle></Alert>}
-    {(video || audio) && <section className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card p-4" aria-label="视频与伴奏共享的 CPU 策略">
+    {(video || audio) && <StatusStrip role="region" aria-label="视频与伴奏共享的 CPU 策略">
       <div className="min-w-0"><h2 className="font-medium">加速不可用时使用 CPU</h2>
         {hardwareError && <p className="text-sm text-destructive wrap-anywhere" role="status">{hardwareError}</p>}</div>
       <div className="flex flex-wrap items-center gap-2">
@@ -224,11 +225,11 @@ export function ComputeOverview({ connected, capabilities, onConnect, onGuard, r
         {(!hardware || hardwareError || actionError) && <Button variant="ghost" disabled={hardwareLoading} onClick={() => {
           state.clearActionError(); void reloadHardware()
         }}>重新读取</Button>}
-        {hardware && <input type="checkbox" role="switch" className="size-5 accent-[var(--primary)]" aria-label="加速不可用时允许视频与伴奏使用 CPU"
+        {hardware && <Switch aria-label="加速不可用时允许视频与伴奏使用 CPU"
           checked={policyValue} disabled={!!hardwareError || busy || !hardware.writable} onChange={event => editPolicy(event.currentTarget.checked)} />}
       </div>
-    </section>}
-    <div className="flex flex-wrap items-center justify-end gap-2">
+    </StatusStrip>}
+    <div className="flex flex-wrap items-center gap-2 sm:justify-end">
       {audio && <Button variant="ghost" disabled={!node || !!nodeError || busy} onClick={() => show('models')}>功能准备<ArrowRight aria-hidden="true" /></Button>}
       <ModelDownload />
       {audio && <Button variant="ghost" disabled={busy} onClick={() => show('environment')}>运行环境<ArrowRight aria-hidden="true" /></Button>}
@@ -253,7 +254,7 @@ export function ComputeOverview({ connected, capabilities, onConnect, onGuard, r
                 <dt>可用内存</dt><dd>{bytes(node.memoryAvailableBytes)}</dd>
                 <dt>剩余存储</dt><dd>{bytes(node.diskFreeBytes)}</dd>
               </dl>}
-              {!!deployment.length && <details className="text-sm"><summary>当前设备的部署信息</summary>{deployment.map(item => <section className="my-3 grid gap-1 rounded-lg bg-muted p-3" key={item.backend}>
+              {!!deployment.length && <details className="text-sm"><summary>当前设备的部署信息</summary>{deployment.map(item => <section className="my-3 grid gap-1 border-t border-border py-2.5" key={item.backend}>
                 <h4 className="font-medium">{backendName(item.backend)} <span className="text-muted-foreground">{item.included ? '当前环境已包含' : '当前环境未包含'}</span></h4>
                 <p className="wrap-anywhere">镜像：{item.image}</p><code className="wrap-anywhere">{item.command}</code>
               </section>)}</details>}

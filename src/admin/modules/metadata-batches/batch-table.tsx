@@ -11,7 +11,7 @@ const applied = (item: MetadataItem) => ['AUTO_APPLIED', 'MANUAL_APPLIED'].inclu
 function Cover({ item }: { item: MetadataItem }) {
   const [failed, setFailed] = useState(false)
   const src = `/api/v1/metadata/songs/${encodeURIComponent(item.songId)}/cover?v=${encodeURIComponent(item.updatedAt)}`
-  return <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-md bg-muted text-muted-foreground">{item.coverAvailable && !failed
+  return <span className="grid size-9 shrink-0 sm:size-10 place-items-center overflow-hidden rounded-md bg-muted text-muted-foreground">{item.coverAvailable && !failed
     ? <img src={src} alt="当前确认封面" width={44} height={44} loading="lazy" className="size-full object-cover" onError={() => setFailed(true)} />
     : <span role="img" aria-label={failed ? '封面加载失败' : '暂无封面'}><Headphones className="size-5" aria-hidden="true" /></span>}</span>
 }
@@ -66,15 +66,15 @@ export function BatchSongTable({ batch, operations, emptyTitle, reset, resetDisa
 }) {
   if (!batch.items.length) return <div className="grid justify-items-center gap-3 px-4 py-8 text-center" role="status"><Search className="size-6 text-muted-foreground" aria-hidden="true" /><h2 className="font-semibold">{emptyTitle}</h2><Button type="button" variant="outline" disabled={resetDisabled} onClick={reset}>查看全部歌曲</Button></div>
   return <table className="w-full border-collapse text-left text-sm" role="table" aria-label="歌曲资料与匹配候选">
-    <thead className="sr-only bg-muted text-xs text-muted-foreground lg:not-sr-only" role="rowgroup"><tr role="row">{['#', '原始入库信息', '匹配候选 / 处理说明', '状态', '相似度', '操作'].map(label => <th scope="col" key={label} className="px-3 py-2">{label}</th>)}</tr></thead>
+    <thead className="sr-only bg-muted/70 text-xs text-muted-foreground lg:not-sr-only" role="rowgroup"><tr role="row">{['#', '原始入库信息', '匹配候选 / 处理说明', '状态', '相似度', '操作'].map(label => <th scope="col" key={label} className="px-3 py-1 font-medium">{label}</th>)}</tr></thead>
     <tbody role="rowgroup" className="divide-y divide-border">{batch.items.map((item, index) => (
-      <tr key={item.id} data-song-id={item.songId} role="row" className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 py-3 wrap-anywhere lg:table-row">
-        <td role="cell" className="sr-only text-muted-foreground tabular-nums lg:not-sr-only lg:p-3">{batch.page * batch.size + index + 1}</td>
-        <td role="cell" className="lg:p-3"><div className="flex min-w-0 items-center gap-2"><Cover key={`${item.songId}:${Boolean(item.coverAvailable)}:${item.updatedAt}`} item={item} /><div className="min-w-0 wrap-anywhere"><strong>{item.title || '未识别歌名'}</strong><small className={muted + ' block'}>{item.artists.join('、') || '未知歌手'}</small></div></div></td>
-        <td role="cell" className="col-span-2 rounded-md bg-muted px-3 py-2 lg:bg-transparent lg:p-3"><Candidate item={item} batch={batch} /></td>
-        <td role="cell" className="col-start-2 row-start-1 self-start lg:p-3"><Badge variant={applied(item) ? 'secondary' : 'outline'} className={item.status === 'FAILED' ? 'text-destructive' : undefined}>{itemLabel(item, batch.threshold, batch.status === 'CANCELLED')}</Badge></td>
-        <td role="cell" className="self-center text-muted-foreground tabular-nums lg:p-3"><span className="lg:hidden">相似度 </span>{item.candidates[0] ? Math.round(item.candidates[0].score * 100) + '%' : '—'}</td>
-        <td role="cell" className="col-span-2 lg:p-3"><div className="flex flex-wrap gap-1"><Actions item={item} batch={batch} operations={operations} /></div></td>
+      <tr key={item.id} data-song-id={item.songId} role="row" className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 px-3 py-2 wrap-anywhere hover:bg-muted/40 lg:table-row">
+        <td role="cell" className="sr-only text-muted-foreground tabular-nums lg:not-sr-only lg:px-3 lg:py-2">{batch.page * batch.size + index + 1}</td>
+        <td role="cell" className="lg:px-3 lg:py-2"><div className="flex min-w-0 items-center gap-2"><Cover key={`${item.songId}:${Boolean(item.coverAvailable)}:${item.updatedAt}`} item={item} /><div className="min-w-0 wrap-anywhere"><strong className="text-[15px] sm:text-base">{item.title || '未识别歌名'}</strong><small className={muted + ' block'}>{item.artists.join('、') || '未知歌手'}</small></div></div></td>
+        <td role="cell" className="col-span-2 border-l-2 border-border px-2 py-1 lg:border-0 lg:px-3 lg:py-2"><Candidate item={item} batch={batch} /></td>
+        <td role="cell" className="col-start-2 row-start-1 self-start lg:px-3 lg:py-2"><Badge variant={applied(item) ? 'success' : item.status === 'FAILED' ? 'destructive' : item.status === 'REVIEW' ? 'warning' : 'secondary'}>{itemLabel(item, batch.threshold, batch.status === 'CANCELLED')}</Badge></td>
+        <td role="cell" className="self-center text-muted-foreground tabular-nums lg:px-3 lg:py-2"><span className="lg:hidden">相似度 </span>{item.candidates[0] ? Math.round(item.candidates[0].score * 100) + '%' : '—'}</td>
+        <td role="cell" className="col-span-2 lg:px-3 lg:py-2"><div className="flex flex-wrap gap-1"><Actions item={item} batch={batch} operations={operations} /></div></td>
       </tr>
     ))}</tbody>
   </table>
