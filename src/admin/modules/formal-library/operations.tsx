@@ -1,4 +1,4 @@
-import { File, ImagePlus, Info, Plus, Video } from 'lucide-react'
+import { File, ImagePlus, Plus, Video } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { Badge } from '@/components/ui/badge'
@@ -33,6 +33,8 @@ interface VersionsProps {
   busy: boolean
   findSource: (id?: string | null) => string
   onClose: () => void
+  inline?: boolean
+  activeMediaId?: string
   onSongPage: (page: number) => void
   onVariant: (id: string, page?: number) => void
   onRetrySong: () => void
@@ -40,24 +42,22 @@ interface VersionsProps {
   onNew: () => void
   onEdit: (document: FormalDocument) => void
   onPlay: (document: FormalDocument) => void
+  onOpenFile: (id: string) => void
   onAction: (action: MediaAction, document: FormalDocument, location?: FormalLocation) => void
 }
 
 export function Versions({ detail, variant, selectedVariant, songLoading, variantLoading, error, songError, variantError, busy, findSource,
-  onClose, onSongPage, onVariant, onRetrySong, onRetryVariant, onNew, onEdit, onPlay, onAction }: VersionsProps) {
+  onClose, inline, activeMediaId, onSongPage, onVariant, onRetrySong, onRetryVariant, onNew, onEdit, onPlay, onOpenFile, onAction }: VersionsProps) {
   const variants = detail?.children.filter(item => item.type === 'VARIANT') ?? []
+  const selectedOffPage = selectedVariant && !variants.some(item => item.id === selectedVariant)
   const files = variant?.children.filter(item => item.type === 'MEDIA') ?? []
   const songUnavailable = busy || songLoading || Boolean(songError)
   const variantUnavailable = songUnavailable || variantLoading || Boolean(variantError)
-  return <FormalDialog title="版本与文件" description="查看歌曲的版本及关联媒体文件。" busy={busy} onClose={onClose} outside drawer className="max-w-[640px]"
-    summary={detail && <div className="flex min-w-0 items-center gap-2.5" aria-label="当前歌曲">
-      <Artwork cover={detail.document.fields.cover} />
-      <div className="min-w-0"><h2 className="font-semibold wrap-anywhere">{formalTitle(detail.document)}</h2><p className="text-sm text-muted-foreground wrap-anywhere">{formalArtists(detail.document)}</p></div>
-    </div>}
-    footer={<>
-      <Button type="button" variant="outline" disabled={busy} onClick={onClose}>返回歌曲列表</Button>
-      {detail && <Button disabled={songUnavailable} onClick={onNew}><Plus aria-hidden="true" />新增版本</Button>}
-    </>}>
+  const actions = <>
+    {!inline && <Button type="button" variant="outline" disabled={busy} onClick={onClose}>返回歌曲列表</Button>}
+    {detail && <Button type="button" disabled={songUnavailable} onClick={onNew}><Plus aria-hidden="true" />新增版本</Button>}
+  </>
+  const content = <>
     <ErrorAlert message={error} />
     <ErrorAlert message={songError} />
     {songLoading && <p role="status" className="text-sm text-muted-foreground">正在读取歌曲资料…</p>}
@@ -70,8 +70,9 @@ export function Versions({ detail, variant, selectedVariant, songLoading, varian
       <section className="grid gap-2">
         <header className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">版本</h3><StatusDot tone="success">文字资料已保存</StatusDot></header>
         <div className="flex flex-wrap items-center gap-2">
-          {variants.length ? <select className={cn(field, 'max-w-full grow')} aria-label="选择媒体版本" value={selectedVariant} disabled={songUnavailable}
+          {(variants.length > 0 || selectedOffPage) ? <select className={cn(field, 'max-w-full grow')} aria-label="选择媒体版本" value={selectedVariant} disabled={songUnavailable}
             onChange={event => { if (event.target.value) onVariant(event.target.value) }}>
+            {selectedOffPage && <option value={selectedVariant}>{variant?.document.id === selectedVariant ? versionLabel(variant.document) : '当前版本'}</option>}
             {variants.map(item => <option value={item.id} key={item.id}>{versionLabel(item)}</option>)}
           </select> : <p className="mr-auto text-sm text-muted-foreground">这首歌还没有版本</p>}
           {variant && <Button variant="ghost" disabled={variantUnavailable} onClick={() => onEdit(variant.document)}>订正版本资料</Button>}
@@ -79,9 +80,6 @@ export function Versions({ detail, variant, selectedVariant, songLoading, varian
         {detail.childrenPage && detail.childrenPage.totalElements > 20 && <PageControls label="歌曲版本分页" loading={songUnavailable}
           page={detail.childrenPage.page + 1} total={detail.childrenPage.totalElements}
           onPage={page => onSongPage(page - 1)} />}
-        <p className="flex items-start gap-2 rounded-lg bg-muted p-3 text-sm text-muted-foreground">
-          <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />歌词和时间轴属于版本，实际时长与音轨属于媒体文件。关联前请确认演绎和剪辑一致。
-        </p>
       </section>
 
       {selectedVariant && <section aria-busy={variantLoading} className="grid gap-3 border-t border-border pt-4">
@@ -104,7 +102,7 @@ export function Versions({ detail, variant, selectedVariant, songLoading, varian
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" size="sm" disabled={location?.state !== 'PRESENT' || variantUnavailable} onClick={() => onPlay(file)}><Video aria-hidden="true" />试听检查</Button>
               <Button variant="ghost" size="sm" asChild><Link to={`/library/audio-processing?${new URLSearchParams({ song: file.id })}`}>查看原唱与伴奏</Link></Button>
-              <Button variant="ghost" size="sm" asChild><Link to={`/library/songs?${new URLSearchParams({ lens: 'songs', reviewSongId: file.id })}`}><ImagePlus aria-hidden="true" />完善信息与封面</Link></Button>
+              {file.id !== activeMediaId && <Button variant="ghost" size="sm" disabled={variantUnavailable} onClick={() => onOpenFile(file.id)}><ImagePlus aria-hidden="true" />打开单曲工作台</Button>}
             </div>
             <details>
               <summary className="min-h-11 py-2.5 text-sm">管理文件</summary>
@@ -122,7 +120,16 @@ export function Versions({ detail, variant, selectedVariant, songLoading, varian
           onPage={page => onVariant(variant.document.id, page - 1)} />}
       </section>}
     </>}
-  </FormalDialog>
+  </>
+  if (inline) return <div className="grid min-w-0 gap-3">
+    <div className="flex flex-wrap items-center justify-end gap-2">{actions}</div>
+    {content}
+  </div>
+  return <FormalDialog title="版本与文件" description="歌曲版本与关联媒体文件" busy={busy} onClose={onClose} outside drawer className="max-w-[780px]"
+    summary={detail && <div className="flex min-w-0 items-center gap-2.5" aria-label="当前歌曲">
+      <Artwork cover={detail.document.fields.cover} />
+      <div className="min-w-0"><h2 className="font-semibold wrap-anywhere">{formalTitle(detail.document)}</h2><p className="text-sm text-muted-foreground wrap-anywhere">{formalArtists(detail.document)}</p></div>
+    </div>} footer={actions}>{content}</FormalDialog>
 }
 
 type NewVersionDraft = { title: string; kind: string }

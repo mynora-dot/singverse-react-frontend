@@ -2,6 +2,7 @@ import { ChevronDown, RefreshCw, Settings2 } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useBlocker, useLocation } from 'react-router'
 import { Button } from '@/components/ui/button'
+import { Progress } from '@/components/ui/progress'
 import { AdminPage, DataPanel, DataToolbar, SearchToolbar } from '@/components/admin'
 import { PageActions } from '@/components/ui/page-header'
 import { cn } from '@/lib/utils'
@@ -292,14 +293,14 @@ export function SongCacheView() {
     {error && <p role="alert" className={errorClass}>{error}</p>}{notice && <p className={muted} role="status">{notice}</p>}
     {listError && <p role="alert" className={errorClass}>{listError}</p>}
     {!result ? <DataPanel loading={loading} loadingLabel="正在读取缓存…" empty={<><h2 className={panelTitle}>暂时无法读取歌曲缓存</h2><Button type="button" variant="outline" onClick={() => reload()}>重试</Button></>} /> : (
-        <div className="grid min-w-0 grid-cols-2 divide-x divide-border overflow-hidden rounded-[0.625rem] border border-border bg-card">
+        <div className="sv-setting-group grid min-w-0 grid-cols-2">
             <section aria-labelledby="cache-storage-title" className="grid min-w-0 content-center gap-1 px-3 py-1.5 sm:px-4">
               <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
                 <h2 id="cache-storage-title" className="text-sm font-semibold">缓存占用</h2>
                 <div className="flex flex-wrap items-baseline gap-x-1.5"><strong className="text-sm font-semibold tabular-nums sm:text-base" role={usagePending ? 'status' : undefined}>{usagePending ? '正在计算…' : bytes(result.usageBytes)}</strong><span className="text-xs text-muted-foreground">/ {bytes(result.settings.maxBytes)}</span></div>
               </div>
               <div className="grid min-w-0 gap-1 lg:flex lg:items-center lg:gap-2.5">
-                <progress className="h-1.5 w-full min-w-0 accent-primary lg:max-w-48" value={usagePending ? undefined : Math.min(100, ratio)} max={100} aria-label="缓存容量使用比例" />
+                <Progress className="w-full min-w-0 lg:max-w-48" value={usagePending ? undefined : Math.min(100, ratio)} max={100} aria-label="缓存容量使用比例" />
                 <div className="flex flex-wrap gap-x-2 text-xs text-muted-foreground lg:shrink-0">{!usagePending && result.settings.maxBytes > 0 && <span>已用 {ratio.toLocaleString('zh-CN', { maximumFractionDigits: 2 })}%</span>}{!usagePending && <span>剩余 {bytes(remaining)}</span>}{(result.reservedBytes ?? 0) > 0 && <span>预留 {bytes(result.reservedBytes!)}</span>}</div>
               </div>
             </section>
@@ -319,11 +320,11 @@ export function SongCacheView() {
               {!usagePending && statisticsPending && <p className={muted} role="status">正在准备播放评分统计…</p>}
             </section>
             {draft && <WorkbenchForm id="cache-settings" aria-label="缓存设置" hidden={!settingsExpanded} className="col-span-2 min-w-0 space-y-3 border-t border-border p-3 sm:p-4" noValidate onSubmit={event => { event.preventDefault(); save() }}>
-              <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
-                <label className="grid gap-2 text-sm">容量上限（GiB）<TextInput id="cache-capacity" className={input} type="number" min={.0625} max={1048576} step="any" required disabled={busy || loading} value={draft.capacity} aria-invalid={dirty && capacityInvalid} aria-describedby={dirty && capacityInvalid ? 'cache-settings-validation' : undefined} onChange={event => changeDraft({ capacity: event.target.value })} /></label>
-                <label className="grid gap-2 text-sm">回收策略<select id="cache-policy-select" className={input} disabled={busy || loading} value={draft.policy} onChange={event => changeDraft({ policy: policyValue(event.target.value) })}>{Object.entries(policies).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-                <label className="grid gap-2 text-sm">触发水位（%）<TextInput id="cache-high-watermark" className={input} type="number" min={2} max={100} step={1} required disabled={busy || loading || runningJob} value={draft.high} aria-invalid={watermarkInvalid} aria-describedby={watermarkInvalid ? 'cache-settings-validation' : undefined} onChange={event => changeDraft({ high: event.target.value })} /></label>
-                <label className="grid gap-2 text-sm">目标水位（%）<TextInput id="cache-low-watermark" className={input} type="number" min={1} max={99} step={1} required disabled={busy || loading || runningJob} value={draft.low} aria-invalid={watermarkInvalid} aria-describedby={watermarkInvalid ? 'cache-settings-validation' : undefined} onChange={event => changeDraft({ low: event.target.value })} /></label>
+              <div className="grid">
+                <label className="sv-setting-row sv-setting-control text-sm">容量上限（GiB）<TextInput id="cache-capacity" className={input} type="number" min={.0625} max={1048576} step="any" required disabled={busy || loading} value={draft.capacity} aria-invalid={dirty && capacityInvalid} aria-describedby={dirty && capacityInvalid ? 'cache-settings-validation' : undefined} onChange={event => changeDraft({ capacity: event.target.value })} /></label>
+                <label className="sv-setting-row sv-setting-control text-sm">回收策略<select id="cache-policy-select" className={input} disabled={busy || loading} value={draft.policy} onChange={event => changeDraft({ policy: policyValue(event.target.value) })}>{Object.entries(policies).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+                <label className="sv-setting-row sv-setting-control text-sm">触发水位（%）<TextInput id="cache-high-watermark" className={input} type="number" min={2} max={100} step={1} required disabled={busy || loading || runningJob} value={draft.high} aria-invalid={watermarkInvalid} aria-describedby={watermarkInvalid ? 'cache-settings-validation' : undefined} onChange={event => changeDraft({ high: event.target.value })} /></label>
+                <label className="sv-setting-row sv-setting-control text-sm">目标水位（%）<TextInput id="cache-low-watermark" className={input} type="number" min={1} max={99} step={1} required disabled={busy || loading || runningJob} value={draft.low} aria-invalid={watermarkInvalid} aria-describedby={watermarkInvalid ? 'cache-settings-validation' : undefined} onChange={event => changeDraft({ low: event.target.value })} /></label>
               </div>
               {dirty && validation && <p id="cache-settings-validation" className={errorClass} role="alert">{validation}</p>}
               <div className={flex + ' justify-end'}><Button type="button" variant="outline" disabled={busy || loading} onClick={() => discard(() => reload(true))}>重新读取设置</Button>{dirty && <Button type="button" variant="outline" disabled={busy || loading} onClick={() => discard(resetDraft)}>放弃修改</Button>}<Button type="submit" disabled={busy || loading || runningJob || !dirty || !!validation || editor?.conflict}>保存设置</Button></div>

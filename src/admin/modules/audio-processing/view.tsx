@@ -15,7 +15,7 @@ import { ErrorNotice, group, muted } from './workbench-ui'
 
 const routePath = '/library/audio-processing'
 const setupPath = '/system/compute#audio-models'
-const tabs = [{ id: 'songs', name: '歌曲' }, { id: 'recognition', name: '识别任务' }, { id: 'tasks', name: '生成任务' }] as const
+const tabs = [{ id: 'songs', name: '曲目音轨列表' }, { id: 'tasks', name: '批处理记录' }] as const
 const activeCount = (batch?: BatchPage) => batch?.items.filter(item => ['PREPARING', 'QUEUED'].includes(item.state)).length ?? 0
 
 function bookmarkValue(query: URLSearchParams, key: 'tab' | 'song' | 'batch') {
@@ -35,9 +35,11 @@ function Environment({ node, nodeError }: { node?: Node; nodeError: string }) {
   }, [])
   const value = readiness(node, nodeError)
   const ready = !nodeError && (value.ready || node?.separation?.profiles.some(item => item.ready))
+  const ffmpeg = node && Object.entries(node.environment.versions).find(([name]) => name.toLowerCase() === 'ffmpeg')?.[1]
   const label = nodeError ? node ? '节点状态待确认' : '节点暂不可用' : ready ? '生成环境已就绪' : node ? '生成环境待准备' : '正在连接计算节点'
   return <details ref={panel} className="relative">
-    <summary className="flex min-h-9 items-center gap-1.5 rounded-md border border-border bg-card px-2.5 text-sm"><StatusDot tone={ready ? 'success' : 'warning'}>{label}</StatusDot><ChevronDown className="size-4" aria-hidden="true" /></summary>
+    <summary className="flex min-h-9 items-center gap-1.5 rounded-md border border-border bg-card px-2.5 text-sm"><StatusDot tone={ready ? 'success' : 'warning'}>{label}</StatusDot>{node && <><span className="sv-media-spec">{ffmpeg ? 'FFmpeg' : 'FFmpeg 待检查'}</span>
+      <span className="sv-media-spec">{value.modelInstalled ? '模型已安装' : '模型待准备'}</span></>}<ChevronDown className="size-4" aria-hidden="true" /></summary>
     <div className="z-20 mt-2 grid max-w-[85vw] gap-3 rounded-[0.625rem] border border-border bg-card p-3 shadow-lg sm:absolute sm:right-0 sm:w-80">
       <h2 className="font-semibold">音轨处理环境</h2>
       {nodeError && <p role="status" className={muted}>{nodeError}{node && '，下方显示上次读取的环境信息。'}</p>}
@@ -59,8 +61,10 @@ export function AudioProcessingView() {
   const query = new URLSearchParams(search)
   const requestedTab = bookmarkValue(query, 'tab')
   const tab: Tab = requestedTab === 'recognition' || requestedTab === 'tasks' ? requestedTab : 'songs'
+  const recordTab = tab !== 'songs'
   const songId = bookmarkValue(query, 'song')
   const focus = bookmarkValue(query, 'batch')
+  const selectedSongIds = [...new Set((query.get('songIds') ?? '').split(',').filter(Boolean))]
   const [node, setNode] = useState<Node>()
   const [nodeError, setNodeError] = useState('')
   const [error, setError] = useState('')
@@ -140,6 +144,8 @@ export function AudioProcessingView() {
 
   function switchTab(next: Tab, extras?: Record<string, string>) {
     const params = new URLSearchParams(extras)
+    const returnTo = query.get('returnTo')
+    if (returnTo) params.set('returnTo', returnTo)
     if (next !== 'songs') params.set('tab', next)
     void navigate({ pathname: routePath, search: params.toString() }, { replace: true })
   }
@@ -202,27 +208,37 @@ export function AudioProcessingView() {
   if (requestedTab === 'setup') return <Navigate to={setupPath} replace />
   const backends = node?.backends ?? []
   return <AdminPage>
-    <PageActions title="原唱与伴奏" className="border-b border-border" context={<div role="tablist" aria-label="原唱与伴奏功能" className="flex min-w-0 flex-wrap gap-x-3 sm:gap-x-4">{tabs.map((item, index) => {
-      const count = item.id === 'tasks' ? activeBatches : item.id === 'recognition' ? activeRecognitions : 0
-      return <button key={item.id} ref={element => { if (element) tabButtons.current.set(item.id, element); else tabButtons.current.delete(item.id) }} type="button" role="tab" id={'audio-tab-' + item.id} aria-selected={tab === item.id} aria-controls={'audio-panel-' + item.id} tabIndex={tab === item.id ? 0 : -1}
-        className={group + ' min-h-9 border-b-2 border-transparent px-1 text-sm text-muted-foreground aria-selected:border-primary aria-selected:font-semibold aria-selected:text-primary'} onKeyDown={event => handleKey(event, index)} onClick={() => switchTab(item.id)}>{item.name}{count > 0 && <Badge aria-label={count + ' 个进行中'} variant="secondary">{count}</Badge>}</button>
-    })}</div>}>
+    <PageActions title="原唱与伴奏" context={<div role="tablist" aria-label="原唱与伴奏功能" className="flex min-w-0 flex-wrap gap-1 rounded-lg bg-muted p-1">
+      {tabs.map((item, index) => {
+        const selected = recordTab ? item.id === 'tasks' : item.id === 'songs'
+        const count = item.id === 'tasks' ? activeBatches + activeRecognitions : 0
+        return <button key={item.id} ref={element => { if (element) tabButtons.current.set(item.id, element); else tabButtons.current.delete(item.id) }}
+          type="button" role="tab" id={'audio-tab-' + item.id} aria-selected={selected} aria-controls={'audio-panel-' + item.id} tabIndex={selected ? 0 : -1}
+          className={group + ' min-h-8 rounded-md px-2 text-sm text-muted-foreground aria-selected:bg-card aria-selected:font-semibold aria-selected:text-primary'}
+          onKeyDown={event => handleKey(event, index)} onClick={() => { if (!selected) switchTab(item.id) }}>{item.name}{count > 0 && <Badge variant="secondary">{count}</Badge>}</button>
+      })}
+    </div>}>
       <Environment node={node} nodeError={nodeError} />
     </PageActions>
-    <div className="grid min-w-0 gap-1">
-        {!preview && <ErrorNotice error={error} retry={reload} />}
-        <div id="audio-panel-songs" role="tabpanel" hidden={tab !== 'songs'} aria-labelledby="audio-tab-songs">
-          <SongsTab visible={tab === 'songs'} songId={songId} readiness={modelReadiness} backends={backends} separation={node?.separation} fastReady={node?.fastClassifier?.ready}
-            refreshRevision={refreshRevision} selectionRevision={selectionRevision} onPreview={showPreview} onSetup={setup} onShowAll={() => switchTab('songs')} />
-        </div>
-        <div id="audio-panel-recognition" role="tabpanel" hidden={tab !== 'recognition'} aria-labelledby="audio-tab-recognition">
-          <BatchesTab visible={tab === 'recognition'} recognizing canAnalyze={modelReadiness.ready} result={recognition} batchPage={recognitionPage} focus={tab === 'recognition' ? focus : ''} refreshRevision={refreshRevision}
-            onPage={setRecognitionPage} onPreview={showPreview} onChanged={batchChanged} onSongs={() => switchTab('songs')} onSong={song => switchTab('songs', { song })} />
-        </div>
-        <div id="audio-panel-tasks" role="tabpanel" hidden={tab !== 'tasks'} aria-labelledby="audio-tab-tasks">
-          <BatchesTab visible={tab === 'tasks'} canAnalyze={modelReadiness.ready} result={generation} batchPage={generationPage} focus={tab === 'tasks' ? focus : ''} refreshRevision={refreshRevision}
-            onPage={setGenerationPage} onPreview={showPreview} onChanged={batchChanged} onSongs={() => switchTab('songs')} onSong={song => switchTab('songs', { song })} />
-        </div>
+    {!preview && <ErrorNotice error={error} retry={reload} />}
+    <div id="audio-panel-songs" role="tabpanel" hidden={recordTab} aria-labelledby="audio-tab-songs">
+      <SongsTab visible={!recordTab} songId={songId || (selectedSongIds.length === 1 ? selectedSongIds[0] : '')} initialSelection={selectedSongIds.join(',')}
+        readiness={modelReadiness} backends={backends} separation={node?.separation} fastReady={node?.fastClassifier?.ready}
+        refreshRevision={refreshRevision} selectionRevision={selectionRevision} onPreview={showPreview} onSetup={setup} onShowAll={() => switchTab('songs')} />
+    </div>
+    <div id="audio-panel-tasks" role="tabpanel" hidden={!recordTab} aria-labelledby="audio-tab-tasks">
+      <div role="group" aria-label="批处理类型" className="mb-2 flex flex-wrap gap-1">
+        <Button type="button" size="sm" variant={tab === 'recognition' ? 'secondary' : 'ghost'} aria-pressed={tab === 'recognition'} onClick={() => switchTab('recognition')}>音轨识别</Button>
+        <Button type="button" size="sm" variant={tab === 'tasks' ? 'secondary' : 'ghost'} aria-pressed={tab === 'tasks'} onClick={() => switchTab('tasks')}>伴奏生成</Button>
+      </div>
+      <div hidden={tab !== 'recognition'}>
+        <BatchesTab visible={tab === 'recognition'} recognizing canAnalyze={modelReadiness.ready} result={recognition} batchPage={recognitionPage} focus={tab === 'recognition' ? focus : ''} refreshRevision={refreshRevision}
+          onPage={setRecognitionPage} onPreview={showPreview} onChanged={batchChanged} onSongs={() => switchTab('songs')} onSong={song => switchTab('songs', { song })} />
+      </div>
+      <div hidden={tab !== 'tasks'}>
+        <BatchesTab visible={tab === 'tasks'} canAnalyze={modelReadiness.ready} result={generation} batchPage={generationPage} focus={tab === 'tasks' ? focus : ''} refreshRevision={refreshRevision}
+          onPage={setGenerationPage} onPreview={showPreview} onChanged={batchChanged} onSongs={() => switchTab('songs')} onSong={song => switchTab('songs', { song })} />
+      </div>
     </div>
     {preview && <BatchConfirmation key={preview.id} batch={preview} ready={previewReady} busy={starting} error={previewError || error} onStart={() => void changePreview('submit')} onClose={closePreview} onCancel={() => void changePreview('cancel')} />}
   </AdminPage>

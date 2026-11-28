@@ -34,12 +34,12 @@ export function SearchToolbar({
   const input = useRef<HTMLInputElement>(null)
   return <div data-slot="search-toolbar" className={cn('grid min-w-0 gap-2', className)}>
     <div data-slot="search-toolbar-row" className="relative flex min-w-0 items-center gap-2 sm:gap-3">
-      <form role="search" aria-label={searchLabel} className={cn('flex min-w-0 flex-1 items-center rounded-[0.625rem] border border-border bg-card p-1 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-primary', compact && 'px-1 py-0.5')} onSubmit={onSubmit}>
+      <form role="search" aria-label={searchLabel} className={cn('sv-search-capsule flex min-w-0 flex-1 items-center p-1', compact && 'px-1 py-0.5')} onSubmit={onSubmit}>
         {scope}
         <label className={cn('flex min-w-0 flex-1 items-center gap-2 px-2 sm:px-3', scope && 'border-l border-border')}>
           <Search className="hidden size-4 shrink-0 text-muted-foreground min-[400px]:block" aria-hidden="true" />
           <TextInput ref={input} type={inputType} variant="borderless" aria-label={label} aria-controls={inputControls} placeholder={placeholder} value={value} disabled={disabled} maxLength={maxLength}
-            className={cn('w-full min-w-0 rounded-sm px-0 py-0 text-base !outline-none focus-visible:outline-none placeholder:text-xs sm:text-sm sm:placeholder:text-sm [&::-webkit-search-cancel-button]:hidden', compact ? 'min-h-8' : 'min-h-10')}
+            className={cn('w-full min-w-0 rounded-sm px-0 py-0 text-base !outline-none focus-visible:outline-none placeholder:text-xs sm:text-sm sm:placeholder:text-sm [&::-webkit-search-cancel-button]:hidden', compact ? 'min-h-8' : 'min-h-9')}
             onChange={event => onChange(event.target.value)} />
         </label>
         {clearVisible && <Button type="button" variant="ghost" size="icon" className={cn('shrink-0 text-muted-foreground', compact && 'size-8 [@media(pointer:coarse)]:size-9')} disabled={disabled}

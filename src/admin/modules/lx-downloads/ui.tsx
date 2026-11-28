@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { providerIcons } from '../music-platforms/icons'
 import { platforms } from './api'
 
-export const field = 'min-h-11 w-full rounded-md border border-input bg-card px-3 py-2 text-sm'
+export const field = 'sv-field w-full'
 export const muted = 'text-sm text-muted-foreground wrap-anywhere'
 export const group = 'flex flex-wrap items-center gap-2'
 
@@ -44,21 +44,22 @@ export function ConfirmAction({ title, message, confirmLabel, cancelLabel = '返
 }
 
 export function RadioGroup({ label, options, value, disabled, compact = false, onChange }: {
-  label: string; options: { value: string; label: ReactNode }[]; value: string; disabled?: boolean; compact?: boolean; onChange: (value: string) => void
+  label: string; options: { value: string; label: ReactNode; disabled?: boolean }[]; value: string; disabled?: boolean; compact?: boolean; onChange: (value: string) => void
 }) {
   const buttons = useRef(new Map<string, HTMLButtonElement>())
   function onKey(event: KeyboardEvent) {
     const direction = ['ArrowRight', 'ArrowDown'].includes(event.key) ? 1 : ['ArrowLeft', 'ArrowUp'].includes(event.key) ? -1 : 0
-    if (disabled || (!direction && event.key !== 'Home' && event.key !== 'End') || !options.length) return
+    const available = options.filter(option => !option.disabled)
+    if (disabled || (!direction && event.key !== 'Home' && event.key !== 'End') || !available.length) return
     event.preventDefault()
-    const index = event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1 : (options.findIndex(option => option.value === value) + direction + options.length) % options.length
-    const option = options[index]
+    const index = event.key === 'Home' ? 0 : event.key === 'End' ? available.length - 1 : (available.findIndex(option => option.value === value) + direction + available.length) % available.length
+    const option = available[index]
     if (!option) return
     onChange(option.value)
     buttons.current.get(option.value)?.focus()
   }
 
   return <div className={compact ? 'flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-md p-0.5 lg:flex-wrap lg:gap-1' : 'flex min-w-0 flex-wrap items-center gap-1 sm:gap-1.5'} role="radiogroup" aria-label={label} onKeyDown={onKey}>
-    {options.map(option => <Button key={option.value} ref={node => { if (node) buttons.current.set(option.value, node); else buttons.current.delete(option.value) }} type="button" size="sm" className="h-8 rounded-full px-1.5 text-xs [@media(pointer:coarse)]:h-9 sm:px-2.5 sm:text-sm" role="radio" variant={value === option.value ? 'secondary' : 'ghost'} aria-checked={value === option.value} tabIndex={value === option.value ? 0 : -1} disabled={disabled} onClick={() => onChange(option.value)}>{option.label}</Button>)}
+    {options.map(option => <Button key={option.value} ref={node => { if (node) buttons.current.set(option.value, node); else buttons.current.delete(option.value) }} type="button" size="sm" className="h-8 rounded-full px-1.5 text-xs [@media(pointer:coarse)]:h-9 sm:px-2.5 sm:text-sm" role="radio" variant={value === option.value ? 'secondary' : 'ghost'} aria-checked={value === option.value} tabIndex={value === option.value ? 0 : -1} disabled={disabled || option.disabled} onClick={() => onChange(option.value)}>{option.label}</Button>)}
   </div>
 }

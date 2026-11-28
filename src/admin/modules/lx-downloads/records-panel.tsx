@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { DataPanel, DataToolbar } from '@/components/admin'
 import { Badge } from '@/components/ui/badge'
+import { Progress } from '@/components/ui/progress'
 import { Button } from '@/components/ui/button'
 import { active, bytes, lx, message, qualities, stateNames, type Batch, type Item, type Page, type Status } from './api'
 import { downloadConfiguration } from './catalog'
@@ -18,12 +19,6 @@ const qualityName = (value: string) => value === 'auto' ? '自动音质' : quali
 const date = (value: string) => new Date(value).toLocaleString('zh-CN', { hour12: false })
 type Confirmation = { type: 'cancel'; batch: Batch } | { type: 'retry'; batch: Batch; configuration: Status }
 
-function Progress({ label, percent, value, max = 100 }: { label: string; percent?: number; value?: number; max?: number }) {
-  return <div className="h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label={label} aria-valuenow={value ?? percent} aria-valuemin={0} aria-valuemax={max}>
-    <div className={`h-full rounded-full bg-primary ${percent === undefined ? 'motion-safe:animate-pulse' : ''}`} style={{ width: (percent ?? 35) + '%' }} />
-  </div>
-}
-
 function PageNav({ label, total, page, loading, unit, setPage }: { label: string; total: number; page: number; loading: boolean; unit: string; setPage: (page: number) => void }) {
   return total > 20 && <nav className={group + ' justify-center'} aria-label={label}><Button type="button" variant="outline" disabled={loading || page === 0} onClick={() => setPage(page - 1)}>上一页</Button><span className={muted}>第 {page + 1} 页 · 共 {total} {unit}</span><Button type="button" variant="outline" disabled={loading || (page + 1) * 20 >= total} onClick={() => setPage(page + 1)}>下一页</Button></nav>
 }
@@ -37,7 +32,7 @@ function ItemRow({ item, onSearch }: { item: Item; onSearch: (title: string) => 
       {['FAILED', 'INTERRUPTED'].includes(item.status) && <Button type="button" variant="ghost" size="sm" onClick={() => onSearch(track.title)}>重新搜索此歌</Button>}
       {item.songId && ['SUCCESS', 'SKIPPED'].includes(item.status) && <Button asChild variant="ghost" size="sm"><Link to={`/library/songs?detailSongId=${encodeURIComponent(item.songId)}`}>打开歌曲 ↗</Link></Button>}
     </div>
-    {item.status === 'DOWNLOADING' && <div className="grid gap-1 sm:col-span-2"><div className="flex justify-between gap-2 text-xs text-muted-foreground"><span>{bytes(item.receivedBytes)}{item.totalBytes ? ' / ' + bytes(item.totalBytes) : ' · 正在接收'}</span>{percent !== undefined && <span>{percent}%</span>}</div><Progress label={track.title + '下载进度'} percent={percent} /></div>}
+    {item.status === 'DOWNLOADING' && <div className="grid gap-1 sm:col-span-2"><div className="flex justify-between gap-2 text-xs text-muted-foreground"><span>{bytes(item.receivedBytes)}{item.totalBytes ? ' / ' + bytes(item.totalBytes) : ' · 正在接收'}</span>{percent !== undefined && <span>{percent}%</span>}</div><Progress aria-label={track.title + '下载进度'} value={percent} /></div>}
     {item.message && <p className="text-sm text-destructive wrap-anywhere sm:col-span-2">{catalogText(item.message)}</p>}
   </li>
 }
@@ -291,7 +286,7 @@ export function RecordsPanel({ visible, status, batchId, revision, receipt, onCr
           </div>
         </div>
         <p className="flex justify-between gap-2 text-sm text-muted-foreground" aria-live="polite"><span>已加入曲库 {processed} / {batch.total} 首</span><span>{progress}%</span></p>
-        <Progress label={catalogText(batch.name) + '入库进度'} percent={progress} value={processed} max={batch.total || 100} />
+        <Progress aria-label={catalogText(batch.name) + '入库进度'} value={processed} max={batch.total || 100} />
         <p className={group + ' text-xs text-muted-foreground'}><span>排队 {batch.counts.QUEUED || 0}</span><span>处理中 {processing(batch)}</span><span>已入库 {processed}</span></p>
         {!!retryCount && <p className="text-sm text-destructive">{retryCount} 首歌曲未完成</p>}
         <details><summary className="py-2 text-sm text-muted-foreground">保存位置与任务信息</summary><p className={muted}>保存到：{batch.path}</p><p className={muted}>音质：{qualityName(batch.quality)}</p></details>

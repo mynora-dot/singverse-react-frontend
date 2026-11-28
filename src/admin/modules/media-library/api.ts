@@ -7,10 +7,10 @@ const base = '/api/v1/media-sources'
 export const media = {
   get: (id: string, signal?: AbortSignal) => authRequest<MediaSource>(base + '/' + encodeURIComponent(id), 'GET', undefined, 10000, signal),
   directories: (path = '', page = 0, q = '', signal?: AbortSignal) => authRequest<DirectoryPage>(`${base}/local-directories?${new URLSearchParams({ path, page: String(page), q })}`, 'GET', undefined, 10000, signal),
-  list: (page = 0, size = 20, filters?: { q: string; type: string; profileId: string }) => {
+  list: (page = 0, size = 20, filters?: { q: string; type: string; profileId: string }, signal?: AbortSignal) => {
     const query = new URLSearchParams({ page: String(page), size: String(size) })
     if (filters) for (const [key, value] of Object.entries(filters)) if (value.trim()) query.set(key, value.trim())
-    return authRequest<SourcePage>(`${base}?${query}`)
+    return authRequest<SourcePage>(`${base}?${query}`, 'GET', undefined, 10000, signal)
   },
   save: (input: SourceInput, id?: string) => authRequest<MediaSource>(id ? `${base}/${encodeURIComponent(id)}` : base, id ? 'PUT' : 'POST', input),
   latestIngest: (id: string) => authRequest<{ id: string; state: string; error?: string } | undefined>(`${base}/${encodeURIComponent(id)}/ingest-tasks/latest`),

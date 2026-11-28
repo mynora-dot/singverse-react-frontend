@@ -1,30 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
-import { CircleAlert, Copy, Download, Info, LoaderCircle, PackageOpen, RefreshCw, ShieldCheck, Smartphone, Tv } from 'lucide-react'
+import { CircleAlert, Copy, Download, Info, LoaderCircle, PackageOpen, RefreshCw, Smartphone, Tv } from 'lucide-react'
 import { Alert, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { StatusStrip } from '@/components/admin'
 import { FormField } from '@/components/workbench/fields'
+import { copyText } from '@/lib/copy-text'
 import { readRelease, reachableOrigin, type AvailableClientRelease, type ClientRelease, type Platform } from './api'
+import './downloads.css'
 
 const platforms = [
-  {
-    id: 'mobile',
-    title: '手机端',
-    minimum: 'Android 7.0 / API 24',
-    icon: Smartphone,
-  },
-  {
-    id: 'tv',
-    title: '电视端',
-    minimum: 'Android 5.0 / API 21',
-    icon: Tv,
-  },
+  { id: 'tv', title: '电视大屏端', minimum: 'Android TV · API 21+', icon: Tv },
+  { id: 'mobile', title: '手机点歌端', minimum: 'Android 手机 · API 24+', icon: Smartphone },
 ] as const
 
 const abiNames: Record<string, string> = {
-  'arm64-v8a': 'ARM64（64 位）',
-  'armeabi-v7a': 'ARMv7（32 位）',
+  'arm64-v8a': 'arm64-v8a（推荐）',
+  'armeabi-v7a': 'armeabi-v7a（32 位）',
   x86: 'x86（32 位）',
   x86_64: 'x86_64（64 位）',
 }
@@ -41,9 +33,9 @@ function DownloadQr({ id, title, origin }: { id: Platform; title: string; origin
   return (
     <div>
       <figure ref={figure} tabIndex={-1} hidden={!showing}
-        className={showing ? 'grid items-center gap-3 min-[460px]:grid-cols-[11rem_minmax(0,1fr)]' : undefined}>
+        className={showing ? 'sv-download-qr' : undefined}>
         <img key={attempt}
-          className="h-auto w-44 max-w-full rounded-lg border border-border bg-white"
+          className="h-auto w-28 max-w-full rounded-md border border-border bg-white"
           src={`/api/v1/client-releases/${id}/qr?origin=${encodeURIComponent(origin)}`}
           alt={`${title}下载页二维码`}
           width={176}
@@ -55,7 +47,7 @@ function DownloadQr({ id, title, origin }: { id: Platform; title: string; origin
             if (restoreFocus) requestAnimationFrame(() => figure.current?.focus({ preventScroll: true }))
           }}
         />
-        <figcaption className="text-sm leading-relaxed text-muted-foreground">使用手机扫码打开下载页，电视也可通过 U 盘安装。</figcaption>
+        <figcaption>扫码打开下载页</figcaption>
       </figure>
       {!showing && <div className="grid justify-items-start gap-2">
         <p role="status" className="text-sm text-muted-foreground">{status === 'retrying' ? '正在读取二维码…' : '二维码暂不可用，可直接下载 APK。'}</p>
@@ -72,12 +64,7 @@ function DownloadQr({ id, title, origin }: { id: Platform; title: string; origin
 function Checksum({ label, value }: { label: string; value: string }) {
   const [result, setResult] = useState<{ value: string; message: string }>()
   async function copy() {
-    try {
-      await navigator.clipboard.writeText(value)
-      setResult({ value, message: '已复制' })
-    } catch {
-      setResult({ value, message: '请选中校验码手动复制' })
-    }
+    setResult({ value, message: await copyText(value) ? '已复制' : '请选中校验码手动复制' })
   }
   return <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1">
     <dt className="self-center font-medium">{label}</dt>
@@ -91,24 +78,30 @@ function Checksum({ label, value }: { label: string; value: string }) {
 }
 
 function ReleaseDetails({ id, title, origin, release }: { id: Platform; title: string; origin?: string; release: AvailableClientRelease }) {
-  const [abi, setAbi] = useState(() => release.variants?.find(variant => variant.abi === release.abis[0])?.abi ?? release.variants?.[0]?.abi ?? '')
+  const [abi, setAbi] = useState(() => release.variants?.find(variant => variant.abi === 'arm64-v8a')?.abi ?? release.variants?.[0]?.abi ?? '')
   const variant = release.variants?.find(item => item.abi === abi)
   const selected = variant ?? release
   const arches = variant ? variant.abi : release.abis.join(' / ')
   const rows = [
-    ['版本', `${release.versionName}（${release.versionCode}）`],
     ['安装包', `${(selected.size / 1024 / 1024).toFixed(1)} MB · ${arches}`],
     ['最低系统', `Android API ${release.minSdk}`],
   ]
 
   return (
-    <div className="grid gap-3">
+    <div className="grid min-w-0 gap-3">
+      <div className="sv-download-release">
+        <dl className="grid min-w-0 content-start gap-1.5 text-sm">
+          <div><dt className="text-xs text-muted-foreground">当前版本</dt><dd className="font-semibold tabular-nums">{release.versionName} <small className="text-muted-foreground">({release.versionCode})</small></dd></div>
+          {rows.map(([label, value]) => <div key={label}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="wrap-anywhere tabular-nums">{value}</dd></div>)}
+        </dl>
+        {origin && <DownloadQr id={id} title={title} origin={origin} />}
+      </div>
       {release.variants && (
         <FormField label="处理器架构" htmlFor={`${id}-abi`} className="sv-workbench-form max-w-64">
           <select
             id={`${id}-abi`}
             aria-label={`${title}处理器架构`}
-            className="min-h-11 w-full rounded-md border border-border bg-card px-3 text-sm"
+            className="sv-field w-full"
             value={abi}
             onChange={event => setAbi(event.target.value)}
           >
@@ -117,25 +110,15 @@ function ReleaseDetails({ id, title, origin, release }: { id: Platform; title: s
         </FormField>
       )}
 
-      <dl className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-2 gap-y-1 text-sm">
-        {rows.map(([label, value]) => (
-          <div className="contents" key={label}>
-            <dt className="text-muted-foreground">{label}</dt>
-            <dd className="wrap-anywhere font-medium tabular-nums">{value}</dd>
-          </div>
-        ))}
-      </dl>
-
-      {release.notes && <p className="wrap-anywhere text-sm leading-relaxed whitespace-pre-wrap text-muted-foreground">{release.notes}</p>}
-
       <Button asChild className="min-h-11 justify-self-start">
         <a href={selected.url} download><Download aria-hidden="true" />下载{title} APK</a>
       </Button>
+      {release.notes && <details className="sv-download-disclosure"><summary>更新日志</summary>
+        <p className="pb-2 text-sm leading-relaxed whitespace-pre-wrap text-muted-foreground wrap-anywhere">{release.notes}</p>
+      </details>}
 
-      {origin && <DownloadQr id={id} title={title} origin={origin} />}
-
-      <details className="rounded-md border border-border px-3">
-        <summary className="cursor-pointer rounded-sm py-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">查看安装包校验信息</summary>
+      <details className="sv-download-disclosure">
+        <summary>安装包校验信息</summary>
         <dl className="grid gap-2 divide-y divide-border border-t border-border py-2 text-sm [&>div+div]:pt-2">
           <Checksum label="SHA-256" value={selected.sha256} />
           <Checksum label="签名证书 SHA-256" value={release.certificateSha256} />
@@ -169,15 +152,15 @@ function DownloadCard({ platform, origin }: { platform: typeof platforms[number]
   }
 
   return (
-    <article id={id} aria-labelledby={`${id}-title`} className="min-w-0 scroll-mt-24 rounded-[0.625rem] border border-border bg-card p-3 sm:p-4">
-      <header className="flex flex-wrap items-center gap-2.5">
-          <div className="grid size-9 shrink-0 place-items-center rounded-md bg-secondary text-primary">
-            <Icon className="size-5" aria-hidden="true" />
-          </div>
-          <h2 id={`${id}-title`} className="text-base font-semibold sm:text-lg">{title}</h2>
+    <article id={id} aria-labelledby={id + '-title'} className="sv-download-card">
+      <header data-platform={id}>
+        <div className="sv-download-device"><Icon aria-hidden="true" /></div>
+        <div className="min-w-0">
+          <h2 id={id + '-title'}>{title}</h2>
           <Badge variant="secondary">{minimum}</Badge>
+        </div>
       </header>
-      <div className="mt-3 min-w-0 border-t border-border pt-3">
+      <div className="min-w-0 p-4 sm:p-5">
           {state.status === 'loading' && (
             <p role="status" className="flex items-center gap-2 rounded-lg bg-muted p-4 text-sm text-muted-foreground">
               <LoaderCircle className="size-4 shrink-0 motion-safe:animate-spin" aria-hidden="true" />正在读取安装包…
@@ -199,7 +182,7 @@ function DownloadCard({ platform, origin }: { platform: typeof platforms[number]
           ) : (
             <p role="status" className="flex items-start gap-3 rounded-lg bg-muted p-4 text-sm leading-relaxed text-muted-foreground">
               <PackageOpen className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-              <span>当前管理平台尚未提供{title}安装包，请联系管理员更新平台镜像。</span>
+              <span>当前 NAS 尚未提供{title}安装包。</span>
             </p>
           ))}
       </div>
@@ -213,7 +196,7 @@ export function ClientDownloads() {
 
   return (
     <div className="grid gap-3">
-      <div className="grid items-stretch gap-3 sm:gap-4 md:grid-cols-2">
+      <div className="sv-download-grid">
         {platforms.map(platform => <DownloadCard key={platform.id} platform={platform} origin={canShare ? origin : undefined} />)}
       </div>
       {!canShare && (
@@ -222,10 +205,7 @@ export function ClientDownloads() {
           <span className="min-w-0 text-muted-foreground">当前使用本机地址，其他设备无法通过此地址访问。请使用 NAS 局域网地址扫码。</span>
         </StatusStrip>
       )}
-      <p className="flex max-w-3xl items-start gap-2 text-sm leading-relaxed text-muted-foreground">
-        <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-        <span>安装包由当前 NAS 提供。首次安装时，按 Android 系统提示允许安装应用。安装和更新由你确认。微信内无法下载安装时，请在系统浏览器中打开。</span>
-      </p>
+      <p className="text-sm text-muted-foreground">首次安装时按 Android 提示授权。微信内无法下载时，请用系统浏览器打开。</p>
     </div>
   )
 }

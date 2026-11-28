@@ -3,6 +3,7 @@ import { DataPanel, DataToolbar, SearchToolbar, StatusDot } from '@/components/a
 import { WorkbenchTable } from '@/components/admin/workbench-table'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Progress } from '@/components/ui/progress'
 import { cn } from '@/lib/utils'
 import { Check, ErrorAlert, Modal, dimensionLabels, dimensions, field, tagNames } from './controls'
 import { NumberedPages } from '@/components/admin/numbered-pages'
@@ -62,7 +63,7 @@ export function TaskResults({ task, tags, enabled, loading, busy, hasResultPage,
           {['RUNNING', 'PAUSED'].includes(task.status) && <Button variant="destructive-outline" size="sm" disabled={actionsBusy} onClick={() => onControl('cancel')}>终止</Button>}
         </div>
       </div>
-      <progress className="h-1.5 w-full accent-primary" aria-label="分类进度" max={task.total || 1} value={task.completed} />
+      <Progress className="w-full" aria-label="分类进度" max={task.total || 1} value={task.completed} />
       <div className="flex flex-wrap justify-between gap-2 text-sm text-muted-foreground">
         <span>已处理 {task.completed} / {task.total} 首</span>
         <span>模型：{task.model} · {task.autoDimensions.length ? `自动保存：${dimensionLabels(task.autoDimensions)}` : '建议需确认后保存'}</span>
@@ -177,11 +178,11 @@ export function PreviewDialog({ preview, input, busy, error, onClose, onConfirm 
       <div className="max-h-60 min-w-0 overflow-y-auto">
         <WorkbenchTable compact label="待分类歌曲资料" scrollLabel="歌曲补充信息对照" minWidth={608}
           dataSource={preview.items} rowKey="songId" columns={[
-            { key: 'title', title: '歌名', dataIndex: 'title', rowScope: 'row', render: value => value || '—' },
-            { key: 'album', title: '专辑', dataIndex: 'album', render: value => value || '—' },
-            { key: 'releaseDate', title: '发行日期', dataIndex: 'releaseDate', render: value => value || '—' },
-            { key: 'language', title: '语种', dataIndex: 'language', render: value => value || '—' },
-            { key: 'version', title: '版本', dataIndex: 'version', render: value => value || '—' },
+            { key: 'title', title: '歌名', dataIndex: 'title', rowScope: 'row', render: value => typeof value === 'string' && value ? value : '—' },
+            { key: 'album', title: '专辑', dataIndex: 'album', render: value => typeof value === 'string' && value ? value : '—' },
+            { key: 'releaseDate', title: '发行日期', dataIndex: 'releaseDate', render: value => typeof value === 'string' && value ? value : '—' },
+            { key: 'language', title: '语种', dataIndex: 'language', render: value => typeof value === 'string' && value ? value : '—' },
+            { key: 'version', title: '版本', dataIndex: 'version', render: value => typeof value === 'string' && value ? value : '—' },
             { key: 'qualityTags', title: '质量标签', render: (_, song) => song.qualityTags.join('、') || '—' },
           ]} />
       </div>

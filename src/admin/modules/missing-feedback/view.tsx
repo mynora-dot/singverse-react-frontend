@@ -3,19 +3,19 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { AdminPage, DataPanel, SearchToolbar } from '@/components/admin'
-import { PageActions } from '@/components/ui/page-header'
 import { cn } from '@/lib/utils'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { requestId } from '@/lib/request-id'
-import { Plus } from 'lucide-react'
+import { Plus, Search } from 'lucide-react'
+import { Link } from 'react-router'
 import { listSongs, songArtists, songTitle, type MediaSong, type SongPage } from '../../songs-api'
 import { NumberedPages } from '@/components/admin/numbered-pages'
 import { missingFeedback, type FeedbackCreate, type FeedbackPage, type FeedbackStatus, type MissingFeedback } from './api'
 import { TextArea, TextInput, WorkbenchForm } from '@/components/workbench/fields'
 
-const row = 'grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-x-2 px-3 sm:grid-cols-[minmax(0,1fr)_minmax(8rem,0.45fr)_8rem] sm:gap-x-3 sm:px-4'
+const row = 'grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-x-2 px-3 lg:grid-cols-[minmax(0,1fr)_minmax(8rem,0.45fr)_minmax(11rem,auto)] sm:gap-x-3 sm:px-4'
 const statusNames: Record<FeedbackStatus, string> = { PENDING: '待处理', PROCESSING: '处理中', RESOLVED: '已补齐', CLOSED: '已关闭' }
-const field = 'min-h-11 w-full rounded-md border border-input bg-card px-3 py-2 text-sm'
+const field = 'sv-field w-full'
 const empty = 'p-8 text-center text-sm text-muted-foreground'
 const readError = (error: unknown) => error instanceof Error ? error.message : '请求失败，请重试'
 const date = (value: string) => new Date(value).toLocaleString('zh-CN', { hour12: false })
@@ -98,8 +98,8 @@ function SongPicker({ title, onClose, onChoose, onCloseAutoFocus }: {
   )
 }
 
-function StatusOptions({ all = false }: { all?: boolean }) {
-  return <>{all && <option value="ALL">全部状态</option>}{Object.entries(statusNames).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</>
+function StatusOptions() {
+  return <>{Object.entries(statusNames).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</>
 }
 
 export function MissingFeedbackView() {
@@ -254,16 +254,16 @@ export function MissingFeedbackView() {
 
   return (
     <AdminPage className="gap-3 sm:gap-3">
-      <PageActions title="缺歌心愿">
-        <Button type="button" size="sm" disabled={busy || opening} onClick={event => openCreate(event.currentTarget)}><Plus aria-hidden="true" />登记缺歌</Button>
-      </PageActions>
       <section className="grid min-w-0 gap-1.5" aria-label="缺歌清单">
+        <div className="sv-library-quick-filters" role="group" aria-label="缺歌处理状态">
+          {[['ALL', '全部'], ...Object.entries(statusNames)].map(([value, label]) => <button key={value} type="button"
+            aria-pressed={filter.status === value} onClick={() => setFilter({ ...filter, status: value, page: 0 })}>{label}</button>)}
+        </div>
         <SearchToolbar label="搜索缺歌反馈" placeholder="歌名、歌手或版本" clearLabel="清除缺歌搜索" submitLabel="搜索 / 刷新" maxLength={200}
           clearVisible={!!(keyword || filter.q)} value={keyword} onChange={setKeyword} submitDisabled={loading}
           onSubmit={event => { event.preventDefault(); setFilter({ ...filter, q: keyword.trim(), page: 0 }) }}
           onClear={() => { setKeyword(''); setFilter({ ...filter, q: '', page: 0 }) }}
-          filters={<select className={cn(field, 'w-auto max-w-25 px-1.5 sm:max-w-full sm:px-3')} aria-label="缺歌处理状态" value={filter.status}
-            onChange={event => setFilter({ ...filter, status: event.target.value, page: 0 })}><StatusOptions all /></select>} />
+          filters={<Button type="button" size="sm" disabled={busy || opening} onClick={event => openCreate(event.currentTarget)}><Plus aria-hidden="true" />登记缺歌</Button>} />
         {notice && <p role="status">{notice}</p>}
         {error && <RequestError error={error.message} retry={reloadList} />}
         {opening && !detail && <p role="status" className="text-sm text-muted-foreground">正在读取反馈详情…</p>}
@@ -274,15 +274,22 @@ export function MissingFeedbackView() {
             {!filter.q && filter.status === 'ALL' && <Button type="button" variant="outline" onClick={event => openCreate(event.currentTarget)}>登记第一首缺歌</Button>}
           </>}
           pagination={pageTotal !== undefined && pageTotal > pageSize && <Pagination page={filter.page} total={pageTotal} loading={loading || !result} onPage={page => setFilter({ ...filter, page })} />}>
-          {!!result?.items.length && <div className={cn(row, 'hidden border-b border-border bg-muted/70 py-2 text-xs font-medium text-muted-foreground sm:grid')} aria-hidden="true">
+          {!!result?.items.length && <div className={cn(row, 'hidden border-b border-border bg-muted/70 py-2 text-xs font-medium text-muted-foreground lg:grid')} aria-hidden="true">
             <span>歌曲与心愿</span><span>处理状态</span><span className="text-right">操作</span>
           </div>}
         {!!result?.items.length && (
           <div className="divide-y divide-border">{result.items.map(item => (
             <article className={cn(row, 'items-center gap-y-1.5 py-2.5 hover:bg-muted/40')} key={item.id}>
               <div className="min-w-0 wrap-anywhere"><h3 className="text-[15px] font-semibold sm:text-base">{item.title}</h3><p className="text-sm text-muted-foreground">{item.artist || '歌手未填写'}{item.versionLabel && ' · ' + item.versionLabel}</p>{item.description && <p className="line-clamp-1 text-xs text-muted-foreground sm:text-sm" title={item.description}>{item.description}</p>}<small className="block text-muted-foreground">{date(item.createdAt)} · {sourceName(item)} · {item.submittedBy || '管理员'}</small></div>
-              <div className="grid gap-1"><Badge variant={item.status === 'RESOLVED' ? 'success' : item.status === 'PENDING' ? 'warning' : 'secondary'}>{statusNames[item.status]}</Badge>{item.status === 'RESOLVED' ? <p className="text-sm wrap-anywhere">{item.resolvedSongTitle}{!item.resolvedSongAvailable && <small className="block text-muted-foreground">关联歌曲已下架，历史记录仍保留</small>}</p> : item.handlingNote && <p className="line-clamp-1 text-sm wrap-anywhere" title={item.handlingNote}>{item.handlingNote}</p>}</div>
-              <Button type="button" variant="ghost" size="sm" className="col-start-2 row-start-1 justify-self-end sm:col-auto sm:row-auto" disabled={opening || busy || loading} onClick={event => void openDetail(item.id, event.currentTarget)}>查看 / 处理</Button>
+              <div className="grid gap-1"><Badge variant={item.status === 'RESOLVED' ? 'success' : item.status === 'PENDING' ? 'warning' : 'secondary'}>{statusNames[item.status]}</Badge>{item.status === 'RESOLVED' ? <p className="text-sm wrap-anywhere">{item.resolvedSongId && item.resolvedSongAvailable
+                ? <Link className="text-primary hover:underline" to={'/library/songs?' + new URLSearchParams({ lens: 'songs', detailSongId: item.resolvedSongId })}>{item.resolvedSongTitle}</Link>
+                : item.resolvedSongTitle}{!item.resolvedSongAvailable && <small className="block text-muted-foreground">关联歌曲已下架，历史记录仍保留</small>}</p> : item.handlingNote && <p className="line-clamp-1 text-sm wrap-anywhere" title={item.handlingNote}>{item.handlingNote}</p>}</div>
+              <div className="col-span-2 flex flex-wrap justify-end gap-1 lg:col-auto">
+                <Button type="button" variant="ghost" size="sm" disabled={opening || busy || loading} onClick={event => void openDetail(item.id, event.currentTarget)}>查看 / 处理</Button>
+                {(item.status === 'PENDING' || item.status === 'PROCESSING') && <Button asChild size="sm" variant="secondary">
+                  <Link to={'/library/downloads?' + new URLSearchParams({ tab: 'search', q: [item.title, item.artist].filter(Boolean).join(' ').slice(0, 100) })}><Search aria-hidden="true" />去搜歌下载</Link>
+                </Button>}
+              </div>
             </article>
           ))}</div>
         )}

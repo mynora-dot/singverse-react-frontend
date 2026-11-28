@@ -1,23 +1,21 @@
-import { ArrowLeft, Layers, ListChecks, RefreshCw, SlidersHorizontal } from 'lucide-react'
-import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react'
+import { ChevronDown, Layers, ListChecks, Play, RefreshCw, SlidersHorizontal } from 'lucide-react'
+import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { detailsApi } from '@/admin/modules/song-detail/api'
-import type { PlayerVolume } from '@/admin/player/playback-controller'
-import { SongPageHeader } from '@/admin/song-page-header'
-import { songTitle, type MediaSong } from '@/admin/songs-api'
+import { toPlayerSong, useAdminPlayer } from '@/admin/player/admin-player'
 import { ActionsMenu } from '@/components/actions-menu'
 import { AdminPage, DataPanel, DataToolbar, FilterChip, SearchToolbar, StatusDot } from '@/components/admin'
 import { WorkbenchTable } from '@/components/admin/workbench-table'
 import { Button } from '@/components/ui/button'
+import { ApiError } from '@/lib/auth'
 import { requestId } from '@/lib/request-id'
 import { cn } from '@/lib/utils'
 import { formalArtists, formalLibrary, formalStateLabel, formalTitle, isFormalRevisionConflict, type DifferenceItem, type FormalDetail, type FormalDocument, type FormalLocation } from './api'
 import { FormalMetadataDifferences } from './metadata-differences'
 import { FormalMetadataEditor } from './metadata-editor'
 import { BindFile, ConfirmMediaReplacement, MoveFile, NewVersion, Versions, type MediaAction } from './operations'
-import { Artwork, ErrorAlert, field, PageControls, problem } from './shared'
-
-const Player = lazy(async () => ({ default: (await import('@/admin/player/song-player-dialog')).SongPlayerDialog }))
+import { Artwork, ErrorAlert, field, PageControls, problem, versionLabel } from './shared'
+import './formal-library.css'
 
 function changeDocument(value: FormalDetail | null, next: FormalDocument) {
   if (!value) return value
@@ -44,7 +42,7 @@ function bookmarkValue(query: URLSearchParams, name: string) {
   return duplicates.length ? '' : value ?? ''
 }
 
-export function FormalSongsView({ searchParams }: { searchParams?: string }) {
+export function FormalSongsView({ searchParams, mediaId }: { searchParams?: string; mediaId?: string }) {
   const location = useLocation()
   const navigate = useNavigate()
   const currentQuery = searchParams ?? location.search
@@ -70,6 +68,9 @@ export function FormalSongsView({ searchParams }: { searchParams?: string }) {
   const [operationError, setOperationError] = useState('')
   const [notice, setNotice] = useState('')
   const [selectedSong, setSelectedSong] = useState('')
+  const [expandedId, setExpandedId] = useState('')
+  const [mediaAttempt, setMediaAttempt] = useState(0)
+  const [versionCounts, setVersionCounts] = useState<Record<string, number>>({})
   const [selectedVariant, setSelectedVariant] = useState('')
   const [songPage, setSongPage] = useState(0)
   const [variantPage, setVariantPage] = useState(0)
@@ -78,8 +79,7 @@ export function FormalSongsView({ searchParams }: { searchParams?: string }) {
   const [detail, setDetail] = useState<FormalDetail | null>(null)
   const [variant, setVariant] = useState<FormalDetail | null>(null)
   const [editing, setEditing] = useState<FormalDocument | null>(null)
-  const [playing, setPlaying] = useState<MediaSong | null>(null)
-  const sound = useRef<PlayerVolume | undefined>(undefined)
+  const { play } = useAdminPlayer()
   const [versionDraft, setVersionDraft] = useState({ title: '', kind: 'UNKNOWN' })
   const [difference, setDifference] = useState<{ document: FormalDocument; items: DifferenceItem[] } | null>(null)
   const [differenceId, setDifferenceId] = useState('')
@@ -121,6 +121,7 @@ export function FormalSongsView({ searchParams }: { searchParams?: string }) {
   useEffect(() => { latestQuery.current = currentQuery }, [currentQuery])
 
   useEffect(() => {
+    if (mediaId) return
     const request = new AbortController()
     const { signal } = request
     setListPending(true)
@@ -142,7 +143,7 @@ export function FormalSongsView({ searchParams }: { searchParams?: string }) {
       .catch(reason => { if (!signal.aborted) setListError({ key: listKey, message: problem(reason, '曲库读取失败') }) })
       .finally(() => { if (!signal.aborted) setListPending(false) })
     return () => request.abort()
-  }, [listAttempt, listKey, navigate, page, querySource, querySearch])
+  }, [listAttempt, listKey, mediaId, navigate, page, querySource, querySearch])
   useEffect(() => {
     const request = new AbortController()
     void formalLibrary.sources(request.signal)
@@ -151,28 +152,28 @@ export function FormalSongsView({ searchParams }: { searchParams?: string }) {
     return () => request.abort()
   }, [sourceAttempt])
   useEffect(() => {
+    if (mediaId) return
     const request = new AbortController()
     setCountsError('')
     void formalLibrary.statistics(request.signal)
       .then(value => { if (!request.signal.aborted) setCounts(value) })
       .catch(reason => { if (!request.signal.aborted) setCountsError(problem(reason, '全库统计读取失败')) })
     return () => request.abort()
-  }, [countsAttempt])
+  }, [countsAttempt, mediaId])
 
   function refreshList() {
     listRead.current?.abort()
     setListAttempt(value => value + 1)
   }
 
-  function target(lens: string, nextPage: number, source: string) {
-    const params = new URLSearchParams({ lens })
-    if (search.trim()) params.set('search', search.trim())
-    if (source) params.set('sourceId', source)
-    if (nextPage > 1) params.set('page', String(nextPage))
-    return { pathname: '/library/songs', search: `?${params}` }
-  }
   function searchCatalog(nextPage = 1, source = querySource) {
-    const next = target('formal', nextPage, source)
+    const params = new URLSearchParams(currentQuery)
+    params.set('lens', 'formal')
+    for (const [key, value] of [['search', search.trim()], ['sourceId', source], ['page', nextPage > 1 ? String(nextPage) : '']]) {
+      if (value) params.set(key, value)
+      else params.delete(key)
+    }
+    const next = { pathname: '/library/songs', search: '?' + params.toString() }
     if (next.search === location.search && !location.hash) refreshList()
     else void navigate(next, { replace: true })
   }
@@ -202,7 +203,7 @@ export function FormalSongsView({ searchParams }: { searchParams?: string }) {
     } catch (reason) { if (!request.signal.aborted) setVariantError(problem(reason, '版本读取失败')) }
     finally { if (!request.signal.aborted) setVariantLoading(false) }
   }
-  async function openSong(id: string, childPage = 0, keepSelection = false) {
+  async function openSong(id: string, childPage = 0, keepSelection = false, preferredVariant?: string) {
     songRead.current?.abort()
     variantRead.current?.abort()
     const request = new AbortController()
@@ -230,7 +231,8 @@ export function FormalSongsView({ searchParams }: { searchParams?: string }) {
     setDetail(result)
     const variants = result.children.filter(item => item.type === 'VARIANT')
     const retained = keepSelection && variants.some(item => item.id === selectedVariant)
-    if (retained) await openVariant(selectedVariant, variantPage, true)
+    if (preferredVariant) await openVariant(preferredVariant)
+    else if (retained) await openVariant(selectedVariant, variantPage, true)
     else if (variants[0]) await openVariant(variants[0].id)
     else {
       setSelectedVariant('')
@@ -238,6 +240,49 @@ export function FormalSongsView({ searchParams }: { searchParams?: string }) {
       setVariantError('')
     }
   }
+  const openMediaVersion = useEffectEvent((songId: string, variantId: string) => { void openSong(songId, 0, false, variantId) })
+  useEffect(() => {
+    if (!mediaId) return
+    const request = new AbortController()
+    const { signal } = request
+    setSongLoading(true)
+    setSongError('')
+    void formalLibrary.detail(mediaId, 0, signal).then(async ({ document: media }) => {
+      if (!media.parentId) throw new Error('文件尚未关联媒体版本')
+      const { document: version } = await formalLibrary.detail(media.parentId, 0, signal)
+      if (!version.parentId) throw new Error('版本尚未关联正式歌曲')
+      if (!signal.aborted) openMediaVersion(version.parentId, version.id)
+    }).catch(reason => {
+      if (signal.aborted) return
+      setSongLoading(false)
+      setSongError(reason instanceof ApiError && reason.status === 404 ? '此文件还没有正式歌曲资料' : problem(reason, '版本读取失败'))
+    })
+    return () => request.abort()
+  }, [mediaId, mediaAttempt])
+
+  useEffect(() => {
+    const songs = visibleList?.items
+    if (!songs?.length) return
+    const request = new AbortController()
+    async function readCounts() {
+      for (let offset = 0; offset < songs!.length && !request.signal.aborted; offset += 5) {
+        const updates = await Promise.all(songs!.slice(offset, offset + 5).map(async item => {
+          const [details, differences] = await Promise.allSettled([
+            formalLibrary.detail(item.id, 0, request.signal),
+            formalLibrary.differences(item.id, request.signal),
+          ])
+          return { id: item.id, details, differences }
+        }))
+        if (request.signal.aborted) return
+        setVersionCounts(previous => ({ ...previous, ...Object.fromEntries(updates.flatMap(({ id, details }) =>
+          details.status === 'fulfilled' ? [[id, details.value.childrenPage?.totalElements ?? details.value.children.length]] : [])) }))
+        setDifferenceCounts(previous => ({ ...previous, ...Object.fromEntries(updates.flatMap(({ id, differences }) =>
+          differences.status === 'fulfilled' ? [[id, differences.value.items.length]] : [])) }))
+      }
+    }
+    void readCounts()
+    return () => request.abort()
+  }, [visibleList])
   function closeVersions() {
     if (write.current) return
     songRead.current?.abort()
@@ -285,7 +330,7 @@ export function FormalSongsView({ searchParams }: { searchParams?: string }) {
     setDetailError('')
     try {
       const result = await detailsApi.load(document.id, request.signal)
-      if (!request.signal.aborted) setPlaying(result.song)
+      if (!request.signal.aborted) play(toPlayerSong(result.song))
     } catch (reason) { if (!request.signal.aborted) setDetailError(problem(reason, '媒体读取失败')) }
   }
 
@@ -432,6 +477,16 @@ export function FormalSongsView({ searchParams }: { searchParams?: string }) {
   }
   const currentLocation = operation?.location
   const latestLocation = currentLocation?.source_id ? `${findSource(currentLocation.source_id)} / ${currentLocation.relative_path}` : '位置已解绑'
+  function openFileDetails(id: string) {
+    const params = new URLSearchParams(currentQuery)
+    params.set('lens', mediaId ? params.get('lens') ?? 'songs' : 'formal')
+    params.set('detailSongId', id)
+    params.delete('detailTab')
+    params.delete('reviewSongId')
+    closeVersions()
+    void navigate({ pathname: '/library/songs', search: params.toString(), hash: location.hash })
+  }
+
   const mediaOperationFeedback = {
     busy,
     error: operationError,
@@ -439,15 +494,31 @@ export function FormalSongsView({ searchParams }: { searchParams?: string }) {
     latestLocation: operation?.reloaded ? latestLocation : undefined,
   }
 
+  const forms = <>
+    {mediaId && <div className="flex flex-wrap items-center gap-2">
+      {detail && <Button variant="outline" size="sm" onClick={() => void inspect(detail.document)} disabled={differenceId === detail.document.id}>查看资料差异</Button>}
+      {detail && <Button variant="ghost" size="sm" onClick={() => setEditing(detail.document)}>订正正式资料</Button>}
+    </div>}
+    {mediaId && <ErrorAlert message={actionError} />}
+      {(selectedSong || mediaId) && <Versions inline={!!mediaId} detail={detail} variant={variant} selectedVariant={selectedVariant} songLoading={songLoading} variantLoading={variantLoading}
+        error={detailError} songError={songError} variantError={variantError} busy={busy}
+        findSource={findSource}
+        onClose={closeVersions} onSongPage={nextPage => void openSong(selectedSong, nextPage)} onVariant={(id, nextPage) => void openVariant(id, nextPage)}
+        onRetrySong={() => { if (selectedSong) void openSong(selectedSong, songPage, true); else setMediaAttempt(value => value + 1) }} onRetryVariant={() => void openVariant(selectedVariant, variantPage, true)}
+        onNew={() => { setOperationError(''); setOperation({ action: 'create' }) }} onEdit={setEditing} onPlay={document => void preview(document)}
+        onOpenFile={openFileDetails} activeMediaId={mediaId} onAction={begin} />}
+      {editing && <FormalMetadataEditor key={editing.id} document={editing} onClose={() => setEditing(null)} onReloaded={onReloaded} onSaved={onSaved} />}
+      {difference && <FormalMetadataDifferences document={items.find(item => item.id === difference.document.id) ?? difference.document} items={difference.items}
+        onClose={() => setDifference(null)} onEdit={() => { setEditing(items.find(item => item.id === difference.document.id) ?? difference.document); setDifference(null) }} />}
+      {operation?.action === 'bind' && <BindFile sources={sources} location={operation.location} {...mediaOperationFeedback} onClose={() => setOperation(null)} onSave={saveBinding} />}
+      {operation?.action === 'move' && <MoveFile {...mediaOperationFeedback} onClose={() => setOperation(null)} onSave={move} />}
+      {operation?.action === 'replace' && <ConfirmMediaReplacement {...mediaOperationFeedback} onClose={() => setOperation(null)} onSave={replace} />}
+      {operation?.action === 'create' && <NewVersion draft={versionDraft} onChange={setVersionDraft} busy={busy} error={operationError} onClose={() => setOperation(null)} onSave={create} />}
+  </>
+  if (mediaId) return forms
+
   return (
     <AdminPage aria-label="歌曲与版本" className="gap-3 sm:gap-4">
-      <SongPageHeader context={
-        <Button asChild variant="outline" className="sv-song-header-secondary sv-song-header-secondary--labeled">
-          <Link replace to={target('songs', page, querySource)}><ArrowLeft aria-hidden="true" />返回歌曲</Link>
-        </Button>
-      }>
-        <Button type="button" size="icon" variant="outline" className="sv-song-header-secondary" aria-label="刷新歌曲资料" title="刷新歌曲资料" disabled={loading} onClick={refreshList}><RefreshCw aria-hidden="true" /></Button>
-      </SongPageHeader>
       {countsError && <div className="grid justify-items-start gap-2"><ErrorAlert message={countsError} /><Button variant="outline" size="sm" onClick={() => setCountsAttempt(value => value + 1)}>重试全库统计</Button></div>}
       {notice && <p className="text-sm text-primary" role="status">{notice}</p>}
       <div className="grid min-w-0 gap-1.5" aria-label="正式歌曲列表" aria-busy={loading}>
@@ -469,22 +540,34 @@ export function FormalSongsView({ searchParams }: { searchParams?: string }) {
         <ErrorAlert message={actionError} />
         {error && <Button variant="outline" size="sm" className="justify-self-start" onClick={refreshList}>重试读取歌曲列表</Button>}
         {sourceError && <Button variant="outline" size="sm" className="justify-self-start" onClick={() => setSourceAttempt(value => value + 1)}>重试媒体来源</Button>}
-        <DataToolbar className="flex-nowrap gap-x-2">
+        <DataToolbar className="gap-x-2">
           <h2 className="sr-only">搜索结果</h2>
           <p className="text-xs text-muted-foreground" role="status">{loading ? '正在读取…' : `共 ${total} 首`}</p>
           <p className="text-xs text-muted-foreground" aria-live="polite">全库 {counts.SONG ?? '—'} 首歌曲 · {counts.VARIANT ?? '—'} 个版本 · {counts.MEDIA ?? '—'} 个媒体文件</p>
+          <Button type="button" size="sm" variant="ghost" className="ml-auto" aria-label="刷新歌曲资料" disabled={loading} onClick={refreshList}><RefreshCw aria-hidden="true" />刷新</Button>
         </DataToolbar>
         <DataPanel loading={loading && !items.length} loadingLabel="正在读取歌曲资料"
           empty={!items.length && !error && <><p>还没有符合条件的歌曲资料</p><Button variant="outline" asChild><Link to="/library/media">添加媒体来源或导入资料包</Link></Button></>}
           pagination={total > 0 && <PageControls page={page} total={total} loading={loading} onPage={next => searchCatalog(next)} />}>
           {!!items.length && <WorkbenchTable label="歌曲与版本" className="sv-table--two-column" stacked
-            tableLayout="fixed" dataSource={items} rowKey="id" columns={[
+            tableLayout="fixed" dataSource={items} rowKey="id"
+            expandable={{ showExpandColumn: false, expandedRowKeys: expandedId ? [expandedId] : [],
+              expandedRowClassName: () => 'sv-formal-expanded',
+              expandedRowRender: item => <VersionPreview key={item.id} songId={item.id}
+                onDetails={openFileDetails}
+                onManage={id => void openSong(item.id, 0, false, id)} /> }}
+            columns={[
               { key: 'song', title: '歌曲 / 演唱者', render: (_, item) => (
                 <div className="flex items-center gap-2">
                   <Artwork cover={item.fields.cover} className="size-9 sm:size-10" />
                   <div className="grid min-w-0">
                     <button type="button" className="rounded-sm text-left text-[15px] font-semibold wrap-anywhere hover:text-primary max-md:min-h-11 sm:text-base" onClick={() => void openSong(item.id)}>{formalTitle(item)}</button>
                     <p className="text-xs text-muted-foreground wrap-anywhere">{formalArtists(item)}</p>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button className="sv-formal-version-button" type="button" aria-label={`展开 ${formalTitle(item)} 的版本`} aria-expanded={expandedId === item.id}
+                        onClick={() => setExpandedId(expandedId === item.id ? '' : item.id)}><ChevronDown aria-hidden="true" />{versionCounts[item.id] === undefined ? '版本' : versionCounts[item.id] + ' 个版本'}</button>
+                      {!!differenceCounts[item.id] && <button type="button" className="sv-formal-difference" onClick={() => void inspect(item)}>差异 {differenceCounts[item.id]}</button>}
+                    </div>
                     <StatusDot className="md:hidden" tone={differenceCounts[item.id] ? 'warning' : 'success'}>{differenceCounts[item.id] ? `${differenceCounts[item.id]} 项待核对` : '资料已保存'}</StatusDot>
                   </div>
                 </div>
@@ -493,7 +576,7 @@ export function FormalSongsView({ searchParams }: { searchParams?: string }) {
               { key: 'status', title: '状态', width: '15%', className: 'sv-table-desktop-cell', render: (_, item) => (
                 <StatusDot tone={differenceCounts[item.id] ? 'warning' : 'success'}>{differenceCounts[item.id] ? `${differenceCounts[item.id]} 项待核对` : '资料已保存'}</StatusDot>
               ) },
-              { key: 'actions', title: '操作', width: 268, align: 'right', render: (_, item) => (
+              { key: 'actions', title: '操作', width: 230, align: 'right', render: (_, item) => (
                 <div className="flex flex-wrap items-center justify-end">
                   <Button size="sm" className="max-md:size-11 max-md:px-0" variant="ghost" aria-label="查看版本与文件" title="查看版本与文件" onClick={() => void openSong(item.id)}><Layers aria-hidden="true" /><span className="hidden md:inline">查看版本与文件</span></Button>
                   <Button size="sm" className="max-md:size-11 max-md:px-0" variant="ghost" aria-label="查看差异" title="查看差异" disabled={differenceId === item.id} onClick={() => void inspect(item)}><ListChecks className="md:hidden" aria-hidden="true" /><span className="hidden md:inline">查看差异</span></Button>
@@ -505,20 +588,78 @@ export function FormalSongsView({ searchParams }: { searchParams?: string }) {
             ]} />}
         </DataPanel>
       </div>
-      {selectedSong && <Versions detail={detail} variant={variant} selectedVariant={selectedVariant} songLoading={songLoading} variantLoading={variantLoading}
-        error={detailError} songError={songError} variantError={variantError} busy={busy}
-        findSource={findSource}
-        onClose={closeVersions} onSongPage={nextPage => void openSong(selectedSong, nextPage)} onVariant={(id, nextPage) => void openVariant(id, nextPage)}
-        onRetrySong={() => void openSong(selectedSong, songPage, true)} onRetryVariant={() => void openVariant(selectedVariant, variantPage, true)}
-        onNew={() => { setOperationError(''); setOperation({ action: 'create' }) }} onEdit={setEditing} onPlay={document => void preview(document)} onAction={begin} />}
-      {editing && <FormalMetadataEditor key={editing.id} document={editing} onClose={() => setEditing(null)} onReloaded={onReloaded} onSaved={onSaved} />}
-      {difference && <FormalMetadataDifferences document={items.find(item => item.id === difference.document.id) ?? difference.document} items={difference.items}
-        onClose={() => setDifference(null)} onEdit={() => { setEditing(items.find(item => item.id === difference.document.id) ?? difference.document); setDifference(null) }} />}
-      {operation?.action === 'bind' && <BindFile sources={sources} location={operation.location} {...mediaOperationFeedback} onClose={() => setOperation(null)} onSave={saveBinding} />}
-      {operation?.action === 'move' && <MoveFile {...mediaOperationFeedback} onClose={() => setOperation(null)} onSave={move} />}
-      {operation?.action === 'replace' && <ConfirmMediaReplacement {...mediaOperationFeedback} onClose={() => setOperation(null)} onSave={replace} />}
-      {operation?.action === 'create' && <NewVersion draft={versionDraft} onChange={setVersionDraft} busy={busy} error={operationError} onClose={() => setOperation(null)} onSave={create} />}
-      {playing && <Suspense fallback={<p role="status" className="text-sm text-muted-foreground">正在打开播放器…</p>}><Player song={{ ...playing, title: songTitle(playing) }} sound={sound} onClose={() => setPlaying(null)} /></Suspense>}
+      {forms}
     </AdminPage>
   )
+}
+
+function VersionPreview({ songId, onDetails, onManage }: { songId: string; onDetails: (mediaId: string) => void; onManage: (id: string) => void }) {
+  const [detail, setDetail] = useState<FormalDetail>()
+  const [page, setPage] = useState(0)
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
+  const [busy, setBusy] = useState('')
+  const preview = useRef<AbortController>(null)
+  const { play } = useAdminPlayer()
+
+  useEffect(() => {
+    const request = new AbortController()
+    setDetail(undefined)
+    setError('')
+    void formalLibrary.detail(songId, page, request.signal).then(value => {
+      if (!request.signal.aborted) setDetail(value)
+    }, reason => { if (!request.signal.aborted) setError(problem(reason, '版本读取失败')) })
+    return () => request.abort()
+  }, [songId, page, attempt])
+  useEffect(() => () => preview.current?.abort(), [])
+
+  async function openMedia(variantId: string, action: 'play' | 'details') {
+    preview.current?.abort()
+    const request = new AbortController()
+    preview.current = request
+    const { signal } = request
+    setBusy(variantId)
+    setError('')
+    try {
+      for (let page = 0; ; page++) {
+        const version = await formalLibrary.detail(variantId, page, signal)
+        const file = version.locations?.find(item => item.state === 'PRESENT')
+        if (file) {
+          if (signal.aborted) return
+          if (action === 'details') onDetails(file.media_id)
+          else {
+            const { song } = await detailsApi.load(file.media_id, signal)
+            if (!signal.aborted) play(toPlayerSong(song))
+          }
+          return
+        }
+        const pagination = version.childrenPage
+        if (!pagination || (page + 1) * pagination.size >= pagination.totalElements) break
+      }
+      if (!signal.aborted) setError('此版本暂无可播放的媒体文件')
+    } catch (reason) {
+      if (!signal.aborted) setError(problem(reason, '媒体读取失败'))
+    } finally {
+      if (!signal.aborted) setBusy('')
+      if (preview.current === request) preview.current = null
+    }
+  }
+
+  const versions = detail?.children.filter(item => item.type === 'VARIANT') ?? []
+  return <div className="grid min-w-0 gap-2 rounded-lg bg-muted p-3">
+    <ErrorAlert message={error} />
+    {!detail && (error ? <Button type="button" size="sm" variant="outline" className="justify-self-start" onClick={() => setAttempt(value => value + 1)}>重试</Button>
+      : <p role="status" className="text-sm text-muted-foreground">正在读取版本…</p>)}
+    {detail && !versions.length && <p className="text-sm text-muted-foreground">暂无媒体版本</p>}
+    {versions.map(version =>
+      <div key={version.id} className="flex min-w-0 flex-wrap items-center gap-1 border-b border-border pb-1 last:border-0">
+        <strong className="mr-auto min-w-0 text-sm wrap-anywhere">{versionLabel(version)}</strong>
+        <Button type="button" variant="ghost" size="sm" disabled={!!busy} onClick={() => void openMedia(version.id, 'details')}>单曲详情</Button>
+        <Button type="button" variant="ghost" size="sm" disabled={!!busy} onClick={() => void openMedia(version.id, 'play')}><Play aria-hidden="true" />试听</Button>
+        <Button type="button" variant="outline" size="sm" onClick={() => onManage(version.id)}>管理文件</Button>
+      </div>
+    )}
+    {!!detail?.childrenPage?.totalElements && detail.childrenPage.totalElements > 20 &&
+      <PageControls label="展开版本分页" total={detail.childrenPage.totalElements} page={page + 1} onPage={value => setPage(value - 1)} />}
+  </div>
 }

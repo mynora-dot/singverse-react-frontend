@@ -16,7 +16,7 @@ import { PreviewDialog, ReviewDialog, TagEditor, TaskHeading, TaskHistory, TaskR
 
 type Tab = 'start' | 'history' | 'tags'
 const tabs: { id: Tab; label: string }[] = [
-  { id: 'start', label: '开始分类' }, { id: 'history', label: '分类记录' }, { id: 'tags', label: '分类词表' },
+  { id: 'start', label: '开始分类' }, { id: 'history', label: '分类记录与审核' }, { id: 'tags', label: '分类词表与电视封面' },
 ]
 const initialResults = { id: '', page: 1, filter: '' }
 const staleReviewMessages = ['分类已变化，请刷新后审核', '当前条目不是待审核状态', '该维度已锁定，请在人工编辑中解锁后审核']
@@ -401,8 +401,8 @@ export function ClassificationView() {
 
   return (
     <AdminPage aria-label="歌曲分类">
-      <PageActions title="歌曲分类" className="border-b border-border" context={<nav className="flex min-w-0 flex-wrap gap-x-3 sm:gap-x-4" aria-label="歌曲分类分区">
-        {tabs.map(entry => <Button key={entry.id} variant="ghost" size="sm" className="rounded-none border-b-2 border-transparent px-1 aria-current:border-primary aria-current:text-primary"
+      <PageActions title="歌曲分类" className="border-b border-border" context={<nav className="flex min-w-0 flex-wrap gap-1 rounded-lg bg-muted p-1" aria-label="歌曲分类分区">
+        {tabs.map(entry => <Button key={entry.id} variant="ghost" size="sm" className="h-8 px-2 aria-current:bg-card aria-current:text-primary"
           aria-current={tab === entry.id ? 'page' : undefined} onClick={() => setTab(entry.id)}>{entry.label}</Button>)}
       </nav>}>
         <Button variant="ghost" size="sm" asChild><Link to="/library/songs">返回曲库</Link></Button>

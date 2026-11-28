@@ -1,13 +1,13 @@
-import { ChevronLeft, ChevronRight, CircleAlert, Headphones, Plus, RefreshCw, Trash2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { ChevronLeft, ChevronRight, ArrowUpRight, CircleAlert, Headphones, Heart, Play, Plus, RefreshCw, Sparkles, Trash2 } from 'lucide-react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
+import { useAdminPlayer } from '@/admin/player/admin-player'
 import { useAdminNavigationBlocker } from '@/admin/navigation-blocker'
 import { NumberedPages } from '@/components/admin/numbered-pages'
 import { SongCover } from '@/components/song-cover'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { AdminPage, DataPanel, DataToolbar, SearchToolbar } from '@/components/admin'
-import { PageActions } from '@/components/ui/page-header'
+import { AdminPage, DataToolbar, SearchToolbar } from '@/components/admin'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ApiError } from '@/lib/auth'
 import { requestId } from '@/lib/request-id'
@@ -15,7 +15,10 @@ import { cn } from '@/lib/utils'
 import { maxPlaylistSongs, playlistPageSize, playlists, type Draft, type Generation, type Model, type Playlist, type PlaylistFields, type SavePlaylist, type Song } from './api'
 import { PlaylistEditor, SongMetadata } from './playlist-editor'
 import { fieldClass, problem } from './presentation'
+import { FavoritesView } from '../favorites/favorites-view'
+import { PlaylistCollage } from './playlist-collage'
 import { PlaylistSongPicker } from './song-picker'
+import './collections.css'
 
 interface EditorSession {
   id?: string
@@ -65,12 +68,13 @@ function newEditor(item?: Playlist): EditorSession {
   }
 }
 
-function PlaylistCover({ item }: { item: Playlist }) {
+function PlaylistCover({ item, songs }: { item: Playlist; songs?: Song[] }) {
   const [failed, setFailed] = useState('')
   const path = item.coverPath?.startsWith('/api/v1/') ? item.coverPath : ''
   const url = path ? `${path}${path.includes('?') ? '&' : '?'}v=${encodeURIComponent(item.coverVersion ?? '')}` : ''
+  if (songs?.length) return <PlaylistCollage songs={songs} />
   return (
-    <div className="grid aspect-square w-full place-items-center overflow-hidden rounded-lg bg-muted">
+    <div className="sv-playlist-collage">
       {url && url !== failed
         ? <img src={url} alt="" className="size-full object-cover" loading="lazy" decoding="async" onError={() => setFailed(url)} />
         : <span role="img" aria-label="暂无歌单封面" className="grid size-2/5 place-items-center rounded-full bg-secondary text-muted-foreground"><Headphones className="size-1/2" aria-hidden="true" /></span>}
@@ -81,6 +85,11 @@ function PlaylistCover({ item }: { item: Playlist }) {
 export function PlaylistsView({ searchParams = '' }: { searchParams?: string }) {
   const location = useLocation()
   const navigate = useNavigate()
+  const { playQueue } = useAdminPlayer()
+  const overview = new URLSearchParams(searchParams).get('tab') !== 'playlists'
+  const [favoriteCount, setFavoriteCount] = useState<number>()
+  const [cardSongs, setCardSongs] = useState<Record<string, Song[]>>({})
+  const [startWithAi, setStartWithAi] = useState(false)
   const [items, setItems] = useState<Playlist[]>([])
   const [total, setTotal] = useState(0)
   const [query, setQuery] = useState('')
@@ -104,7 +113,7 @@ export function PlaylistsView({ searchParams = '' }: { searchParams?: string }) 
   const [generating, setGenerating] = useState(false)
   const [discarding, setDiscarding] = useState<'page' | 'editor' | null>(null)
   const mounted = useRef(false)
-  const handledInitialCreate = useRef(false)
+  const handledEntry = useRef('')
   const processing = useRef(false)
   const listRequest = useRef<AbortController | null>(null)
   const discardResolver = useRef<((agreed: boolean) => void) | null>(null)
@@ -126,7 +135,8 @@ export function PlaylistsView({ searchParams = '' }: { searchParams?: string }) 
   }
 
   useAdminNavigationBlocker(dirty || blocked ? next => {
-    if (next.path === location.pathname) return true
+    const params = new URLSearchParams(next.search)
+    if (next.path === location.pathname && !params.has('create') && !params.has('playlist')) return true
     if (processing.current) {
       const message = '正在处理歌单，请稍候再离开。'
       if (editor) setEditorError(message)
@@ -158,20 +168,39 @@ export function PlaylistsView({ searchParams = '' }: { searchParams?: string }) 
     }
   }, [])
 
+  const openBookmarkedPlaylist = useEffectEvent((id: string) => { void loadPlaylist(id, false) })
   useEffect(() => {
-    if (handledInitialCreate.current) return
-    handledInitialCreate.current = true
     const params = new URLSearchParams(searchParams)
     const create = params.getAll('create')
-    if (create.length !== 1 || create[0] !== '1') return
+    const detail = params.getAll('playlist')
+    if (handledEntry.current === location.key || (create.length !== 1 || create[0] !== '1') && detail.length !== 1) return
+    handledEntry.current = location.key
     opener.current = createButton.current
-    setEditor(newEditor())
-    setEditorError('')
-    setProposal(null)
-    setUndo(null)
+    if (create.length === 1 && create[0] === '1') showEditor(undefined, params.get('mode') === 'ai')
+    else if (detail[0]) openBookmarkedPlaylist(detail[0])
     params.delete('create')
-    void navigate({ search: params.size ? `?${params}` : '', hash: location.hash }, { replace: true })
-  }, [location.hash, navigate, searchParams])
+    params.delete('mode')
+    params.delete('playlist')
+    void navigate({ search: params.size ? '?' + params.toString() : '', hash: location.hash }, { replace: true })
+  }, [location.hash, location.key, navigate, searchParams])
+
+  useEffect(() => {
+    const request = new AbortController()
+    const { signal } = request
+    const withSongs = items.filter(item => item.count)
+    async function loadCovers() {
+      for (let offset = 0; offset < withSongs.length && !signal.aborted; offset += 2) {
+        const results = await Promise.allSettled(withSongs.slice(offset, offset + 2).map(async item => {
+          const detail = await playlists.get(item.id, signal)
+          return [item.id + ':' + item.revision, detail.songs.slice(0, 4)] as const
+        }))
+        if (!signal.aborted) setCardSongs(previous => ({ ...previous,
+          ...Object.fromEntries(results.flatMap(item => item.status === 'fulfilled' ? [item.value] : [])) }))
+      }
+    }
+    void loadCovers()
+    return () => request.abort()
+  }, [items])
 
   useEffect(() => {
     const request = new AbortController()
@@ -214,7 +243,8 @@ export function PlaylistsView({ searchParams = '' }: { searchParams?: string }) 
     resolve?.(confirmed)
   }
 
-  function showEditor(item?: Playlist) {
+  function showEditor(item?: Playlist, ai = false) {
+    setStartWithAi(ai)
     setEditor(newEditor(item))
     setEditorError('')
     setProposal(null)
@@ -226,13 +256,13 @@ export function PlaylistsView({ searchParams = '' }: { searchParams?: string }) 
     setActionError('')
   }
 
-  async function loadPlaylist(item: Playlist, editing: boolean) {
+  async function loadPlaylist(id: string, editing: boolean) {
     if (processing.current) return
     processing.current = true
     setBusy(true)
     setActionError('')
     try {
-      const result = await playlists.get(item.id)
+      const result = await playlists.get(id)
       if (!mounted.current) return
       setActionError('')
       if (editing) {
@@ -417,8 +447,7 @@ export function PlaylistsView({ searchParams = '' }: { searchParams?: string }) 
   }
 
   return (
-    <AdminPage aria-label="歌单">
-      <PageActions title="歌单" />
+    <AdminPage aria-label="歌单与收藏">
       {readError && <Alert variant="destructive">
         <CircleAlert aria-hidden="true" />
         <AlertTitle>{readError}</AlertTitle>
@@ -441,20 +470,21 @@ export function PlaylistsView({ searchParams = '' }: { searchParams?: string }) 
         </>}>
           <p role="status" className="text-sm text-muted-foreground">{loading ? '正在刷新歌单…' : `共 ${total} 张歌单`}</p>
         </DataToolbar>
-        {loading && !items.length ? <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4" role="status" aria-label="正在读取歌单">
-          {Array.from({ length: 4 }, (_, index) => <div key={index} className="grid gap-2 rounded-[0.625rem] border border-border bg-card p-2.5">
-            <span className="aspect-square w-full rounded-md bg-muted motion-safe:animate-pulse" /><span className="h-3 w-3/5 rounded bg-muted motion-safe:animate-pulse" />
-          </div>)}
-      </div> : !items.length && !readError ? <DataPanel empty={<>
-        <Headphones className="size-10 text-muted-foreground" aria-hidden="true" /><h2 className="text-lg font-semibold">{filter.q ? '没有找到歌单' : '暂无歌单'}</h2>
-        <Button variant="outline" disabled={busy} onClick={event => { opener.current = event.currentTarget; showEditor() }}>创建第一张歌单</Button>
-      </>} /> : items.length > 0 && (
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4">
+        {filter.q && !items.length && !loading && !readError && <p className="text-sm text-muted-foreground">没有找到符合条件的歌单</p>}
+        <div className="sv-collection-grid" aria-busy={loading}>
+          {overview && <Link to="/library/favorites" className="sv-collection-favorites">
+            <div className="flex items-center justify-between gap-2">
+              <span className="sv-collection-heart"><Heart aria-hidden="true" /></span>
+              <ArrowUpRight className="text-muted-foreground" aria-hidden="true" />
+            </div>
+            <div><h2>家庭红心收藏</h2><p>{favoriteCount === undefined ? '电视与手机同步' : favoriteCount + ' 首 · 电视与手机同步'}</p></div>
+          </Link>}
+          {loading && !items.length && Array.from({ length: overview ? 2 : 3 }, (_, index) => <div key={index} className="sv-playlist-collage motion-safe:animate-pulse" />)}
           {items.map(item => (
             <article key={item.id} className="grid min-w-0 overflow-hidden rounded-[0.625rem] border border-border bg-card">
               <button type="button" className="grid min-w-0 gap-2 rounded-lg p-2.5 text-left hover:bg-muted/60" aria-label={`查看歌单 ${item.name}`}
-                disabled={busy} onClick={event => { opener.current = event.currentTarget; void loadPlaylist(item, false) }}>
-                <PlaylistCover item={item} />
+                disabled={busy} onClick={event => { opener.current = event.currentTarget; void loadPlaylist(item.id, false) }}>
+                <PlaylistCover item={item} songs={cardSongs[item.id + ':' + item.revision]} />
                 <div className="grid min-w-0 gap-0.5">
                   <h2 className="truncate text-[15px] font-semibold sm:text-base" title={item.name}>{item.name}</h2>
                   <p className="text-sm text-muted-foreground">{item.count} 首可用歌曲{item.missingCount ? ` · ${item.missingCount} 首已移除` : ''}</p>
@@ -462,13 +492,15 @@ export function PlaylistsView({ searchParams = '' }: { searchParams?: string }) 
                 </div>
               </button>
               <div className="flex flex-wrap items-center justify-between gap-1 border-t border-border px-2 py-1">
-                <Button variant="ghost" size="sm" className="px-1.5 sm:px-2.5" disabled={busy} onClick={event => { opener.current = event.currentTarget; void loadPlaylist(item, true) }}>编辑歌单</Button>
+                <Button variant="ghost" size="sm" className="px-1.5 sm:px-2.5" disabled={busy} onClick={event => { opener.current = event.currentTarget; void loadPlaylist(item.id, true) }}>编辑歌单</Button>
                 <Button variant="ghost" size="sm" className="px-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive sm:px-2.5" disabled={busy} onClick={event => { opener.current = event.currentTarget; setRemoving(item); setRemoveError(''); setRemoveConflict(false) }}><Trash2 className="hidden sm:inline" aria-hidden="true" />删除</Button>
               </div>
             </article>
           ))}
+          <button type="button" disabled={busy} className="sv-collection-create" onClick={event => { opener.current = event.currentTarget; showEditor(undefined, true) }}>
+            <Sparkles aria-hidden="true" />AI 灵感创建歌单
+          </button>
         </div>
-      )}
       {total > 0 && (
         <nav className="flex flex-wrap items-center justify-end gap-2 text-sm text-muted-foreground" aria-label="歌单分页">
           <span>共 {total} 张</span>
@@ -479,6 +511,7 @@ export function PlaylistsView({ searchParams = '' }: { searchParams?: string }) 
       )}
 
       </div>
+      {overview && <FavoritesView embedded onCount={setFavoriteCount} />}
 
       {detail && (
         <Dialog open onOpenChange={open => { if (!open && !busy) closeDetail() }}>
@@ -487,7 +520,12 @@ export function PlaylistsView({ searchParams = '' }: { searchParams?: string }) 
               <DialogTitle>{detail.name}</DialogTitle>
               <DialogDescription className="wrap-anywhere whitespace-pre-wrap">{detail.description || '歌单详情'}</DialogDescription>
             </DialogHeader>}
-            footer={<><Button variant="outline" disabled={busy} onClick={closeDetail}>关闭</Button><Button disabled={busy} onClick={() => void loadPlaylist(detail, true)}>编辑歌单</Button></>}>
+            footer={<>
+              <Button type="button" variant="secondary" disabled={!detail.songs?.length} onClick={() => {
+                playQueue(detail.songs.map(song => ({ id: song.id, title: song.title, artist: song.artists.join(' / '), relativePath: song.relativePath })))
+                closeDetail()
+              }}><Play aria-hidden="true" />播放歌单</Button>
+              <Button variant="outline" disabled={busy} onClick={closeDetail}>关闭</Button><Button disabled={busy} onClick={() => void loadPlaylist(detail.id, true)}>编辑歌单</Button></>}>
             <p className="text-sm text-muted-foreground">{detail.count} 首可用歌曲{detail.missingCount ? ` · ${detail.missingCount} 首歌曲已移除` : ''}</p>
             {actionError && <Alert variant="destructive"><CircleAlert aria-hidden="true" /><AlertTitle>{actionError}</AlertTitle></Alert>}
             {detail.songs.length > 0 ? (
@@ -509,7 +547,7 @@ export function PlaylistsView({ searchParams = '' }: { searchParams?: string }) 
       )}
 
       {editor && <PlaylistEditor
-        editing={!!editor.id} form={editor.form} songs={editor.songs} generation={generation} models={models} modelError={modelError} proposal={proposal} busy={busy} generating={generating}
+        editing={!!editor.id} startWithAi={startWithAi} form={editor.form} songs={editor.songs} generation={generation} models={models} modelError={modelError} proposal={proposal} busy={busy} generating={generating}
         dirty={dirty} error={editorError} undoLabel={undo?.label ?? ''} restoreFocus={restoreFocus} savedChanges={editor.savedChanges}
         reload={editor.stale ? () => void reloadEditor() : undefined}
         onClose={() => void closeEditor()} onSave={() => void save()} onForm={updateForm}

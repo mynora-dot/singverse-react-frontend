@@ -13,7 +13,7 @@ export const recognitionLabels = {
 }
 
 const dimensions = ['LANGUAGE', 'GENRE', 'DECADE', 'MOOD', 'SCENE', 'CUSTOM', 'OTHER'] as const
-const field = 'min-h-11 w-full min-w-0 rounded-md border border-border bg-card px-3 text-base sm:text-sm'
+const field = 'sv-field w-full text-base sm:text-sm'
 
 interface Choices<T> {
   values: T[]
@@ -47,7 +47,7 @@ export function SongLibraryFilters({ children, sources, labels, tags, sourceId, 
 
   const count = Number(!!sourceId) + Number(status !== 'ALL') + selectedTags.length + Number(unclassified)
   const sourceNeedle = sourceQuery.trim().toLowerCase()
-  const matchingSources = sources.values.filter(source => labels[source.id].toLowerCase().includes(sourceNeedle))
+  const matchingSources = sources.values.filter(source => (labels[source.id] ?? source.name).toLowerCase().includes(sourceNeedle))
   const tagNeedle = tagQuery.trim().toLowerCase()
   const activeTags = tags.values.filter(tag => tag.active)
   const matchingTags = activeTags.filter(tag => [tag.name, ...(tag.aliases ?? [])].some(text => text.toLowerCase().includes(tagNeedle)))
@@ -79,7 +79,7 @@ export function SongLibraryFilters({ children, sources, labels, tags, sourceId, 
   }}>
     {children(
       <Button ref={trigger} type="button" variant="ghost" size="sm" className="sv-song-filter-trigger"
-        aria-label={count ? `来源与分类筛选 · 已选 ${count} 项` : '来源与分类筛选'} aria-expanded={open} aria-controls={id}
+        aria-label={count ? `来源与标签筛选 · 已选 ${count} 项` : '来源与标签筛选'} aria-expanded={open} aria-controls={id}
         onClick={() => open ? close() : setOpen(true)}>
         <SlidersHorizontal aria-hidden="true" />
         筛选
@@ -88,7 +88,7 @@ export function SongLibraryFilters({ children, sources, labels, tags, sourceId, 
     )}
     <div className="sv-song-filter-disclosure" data-open={open}>
       <div className="min-h-0 overflow-hidden" inert={!open} aria-hidden={!open}>
-        <section id={id} aria-label="来源与分类筛选" className="sv-song-filter-panel">
+        <section id={id} aria-label="来源与标签筛选" className="sv-song-filter-panel">
           <div className="sv-song-filter-fields">
             <label className="grid min-w-0 gap-1 text-sm font-medium">歌曲来源
               <select ref={source} className={cn(field, 'font-normal')} value={sourceId} onChange={event => {

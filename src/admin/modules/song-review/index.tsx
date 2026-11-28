@@ -1,5 +1,5 @@
 import { ArrowUpRight, X } from 'lucide-react'
-import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -32,7 +32,8 @@ type ReviewProps = {
   batchId?: string
   itemId?: string
   autoSelectThreshold?: number
-  presentation?: 'dialog' | 'drawer'
+  presentation?: 'dialog' | 'drawer' | 'inline'
+  leaveRef?: RefObject<(() => Promise<boolean>) | null>
   onClose: () => void
   onApplied: (song: MediaSong) => void
 }
@@ -85,9 +86,10 @@ export function SongReviewDialog(props: ReviewProps) {
   return <SongReview key={props.itemId ?? props.songId} {...props} />
 }
 
-function SongReview({ songId, initialCandidates, batchId, itemId, autoSelectThreshold, presentation = 'dialog', onClose, onApplied }: ReviewProps) {
+function SongReview({ songId, initialCandidates, batchId, itemId, autoSelectThreshold, presentation = 'dialog', leaveRef, onClose, onApplied }: ReviewProps) {
   const state = useSongReview(songId, initialCandidates, autoSelectThreshold)
   const { context, draft, result } = state
+  const inline = presentation === 'inline'
   const [panel, setPanel] = useState<'compare' | 'candidates'>('candidates')
   const [edit, setEdit] = useState<InlineEdit | null>(null)
   const [coverOpen, setCoverOpen] = useState(false)
@@ -142,16 +144,28 @@ function SongReview({ songId, initialCandidates, batchId, itemId, autoSelectThre
     setZoom(null)
   }
 
-  async function close() {
-    if (busy || disposalNeeded && !await discard('关闭将放弃当前审核草稿。')) return
+  async function canClose() {
+    if (busy || uploading || disposalNeeded && !await discard('关闭将放弃当前审核草稿。')) return false
     acceptedLeave.current = true
-    onClose()
+    return true
+  }
+
+  useLayoutEffect(() => {
+    if (!leaveRef) return
+    leaveRef.current = canClose
+    return () => { leaveRef.current = null }
+  })
+
+  async function close() {
+    if (await canClose()) onClose()
   }
 
   async function openSettings() {
     if (busy || disposalNeeded && !await discard('前往设置会离开当前审核并放弃草稿。')) return
     acceptedLeave.current = true
-    const returnTo = location.pathname + location.search + location.hash
+    const params = new URLSearchParams(location.search)
+    if (inline) params.set('detailTab', 'review')
+    const returnTo = location.pathname + (params.size ? '?' + params : '') + location.hash
     void navigate('/system/music-platforms?' + new URLSearchParams({ returnTo }))
   }
 
@@ -251,32 +265,15 @@ function SongReview({ songId, initialCandidates, batchId, itemId, autoSelectThre
     .map(field => reviewFieldName(field, draft.values)).join('、') : ''
   const appliedSummary = appliedNames ? `将更新：${appliedNames}` : ''
   const isDrawer = presentation === 'drawer'
-  return (
-    <Dialog open onOpenChange={open => { if (!open) void close() }}>
-      <DialogContent scrollBody={result ? undefined : false} showCloseButton={false}
-        onOpenAutoFocus={event => {
-          if (!dialogTitle.current) return
-          event.preventDefault()
-          dialogTitle.current.focus({ preventScroll: true })
-        }}
-        onPointerDownOutside={event => event.preventDefault()} onEscapeKeyDown={event => {
-          if (busy) { event.preventDefault(); return }
-          if (edit) { event.preventDefault(); setEdit(null); focusField(edit.field); return }
-          if (zoom) { event.preventDefault(); closeZoom(); return }
-          const details = document.activeElement?.closest<HTMLDetailsElement>('details[data-review-disclosure][open]')
-          if (details) { event.preventDefault(); details.open = false; details.querySelector('summary')?.focus(); return }
-          if (coverOpen) { event.preventDefault(); setCoverOpen(false); document.getElementById(id + '-cover-toggle')?.focus() }
-        }}
-        className={cn('sv-song-review max-h-[92dvh]', result ? 'max-w-3xl' : isDrawer
-          ? 'top-0 right-0 left-auto h-dvh max-h-dvh w-[min(1000px,100vw)] max-w-none translate-none rounded-none border-0 border-l border-border'
-          : 'sv-song-review--workspace h-[calc(100dvh-1rem)] max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-[85rem] sm:h-[92dvh] sm:max-h-[92dvh] sm:w-[calc(100%-2rem)]')}
-        header={<div className="grid min-w-0 gap-2.5">
+  const header = (<div className="grid min-w-0 gap-2.5">
           <DialogHeader className="relative min-h-8 flex-row items-center justify-between gap-2 pr-0">
-            <DialogTitle ref={dialogTitle} tabIndex={-1} className="shrink-0 text-base font-semibold outline-none sm:text-lg">核对歌曲信息</DialogTitle>
-            <DialogDescription className="sr-only">搜索歌曲候选，核对字段并应用所选变更。</DialogDescription>
+            {inline ? <h3 className="text-sm font-semibold">核对歌曲信息</h3> : <>
+              <DialogTitle ref={dialogTitle} tabIndex={-1} className="shrink-0 text-base font-semibold outline-none sm:text-lg">核对歌曲信息</DialogTitle>
+              <DialogDescription className="sr-only">搜索歌曲候选，核对字段并应用所选变更。</DialogDescription>
+            </>}
             <div className="flex min-w-0 items-center gap-2">
               {context && draft && !result && <MediaInfo context={context} />}
-              {!busy && <Button type="button" size="icon" variant="ghost" className="size-8 rounded-full text-muted-foreground hover:text-foreground"
+              {!inline && !busy && <Button type="button" size="icon" variant="ghost" className="size-8 rounded-full text-muted-foreground hover:text-foreground"
                 aria-label="关闭" onClick={() => void close()}><X aria-hidden="true" /></Button>}
             </div>
           </DialogHeader>
@@ -284,8 +281,8 @@ function SongReview({ songId, initialCandidates, batchId, itemId, autoSelectThre
             keyword={state.keyword} platforms={state.platforms} available={state.available}
             pending={state.pending} progress={state.progress} blocked={busy} settingsError={state.settingsError}
             onKeyword={state.setKeyword} onPlatforms={state.setPlatforms} onSearch={search} onSettings={openSettings} />}
-        </div>}
-        footer={result ? <Button type="button" size="sm" variant="outline" onClick={close}>完成</Button> : <>
+        </div>)
+  const footer = result ? <Button type="button" size="sm" variant="outline" onClick={close}>完成</Button> : <>
           <p className="me-auto line-clamp-2 min-w-0 flex-1 text-xs leading-4 text-muted-foreground wrap-anywhere sm:text-sm"
             role="status" title={appliedSummary || undefined}>{appliedSummary}</p>
           <div className="flex shrink-0 gap-2">
@@ -294,7 +291,8 @@ function SongReview({ songId, initialCandidates, batchId, itemId, autoSelectThre
               {busy ? '正在应用…' : `应用更新 (${state.changed.length})`}
             </Button>
           </div>
-        </>}>
+        </>
+  const body = <>
         {result ? <ReviewSummary result={result} songId={songId} /> : <div className="flex min-h-0 min-w-0 flex-auto flex-col">
           {state.loading && <p role="status" className="p-4 text-sm text-muted-foreground">正在读取当前歌曲…</p>}
           {state.error && <Alert variant="destructive" className="mx-6 my-1 px-2 py-1.5">
@@ -343,6 +341,36 @@ function SongReview({ songId, initialCandidates, batchId, itemId, autoSelectThre
             </div>
           </>}
         </div>}
+  </>
+
+  if (inline) return <section className="sv-song-review sv-song-review--inline" aria-label="多平台刮削对比">
+    <div className="min-w-0 border-b border-border px-1 pb-2">{header}</div>
+    {body}
+    <footer className="flex min-w-0 flex-wrap justify-end gap-2 border-t border-border p-2">{footer}</footer>
+    {dialog}
+  </section>
+
+  return (
+    <Dialog open onOpenChange={open => { if (!open) void close() }}>
+      <DialogContent scrollBody={result ? undefined : false} showCloseButton={false}
+        onOpenAutoFocus={event => {
+          if (!dialogTitle.current) return
+          event.preventDefault()
+          dialogTitle.current.focus({ preventScroll: true })
+        }}
+        onPointerDownOutside={event => event.preventDefault()} onEscapeKeyDown={event => {
+          if (busy) { event.preventDefault(); return }
+          if (edit) { event.preventDefault(); setEdit(null); focusField(edit.field); return }
+          if (zoom) { event.preventDefault(); closeZoom(); return }
+          const details = document.activeElement?.closest<HTMLDetailsElement>('details[data-review-disclosure][open]')
+          if (details) { event.preventDefault(); details.open = false; details.querySelector('summary')?.focus(); return }
+          if (coverOpen) { event.preventDefault(); setCoverOpen(false); document.getElementById(id + '-cover-toggle')?.focus() }
+        }}
+        className={cn('sv-song-review max-h-[92dvh]', result ? 'max-w-3xl' : isDrawer
+          ? 'top-0 right-0 left-auto h-dvh max-h-dvh w-[min(900px,100vw)] max-w-none translate-none rounded-none border-0 border-l border-border'
+          : 'sv-song-review--workspace h-[calc(100dvh-1rem)] max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-[85rem] sm:h-[92dvh] sm:max-h-[92dvh] sm:w-[calc(100%-2rem)]')}
+        header={header} footer={footer}>
+        {body}
         {dialog}
       </DialogContent>
     </Dialog>

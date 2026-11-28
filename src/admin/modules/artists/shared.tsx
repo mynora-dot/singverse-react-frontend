@@ -4,9 +4,10 @@ import { NumberedPages } from '@/components/admin/numbered-pages'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { SheetContent } from '@/components/ui/sheet'
 import type { Artist, ImageKind } from './types'
 
-export const field = 'min-h-11 min-w-0 rounded-md border border-border bg-card px-3 text-sm'
+export const field = 'sv-field'
 export const imageStates: Record<string, string> = {
   PENDING: '等待获取封面', PROCESSING: '正在获取封面', BLOCKED: '已暂停自动补图，可恢复', RETRY: '暂未获取成功，稍后自动重试',
   FAILED: '获取失败，可以重试或上传', NO_MATCH: '没有可靠匹配，可自行上传', NEEDS_REVIEW: '有候选图片，等待确认',
@@ -31,12 +32,13 @@ export function ErrorAlert({ error, children }: { error: string; children?: Reac
     {children && <AlertDescription>{children}</AlertDescription>}</Alert> : null
 }
 
-export function Modal({ title, description, busy = false, className, footer, onClose, children }: {
-  title: string; description: string; busy?: boolean; className?: string; footer?: ReactNode; onClose: () => void; children: ReactNode
+export function Modal({ title, description, busy = false, className, footer, onClose, children, drawer, hideTitle }: {
+  title: string; description: string; busy?: boolean; className?: string; footer?: ReactNode; drawer?: boolean; hideTitle?: boolean; onClose: () => void; children: ReactNode
 }) {
   const opener = useRef<HTMLElement | null>(null)
+  const Content = drawer ? SheetContent : DialogContent
   return <Dialog open onOpenChange={open => { if (!open && !busy) onClose() }}>
-    <DialogContent showCloseButton={!busy} className={className} footer={footer} header={<DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription className="sr-only">{description}</DialogDescription></DialogHeader>}
+    <Content showCloseButton={!busy} className={className} footer={footer} header={<DialogHeader><DialogTitle className={hideTitle ? 'sr-only' : undefined}>{title}</DialogTitle><DialogDescription className="sr-only">{description}</DialogDescription></DialogHeader>}
       onPointerDownOutside={event => event.preventDefault()}
       onOpenAutoFocus={() => { if (document.activeElement instanceof HTMLElement) opener.current = document.activeElement }}
       onCloseAutoFocus={event => {
@@ -45,7 +47,7 @@ export function Modal({ title, description, busy = false, className, footer, onC
         opener.current.focus()
       }}>
       {children}
-    </DialogContent>
+    </Content>
   </Dialog>
 }
 

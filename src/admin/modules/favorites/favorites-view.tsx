@@ -1,3 +1,5 @@
+import { Play } from 'lucide-react'
+import { usePlaySongById } from '@/admin/player/use-play-song-by-id'
 import { CircleAlert, ChevronLeft, ChevronRight, Plus, RefreshCw, Star, Trash2 } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState, type ComponentProps, type FormEvent } from 'react'
 import { NumberedPages } from '@/components/admin/numbered-pages'
@@ -80,7 +82,8 @@ function SongIdentity({ song, fallbackOnly, showMobileMetadata }: { song: Favori
   )
 }
 
-export function FavoritesView() {
+export function FavoritesView({ embedded = false, onCount }: { embedded?: boolean; onCount?: (count: number) => void }) {
+  const byId = usePlaySongById()
   const [filter, setFilter] = useState(initialFilters)
   const [query, setQuery] = useState('')
   const [page, setPage] = useState<FavoritePage | null>(null)
@@ -102,6 +105,8 @@ export function FavoritesView() {
   const items = page?.items ?? []
   const allSelected = items.length > 0 && items.every((song) => selected.has(song.id))
   const filtered = !!filter.q || filter.availability !== 'ALL'
+  const count = page?.totalFavorites
+  useEffect(() => { if (count !== undefined) onCount?.(count) }, [count, onCount])
 
   function refresh() {
     const q = query.trim()
@@ -215,6 +220,8 @@ export function FavoritesView() {
 
   return (
     <AdminPage aria-label="收藏管理" className="gap-3 sm:gap-3">
+      {embedded && <h2 className="font-semibold">家庭红心收藏明细</h2>}
+      {byId.error && <Alert variant="destructive"><AlertTitle>{byId.error}</AlertTitle></Alert>}
       <PageActions title="收藏管理">
         <Button type="button" size="sm" onClick={event => openAdd(event.currentTarget)} disabled={busy}><Plus aria-hidden="true" />添加歌曲</Button>
       </PageActions>
@@ -288,9 +295,13 @@ export function FavoritesView() {
             </button>
             <span className="hidden truncate text-sm text-muted-foreground lg:block" title={song.album ?? ''}>{song.album || '—'}</span>
             <time className="hidden text-sm text-muted-foreground lg:block" dateTime={song.addedAt}>{displayDate(song.addedAt)}</time>
+            <div className="flex items-center justify-end gap-0.5">
+              {song.available && !bulk && <Button type="button" variant="ghost" size="icon" className="size-9" aria-label={'播放 ' + song.title} disabled={byId.loadingId === song.id}
+                onClick={() => void byId.playById(song.id)}><Play aria-hidden="true" /></Button>}
             <Button type="button" variant="ghost" size="sm" className="justify-self-end text-muted-foreground hover:bg-destructive/10 hover:text-destructive lg:justify-self-center" disabled={busy || loading || !!readError} aria-label={`取消收藏 ${song.title}`} onClick={event => beginRemove([song], event.currentTarget)}>
               <Trash2 className="lg:hidden" aria-hidden="true" /><span className="hidden lg:inline">取消收藏</span>
             </Button>
+            </div>
           </article>
         ))}
           </div>

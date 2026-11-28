@@ -26,9 +26,9 @@ const actions: Record<Operation, { title: string; endpoint: string }> = {
 function SecurityRow({ icon: Icon, title, description, status, children }: {
   icon: LucideIcon; title: string; description?: string; status?: ReactNode; children?: ReactNode
 }) {
-  return <section className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 py-2.5 sm:px-4">
+  return <section className="sv-setting-row flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 sm:px-4">
     <div className="flex min-w-0 flex-1 basis-36 items-center gap-2.5">
-      <span className="grid size-9 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground"><Icon className="size-4" aria-hidden="true" /></span>
+      <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-secondary text-primary"><Icon className="size-4" aria-hidden="true" /></span>
       <div className="min-w-0">
         <h2 className="flex flex-wrap items-center gap-1.5 text-[15px] font-semibold sm:text-base">{title}{status}</h2>
         {description && <p className="text-sm text-muted-foreground wrap-anywhere">{description}</p>}
@@ -270,7 +270,7 @@ export function ParametersView() {
       {account.defaultPassword && <Alert variant="warning"><TriangleAlert aria-hidden="true" /><AlertDescription>当前仍在使用默认密码，请及时修改并开启二次验证。</AlertDescription></Alert>}
       {refreshed?.error && <ErrorAlert message={refreshed.error} />}
       {!operation && !setup && <ErrorAlert message={error} />}
-      <section className="min-w-0 divide-y divide-border overflow-hidden rounded-[0.625rem] border border-border bg-card" aria-label="账号安全设置">
+      <section className="sv-setting-group min-w-0" aria-label="账号安全设置">
         <SecurityRow icon={UserRound} title="登录账号" description={account.username}>
           <Button variant="outline" size="sm" type="button" onClick={event => begin('username', event.currentTarget)}>修改登录账号</Button>
         </SecurityRow>

@@ -1,6 +1,7 @@
 import { Download, LoaderCircle, Pause, Play, Volume2, VolumeX } from 'lucide-react'
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { Badge } from '@/components/ui/badge'
+import { Slider } from '@/components/ui/slider'
 import { Button } from '@/components/ui/button'
 import { accompanimentUrl, type AudioStream, type AudioVersion } from '../api'
 import { initialPreview, PreviewController, type PreviewSource } from './preview-controller'
@@ -86,8 +87,8 @@ export function AccompanimentPreview({ songId, version, originalDuration, ref }:
       </Button>
       <label className="grid min-w-28 flex-1 gap-1 text-xs text-muted-foreground">
         {track === 'original' ? '原唱' : '当前伴奏'}播放进度
-        <input className="min-h-8 w-full accent-primary" type="range" min="0" max={total || 1} step="0.1" value={Math.min(state.elapsed, total || 1)}
-          aria-label="试听进度" disabled={!state.key || state.loading} onChange={event => player.current?.seek(source, event.target.valueAsNumber)} />
+        <Slider className="w-full" min={0} max={total || 1} step={0.1} value={Math.min(state.elapsed, total || 1)}
+          label="试听进度" valueText={clock(state.elapsed)} disabled={!state.key || state.loading} onChange={value => player.current?.seek(source, value)} />
       </label>
       <span className="text-sm text-muted-foreground tabular-nums">{clock(state.elapsed)} / {total ? clock(total) : '—:—'}</span>
       <Button type="button" variant="ghost" size="icon" aria-label={muted ? '取消静音' : '静音'} aria-pressed={muted} onClick={() => setMuted(value => !value)}>

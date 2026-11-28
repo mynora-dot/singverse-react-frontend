@@ -10,10 +10,9 @@ import { PasswordRecovery } from './password-recovery'
 
 type LoginStep = 'password' | 'mfa' | 'session'
 
-export function LoginForm({ initialError, onAuthenticated, onDismiss }: {
+export function LoginForm({ initialError, onAuthenticated }: {
   initialError?: string
   onAuthenticated: (account: Account) => void
-  onDismiss: () => void
 }) {
   const showNotice = useOutletContext<(message: string) => void>()
   const [preferences] = useState(readLoginPreferences)
@@ -161,7 +160,7 @@ export function LoginForm({ initialError, onAuthenticated, onDismiss }: {
 
   return (
     <section className="grid gap-4" aria-labelledby="login-title">
-      <h2 id="login-title" className="text-2xl font-semibold">{verifyingSession ? '登录验证已通过' : mfa ? '二次验证' : '登录管理中心'}</h2>
+      <h1 id="login-title" className="text-2xl font-semibold">{verifyingSession ? '登录验证已通过' : mfa ? '二次验证' : '登录管理中心'}</h1>
       {error && <Alert variant="destructive"><TriangleAlert aria-hidden="true" /><AlertDescription>{error}</AlertDescription></Alert>}
       {notice && <p role="status" className="rounded-md bg-muted px-3 py-2 text-sm">{notice}</p>}
       <WorkbenchForm className="grid gap-4" onSubmit={submit} aria-busy={busy}>
@@ -193,12 +192,11 @@ export function LoginForm({ initialError, onAuthenticated, onDismiss }: {
             </div>
           </>
         )}
-        <Button type="submit" ref={verifyingSession ? sessionButton : undefined} disabled={busy || missingInput}>
+        <Button type="submit" size="lg" ref={verifyingSession ? sessionButton : undefined} disabled={busy || missingInput}>
           {mfa ? <KeyRound aria-hidden="true" /> : <LogIn aria-hidden="true" />}
           {busy ? busyLabel : submitLabel}
         </Button>
         {mfa && <Button type="button" variant="ghost" disabled={busy} onClick={restart}>返回密码登录</Button>}
-        <Button type="button" variant="ghost" onClick={onDismiss}>返回首页</Button>
       </WorkbenchForm>
       <details className="rounded-lg border border-border px-3 text-sm">
         <summary className="py-3 font-semibold">无法登录？</summary>

@@ -1,69 +1,58 @@
-import { History, RefreshCw } from 'lucide-react'
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { History, Play, RefreshCw } from 'lucide-react'
+import { useEffect, useEffectEvent, useState, type ReactNode } from 'react'
 import { NumberedPages } from '@/components/admin/numbered-pages'
 import { SongCover } from '@/components/song-cover'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { AdminPage, DataPanel, DataToolbar, SearchToolbar } from '@/components/admin'
-import { WorkbenchTable } from '@/components/admin/workbench-table'
-import { PageActions } from '@/components/ui/page-header'
+import { AdminPage, SearchToolbar } from '@/components/admin'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-import { cn } from '@/lib/utils'
-import { playbackHistory, type Page, type Period, type PlaybackEntry, type PlaybackSummary, type PopularSong } from './api'
+import { usePlaySongById } from '../../player/use-play-song-by-id'
+import { playbackHistory, rankingByTotal, playbackSessionStats, type Page, type Period, type PlaybackEntry, type PopularSong } from './api'
 import { clientNames, date, duration, inclusionLabel, statusNames, versionLabel } from './presentation'
+import './living.css'
 
 type SongIdentity = Pick<PopularSong, 'songId' | 'title' | 'artists' | 'versionLabel' | 'sourceName'>
-type HistoryView = 'popular' | 'records'
-type Filter = { tab: HistoryView; q: string; period: Period; page: number }
-type Result = { stats: PlaybackSummary; total: number } &
-  ({ tab: 'popular'; items: PopularSong[] } | { tab: 'records'; items: PlaybackEntry[] })
 type Settled<F, Data> = { filter: F; result?: Data; error?: string }
-const defaults: Filter = { tab: 'popular', q: '', period: '30d', page: 0 }
 const periods: { value: Period; label: string }[] = [
   { value: '7d', label: '近 7 天' }, { value: '30d', label: '近 30 天' }, { value: 'all', label: '全部时间' },
 ]
-const tabs: { value: HistoryView; label: string }[] = [{ value: 'popular', label: '热门排行' }, { value: 'records', label: '播放记录' }]
 const message = (value: unknown) => value instanceof Error ? value.message : '读取失败，请重试'
 const number = (value: number) => value.toLocaleString('zh-CN')
-const empty = 'p-9 text-center text-sm text-muted-foreground'
-const wideEntryColumns = '@min-[1081px]:grid-cols-[minmax(230px,1.6fr)_minmax(155px,1.1fr)_minmax(100px,0.7fr)_minmax(125px,0.9fr)_minmax(112px,0.8fr)_88px]'
+const empty = 'p-5 text-center text-sm text-muted-foreground'
+const pageSize = 20
 
 function SongName({ song, showContext = false }: { song: SongIdentity; showContext?: boolean }) {
-  return (
-    <div className="flex min-w-0 items-center gap-2.5">
-      <SongCover key={song.songId} songId={song.songId} title={song.title} className="size-9 rounded-md sm:size-10" />
-      <div className="min-w-0 wrap-anywhere">
-        <h3 className="text-[15px] font-semibold sm:text-base">{song.title || '未命名歌曲'}</h3>
-        <p className="text-xs text-muted-foreground sm:text-sm">{song.artists.join(' / ') || '未知歌手'}</p>
-        {showContext && <small className="text-muted-foreground">{versionLabel(song.versionLabel)}{song.sourceName && ' · ' + song.sourceName}</small>}
-      </div>
+  return <div className="flex min-w-0 items-center gap-2">
+    <SongCover songId={song.songId} title={song.title} className="size-9 rounded-md" />
+    <div className="min-w-0">
+      <strong className="block truncate text-sm" title={song.title}>{song.title || '未命名歌曲'}</strong>
+      <p className="truncate text-xs text-muted-foreground" title={song.artists.join(' / ')}>{song.artists.join(' / ') || '未知歌手'}</p>
+      {showContext && <small className="block truncate text-xs text-muted-foreground">{versionLabel(song.versionLabel)}{song.sourceName && ' · ' + song.sourceName}</small>}
     </div>
-  )
+  </div>
 }
 
 function PlaybackEntries({ items, singleSong = false, openHistory }: { items: PlaybackEntry[]; singleSong?: boolean; openHistory?: (song: SongIdentity, trigger: HTMLElement) => void }) {
-  return (
-    <div className="@container divide-y divide-border">
-      {!singleSong && <div aria-hidden="true" className={cn('hidden gap-5 bg-muted/70 px-4 py-2.5 text-xs font-medium text-muted-foreground @min-[1081px]:grid', wideEntryColumns)}>
-        <span>歌曲 / 歌手</span><span>开始 / 结束时间</span><span>实际播放</span><span>设备 / 点歌人</span><span>播放结果</span><span>操作</span>
-      </div>}
-      {items.map(entry => (
-        <article key={entry.id} className={cn('grid grid-cols-2 items-center gap-y-1.5 text-sm wrap-anywhere hover:bg-muted/40', singleSong
-          ? "gap-x-5 py-2.5 [grid-template-areas:'time_time'_'played_device'_'result_result']"
-          : ["gap-x-3 px-3 py-2.5 [grid-template-areas:'song_song'_'time_time'_'played_device'_'result_history']",
-              "@min-[581px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_112px] @min-[581px]:gap-x-5 @min-[581px]:px-5 @min-[581px]:[grid-template-areas:'song_time_history'_'played_device_result']",
-              "@min-[1081px]:py-2 @min-[1081px]:[grid-template-areas:'song_time_played_device_result_history']", wideEntryColumns])}>
-          {!singleSong && <div className="min-w-0 [grid-area:song]"><SongName song={entry} showContext /></div>}
-          <div className="min-w-0 tabular-nums [grid-area:time]"><time dateTime={entry.startedAt}>{date(entry.startedAt)}</time>{entry.endedAt && <small className="block text-muted-foreground">结束于 {date(entry.endedAt)}</small>}</div>
-          <div className="min-w-0 tabular-nums [grid-area:played]"><small className={cn('block text-muted-foreground', !singleSong && '@min-[1081px]:hidden')}>实际播放</small>{duration(entry.playedMs)}</div>
-          <div className="min-w-0 [grid-area:device]">{entry.deviceName || clientNames[entry.clientType]}<small className="block text-muted-foreground">点歌人：{entry.requestedBy || '未记录'}</small></div>
-          <div className={cn('min-w-0 [grid-area:result]', singleSong && 'flex flex-wrap items-center gap-2')}><Badge variant={entry.status === 'ERROR' ? 'destructive' : entry.status === 'PLAYING' ? 'default' : entry.status === 'COMPLETED' ? 'success' : 'secondary'}>{statusNames[entry.status] || entry.status}</Badge><small className="block text-muted-foreground">{inclusionLabel(entry)}</small></div>
-          {openHistory && <Button type="button" variant="ghost" className="min-h-11 min-w-[88px] justify-self-end [grid-area:history]" aria-label={`查看${entry.title}的全部播放历史`} onClick={event => openHistory(entry, event.currentTarget)}>播放历史</Button>}
-        </article>
-      ))}
-    </div>
-  )
+  return <div className="divide-y divide-border">
+    {items.map(entry => <article key={entry.id} className="sv-history-entry">
+      {singleSong ? <time className="self-center text-sm tabular-nums" dateTime={entry.startedAt}>{date(entry.startedAt)}</time>
+        : <SongName song={entry} showContext />}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Badge variant={entry.status === 'ERROR' ? 'destructive' : entry.status === 'COMPLETED' ? 'success' : 'secondary'}>{statusNames[entry.status] || entry.status}</Badge>
+        <Badge variant={entry.effective ? 'secondary' : 'outline'}>{inclusionLabel(entry)}</Badge>
+      </div>
+      <div className="sv-history-entry-meta">
+        {!singleSong && <time dateTime={entry.startedAt}>{date(entry.startedAt)}</time>}
+        {entry.endedAt && <time dateTime={entry.endedAt}>结束 {date(entry.endedAt)}</time>}
+        <span className="sv-media-spec">{entry.clientType === 'ADMIN' ? 'Web' : entry.clientType === 'MOBILE' ? 'Mobile' : 'TV'}</span>
+        <span title={entry.requestedBy || undefined}>{entry.deviceName || clientNames[entry.clientType]}{entry.requestedBy ? ' · ' + entry.requestedBy : ''}</span>
+        <strong>{duration(entry.playedMs)}</strong>
+      </div>
+      {openHistory && <Button type="button" variant="ghost" size="icon" className="sv-history-entry-button" aria-label={'查看' + entry.title + '的全部播放历史'}
+        title="播放历史" onClick={event => openHistory(entry, event.currentTarget)}><History aria-hidden="true" /></Button>}
+    </article>)}
+  </div>
 }
 
 function Pagination({ page, total, onChange }: { page: number; total: number; onChange: (page: number) => void }) {
@@ -118,118 +107,110 @@ function SongHistory({ song, close, opener }: { song: SongIdentity; close: () =>
 }
 
 function PopularRanking({ songs, page, openHistory }: { songs: PopularSong[]; page: number; openHistory: (song: SongIdentity, trigger: HTMLElement) => void }) {
-  return <WorkbenchTable label="热门排行" stacked className="sv-table--with-index" dataSource={songs} rowKey="songId" columns={[
-    { key: 'rank', title: '排名', width: 66, render: (_, __, index) => <span className={cn('tabular-nums', page === 0 && index < 3 ? 'font-bold text-primary' : 'text-muted-foreground')}>{page * 20 + index + 1}</span> },
-    { key: 'song', title: '歌曲 / 歌手', className: 'col-start-2', render: (_, song) => <SongName song={song} /> },
-    { key: 'source', title: '版本 / 来源', className: 'col-span-2 col-start-2 text-muted-foreground', render: (_, song) => <>
-      {versionLabel(song.versionLabel)}<small className="block">{song.sourceName || '来源未记录'}</small>
-    </> },
-    { key: 'effective', title: <>有效播放 <span aria-hidden="true">↓</span></>, onHeaderCell: () => ({ 'aria-sort': 'descending' }),
-      className: 'col-span-2 col-start-2 tabular-nums', render: (_, song) => <><strong>{number(song.effectivePlayCount)}</strong><small className="md:hidden"> 次有效播放</small></> },
-    { key: 'counts', title: '全部 / 自然播完', className: 'col-span-2 col-start-2', render: (_, song) => <>
-      全部 {number(song.playCount)} 次<small className="block text-muted-foreground">自然播完 {number(song.completedCount)} 次</small>
-    </> },
-    { key: 'playedAt', title: '最近播放', className: 'col-span-2 col-start-2 text-muted-foreground', render: (_, song) => <>
-      <small className="md:hidden">最近播放 </small><time dateTime={song.lastPlayedAt}>{date(song.lastPlayedAt)}</time>
-    </> },
-    { key: 'actions', title: '操作', width: 116, align: 'right', className: 'col-start-3 row-start-1 justify-self-end', render: (_, song) => (
-      <Button type="button" variant="ghost" size="sm" className="max-md:size-11 max-md:px-0" aria-label={`查看${song.title}的全部播放历史`} title="播放历史" onClick={event => openHistory(song, event.currentTarget)}>
-        <History className="md:hidden" aria-hidden="true" /><span className="hidden md:inline">播放历史</span>
-      </Button>
-    ) },
-  ]} />
+  const byId = usePlaySongById()
+  return <>
+    {byId.error && <Alert variant="destructive"><AlertTitle>{byId.error}</AlertTitle></Alert>}
+    <ol className="divide-y divide-border" start={page * pageSize + 1} aria-label="按播放次数降序排列">
+      {songs.map((song, index) => {
+        const rank = page * pageSize + index + 1
+        return <li className="sv-history-ranking-row" key={song.songId}>
+          <span className="sv-history-rank" data-podium={rank <= 3 || undefined}>{rank}</span>
+          <button type="button" className="min-w-0 rounded-md text-left hover:text-primary" onClick={event => openHistory(song, event.currentTarget)}
+            aria-label={'查看' + song.title + '的全部播放历史'}><SongName song={song} showContext /></button>
+          <div className="grid text-right tabular-nums">
+            <strong className="whitespace-nowrap text-sm">{number(song.playCount)} 次</strong>
+            <small className="text-muted-foreground">有效 {number(song.effectivePlayCount)} · 完播 {number(song.completedCount)}</small>
+          </div>
+          <Button type="button" size="icon" variant="ghost" className="size-9" aria-label={'播放 ' + song.title} disabled={byId.loadingId === song.songId}
+            onClick={() => void byId.playById(song.songId)}><Play aria-hidden="true" /></Button>
+        </li>
+      })}
+    </ol>
+  </>
+}
+
+function useRead<T>(key: string, read: (signal: AbortSignal) => Promise<T>) {
+  const fetch = useEffectEvent(read)
+  const [state, setState] = useState<Settled<string, T>>()
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    const request = new AbortController()
+    const { signal } = request
+    void fetch(signal).then(result => {
+      if (!signal.aborted) setState({ filter: key, result })
+    }, error => { if (!signal.aborted) setState({ filter: key, error: message(error) }) })
+    return () => request.abort()
+  }, [key, attempt])
+  const current = state?.filter === key ? state : undefined
+  return { data: current?.result, error: current?.error, retry: () => setAttempt(value => value + 1) }
+}
+
+function PlaybackPanel({ title, caption, children }: { title: string; caption?: string; children: ReactNode }) {
+  return <section className="sv-history-pane" aria-label={title}>
+    <header><h2>{title}</h2>{caption && <span>{caption}</span>}</header>
+    {children}
+  </section>
 }
 
 export function PlaybackHistoryView() {
-  const [filter, setFilter] = useState(defaults)
+  const [period, setPeriod] = useState<Period>('30d')
   const [query, setQuery] = useState('')
-  const [settled, setSettled] = useState<Settled<Filter, Result>>()
-  const [coverRevision, setCoverRevision] = useState(0)
+  const [q, setSearch] = useState('')
+  const [rankPage, setRankPage] = useState(0)
+  const [entryPage, setEntryPage] = useState(0)
   const [selection, setSelection] = useState<{ song: SongIdentity; opener: HTMLElement }>()
-  const popularTab = useRef<HTMLButtonElement>(null)
-  const recordsTab = useRef<HTMLButtonElement>(null)
-  const current = settled?.filter === filter ? settled : undefined
-  const loading = !current
-  const result = current?.result
-  const error = current?.error
-  useEffect(() => {
-    const controller = new AbortController()
-    const { q, period, page, tab } = filter
-    const list = { q, period, page, size: 20 }
-    const records = tab === 'popular'
-      ? playbackHistory.popular(list, controller.signal).then(data => ({ ...data, tab: 'popular' as const }))
-      : playbackHistory.list(list, controller.signal).then(data => ({ ...data, tab: 'records' as const }))
-    void Promise.all([playbackHistory.summary({ q, period }, controller.signal), records]).then(([stats, data]) => {
-      if (controller.signal.aborted) return
-      const last = Math.max(0, Math.ceil(data.totalElements / 20) - 1)
-      if (page > last) setFilter(current => current === filter ? { ...filter, page: last } : current)
-      else setSettled({ filter, result: { stats, total: data.totalElements, ...data } })
-    }).catch(error => {
-      if (!controller.signal.aborted) setSettled({ filter, error: message(error) })
-    })
-    return () => controller.abort()
-  }, [filter])
+  const key = JSON.stringify([period, q])
+  const ranking = useRead(key, signal => rankingByTotal({ q, period }, signal))
+  const recent = useRead(key + ':' + entryPage, signal => playbackHistory.list({ q, period, page: entryPage, size: pageSize }, signal))
+  const summary = useRead(key, signal => playbackHistory.summary({ q, period }, signal))
+  const sessionStats = useRead(key, signal => playbackSessionStats({ q, period }, signal))
+  const stats = sessionStats.data
 
-  function selectTab(tab: HistoryView) {
-    if (filter.tab !== tab) setFilter({ ...filter, tab, page: 0 })
-  }
-  function handlesTabs(event: KeyboardEvent<HTMLDivElement>) {
-    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
-    event.preventDefault()
-    const tab = event.key === 'Home' ? 'popular' : event.key === 'End' ? 'records' : filter.tab === 'popular' ? 'records' : 'popular'
-    selectTab(tab)
-    ;(tab === 'popular' ? popularTab : recordsTab).current?.focus()
-  }
-  function reset() {
-    setQuery('')
-    setFilter({ ...defaults, tab: filter.tab })
-  }
-  function clearSearch() {
-    setQuery('')
-    setFilter({ ...filter, q: '', page: 0 })
+  function submit(search: string, nextPeriod = period) {
+    setSearch(search)
+    setPeriod(nextPeriod)
+    setRankPage(0)
+    setEntryPage(0)
   }
   function openHistory(song: SongIdentity, opener: HTMLElement) {
     setSelection({ song, opener })
   }
-  const stats = !loading && result?.stats
-  const total = result?.total ?? 0
-  return (
-    <AdminPage>
-      <PageActions title="播放与热门" />
-      <section role="region" aria-label="歌曲播放查询结果" className="grid min-w-0 gap-2.5 sm:gap-3">
-        <dl aria-label="当前筛选下的播放统计" aria-busy={loading} className="grid min-w-0 grid-cols-2 overflow-hidden rounded-[0.625rem] border border-border bg-card sm:grid-cols-4">
-          {[
-            { label: '有效播放', value: stats && number(stats.effectivePlays), unit: '次' },
-            { label: '播放歌曲', value: stats && number(stats.playedSongs), unit: '首' },
-            { label: '播放记录', value: stats && number(stats.totalPlays), unit: '条' },
-            { label: '播放时长', value: stats && duration(stats.playedMs) },
-          ].map(({ label, value, unit }) => <div key={label} className="min-w-0 border-border px-3 py-2.5 even:border-l [&:nth-child(n+3)]:border-t sm:[&:nth-child(n+3)]:border-t-0 sm:[&:nth-child(n+2)]:border-l">
-            <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className="text-base font-semibold tabular-nums sm:text-lg">{value || '—'} {value && unit && <small className="text-xs font-normal text-muted-foreground">{unit}</small>}</dd>
-          </div>)}
-        </dl>
-        <SearchToolbar compact label="搜索播放记录" placeholder="歌曲或歌手" clearLabel="清除搜索" maxLength={200} value={query} onChange={setQuery}
-          onClear={clearSearch} submitDisabled={loading} onSubmit={event => { event.preventDefault(); setFilter({ ...filter, q: query.trim(), page: 0 }) }}
-          filters={<Button type="button" variant="outline" size="sm" disabled={loading} onClick={() => { setCoverRevision(value => value + 1); setFilter({ ...filter }) }}><RefreshCw aria-hidden="true" />刷新</Button>} />
-        <DataToolbar className="gap-x-1.5 sm:gap-x-3" actions={<fieldset className="flex items-center gap-0.5">
-          <legend className="sr-only">播放统计时间</legend>
-          {periods.map(({ value, label }) => <Button key={value} type="button" size="sm" className="rounded-full px-1.5 text-xs sm:px-2.5 sm:text-sm"
-            variant={filter.period === value ? 'secondary' : 'ghost'} aria-pressed={filter.period === value}
-            onClick={() => { if (filter.period !== value) setFilter({ ...filter, period: value, page: 0 }) }}>{label}</Button>)}
-        </fieldset>}>
-          <div role="tablist" aria-label="播放记录视图" className="flex gap-1.5 sm:gap-4" onKeyDown={handlesTabs}>{tabs.map(tab => (
-            <button key={tab.value} ref={tab.value === 'popular' ? popularTab : recordsTab} id={`history-${tab.value}-tab`} type="button" role="tab" aria-controls="history-result-panel" aria-selected={filter.tab === tab.value} tabIndex={filter.tab === tab.value ? 0 : -1} className="min-h-9 border-b-2 border-transparent px-0.5 text-xs sm:px-1 sm:text-sm text-muted-foreground aria-selected:border-primary aria-selected:font-semibold aria-selected:text-primary" onClick={() => selectTab(tab.value)}>{tab.label}</button>
-          ))}</div>
-          <p className="sr-only text-xs text-muted-foreground sm:not-sr-only" role="status">{loading ? '正在读取…' : error ? '读取失败' : `共 ${number(total)} ${filter.tab === 'popular' ? '首歌曲' : '条记录'}`}</p>
-        </DataToolbar>
-        <DataPanel id="history-result-panel" role="tabpanel" aria-labelledby={`history-${filter.tab}-tab`} aria-busy={loading}
-          loading={loading} loadingLabel="正在读取播放记录…" pagination={!loading && !error && total > 20 && <Pagination page={filter.page} total={total} onChange={page => setFilter({ ...filter, page })} />}>
-          {error ? <div className="p-4"><Failure error={error} retry={() => setFilter({ ...filter })} /></div> : !total ? (
-            <div className={empty}><h2 className="mb-3 text-base font-semibold">{filter.q ? '没有找到匹配的播放记录' : filter.tab === 'popular' ? '暂无热门歌曲' : '暂无播放记录'}</h2>{filter.q || filter.period !== '30d' ? <Button type="button" variant="outline" onClick={reset}>清除条件</Button> : filter.tab === 'popular' && <Button type="button" variant="outline" onClick={() => selectTab('records')}>查看播放记录</Button>}</div>
-          ) : result?.tab === 'popular' ? <PopularRanking key={coverRevision} songs={result.items} page={filter.page} openHistory={openHistory} /> : result && <PlaybackEntries key={coverRevision} items={result.items} openHistory={openHistory} />}
-        </DataPanel>
-      </section>
-      {selection && <SongHistory key={selection.song.songId} song={selection.song} opener={selection.opener} close={() => setSelection(undefined)} />}
-    </AdminPage>
-  )
+
+  const ranks = ranking.data?.slice(rankPage * pageSize, (rankPage + 1) * pageSize)
+  const recentCount = recent.data?.totalElements
+  return <AdminPage aria-label="客厅点唱统计">
+    <div className="sv-metric-strip" aria-label="当前时间窗口的播放统计">
+      <div><span>累计播放</span><strong>{summary.data ? number(summary.data.totalPlays) : '—'} <small>{summary.data ? number(summary.data.effectivePlays) + ' 次有效' : ''}</small></strong></div>
+      <div title="自然播完记录占全部播放记录的比例"><span>完播率</span><strong>{stats?.total ? (100 * stats.completed / stats.total).toLocaleString('zh-CN', { maximumFractionDigits: 1 }) + '%' : '—'}</strong></div>
+      <div title="至少有一次有效播放的曲目"><span>覆盖曲目</span><strong>{summary.data ? number(summary.data.playedSongs) : '—'}</strong></div>
+      <div title="按客户端类型和已记录的设备名称去重"><span>活跃终端</span><strong>{stats ? number(stats.namedDevices) : '—'}</strong></div>
+    </div>
+    {summary.error && <Failure error={summary.error} retry={summary.retry} />}
+    {sessionStats.error && <Failure error={sessionStats.error} retry={sessionStats.retry} />}
+    <div className="sv-history-tools">
+      <div role="group" className="sv-library-quick-filters" aria-label="播放统计时间">
+        {periods.map(({ value, label }) => <button type="button" key={value} aria-pressed={period === value} onClick={() => submit(q, value)}>{label}</button>)}
+      </div>
+      <SearchToolbar compact label="搜索播放记录" placeholder="歌曲或歌手" clearLabel="清除搜索" maxLength={200} value={query} onChange={setQuery}
+        onClear={() => { setQuery(''); submit('') }} onSubmit={event => { event.preventDefault(); submit(query.trim()) }}
+        filters={<Button type="button" variant="outline" size="sm" onClick={() => {
+          ranking.retry(); recent.retry(); summary.retry(); sessionStats.retry()
+        }}><RefreshCw aria-hidden="true" />刷新</Button>} />
+    </div>
+    <div className="sv-history-layout">
+      <PlaybackPanel title="家庭热唱 TOP 榜" caption="播放次数 ↓">
+        {ranking.error ? <Failure error={ranking.error} retry={ranking.retry} /> : !ranks
+          ? <p className={empty} role="status">正在读取热唱排行…</p> : ranks.length
+            ? <PopularRanking songs={ranks} page={rankPage} openHistory={openHistory} /> : <p className={empty}>暂无符合条件的热唱记录</p>}
+        {!!ranking.data?.length && ranking.data.length > pageSize && <footer><Pagination page={rankPage} total={ranking.data.length} onChange={setRankPage} /></footer>}
+      </PlaybackPanel>
+      <PlaybackPanel title="最近播放流水" caption={recentCount === undefined ? undefined : number(recentCount) + ' 条'}>
+        {recent.error ? <Failure error={recent.error} retry={recent.retry} /> : !recent.data
+          ? <p className={empty} role="status">正在读取播放记录…</p> : recent.data.items.length
+            ? <PlaybackEntries items={recent.data.items} openHistory={openHistory} /> : <p className={empty}>暂无符合条件的播放记录</p>}
+        {recentCount !== undefined && recentCount > pageSize && <footer><Pagination page={entryPage} total={recentCount} onChange={setEntryPage} /></footer>}
+      </PlaybackPanel>
+    </div>
+    {selection && <SongHistory key={selection.song.songId} song={selection.song} opener={selection.opener} close={() => setSelection(undefined)} />}
+  </AdminPage>
 }

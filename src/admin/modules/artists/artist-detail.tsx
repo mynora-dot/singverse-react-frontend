@@ -1,3 +1,7 @@
+import { ImagePlus, Play } from 'lucide-react'
+import { toPlayerSong, useAdminPlayer } from '@/admin/player/admin-player'
+import { StatusDot } from '@/components/admin'
+import { SongCover } from '@/components/song-cover'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { songTitle, type MediaSong } from '@/admin/songs-api'
 import { Button } from '@/components/ui/button'
@@ -22,43 +26,44 @@ export function ArtistProfile({ artist, songs, page, total, loading, busy, error
   const background = usableImage(artist, 'background')
   const portraitUrl = externalSource(artist.portraitSource)
   const backgroundUrl = externalSource(artist.backgroundSource)
-  return <Modal title={artist.name} description="查看歌手图片与曲库中关联的歌曲。" className="sm:max-w-[860px]" onClose={onClose} busy={busy}
+  const { play } = useAdminPlayer()
+  return <Modal title={artist.name} description="歌手与关联曲目" drawer hideTitle className="sv-artist-profile max-w-[760px]" onClose={onClose} busy={busy}
     footer={<Button variant="outline" disabled={busy} onClick={onClose}>返回歌手库</Button>}>
     <ErrorAlert error={error} />
-    <div className="grid gap-4 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] md:items-start">
-      <div className="grid grid-cols-[1fr_2fr] gap-2">
-        <button type="button" className="relative grid aspect-square min-w-0 place-items-center overflow-hidden rounded-lg border border-border bg-secondary text-primary" onClick={() => onImages('portrait')}>
-          {portrait ? <img src={portrait} className="absolute inset-0 size-full object-cover" alt="歌手头像" onError={() => onImageError(portrait)} /> : <span className="text-4xl">{artist.name.slice(0, 1)}</span>}
-          <span className="absolute inset-x-0 bottom-0 bg-black/70 px-1 py-2 text-xs text-white sm:text-sm">上传 / 替换头像</span>
+    <div className="sv-artist-hero">
+      {background ? <img src={background} alt="" onError={() => onImageError(background)} />
+        : portrait && <img src={portrait} alt="" className="is-blurred" />}
+      <div className="sv-artist-hero-content">
+        <button type="button" className="sv-artist-hero-portrait" aria-label="管理歌手头像" onClick={() => onImages('portrait')}>
+          {portrait ? <img src={portrait} alt="" onError={() => onImageError(portrait)} /> : artist.name.slice(0, 2)}
         </button>
-        <button type="button" className="relative grid min-w-0 place-items-center overflow-hidden rounded-lg border border-border bg-secondary text-primary" onClick={() => onImages('background')}>
-          {background ? <img src={background} className="absolute inset-0 size-full object-cover" alt="歌手背景图" onError={() => onImageError(background)} />
-            : portrait ? <img src={portrait} className="absolute inset-0 size-full scale-110 object-cover opacity-75 blur-sm" alt="由歌手头像生成的背景预览" />
-              : <span className="text-5xl">{artist.name.slice(0, 2)}</span>}
-          {!artist.backgroundPath && artist.portraitPath && <em className="absolute top-2 left-2 rounded bg-black/60 p-1 text-xs text-white not-italic">头像生成预览</em>}
-          <span className="absolute inset-x-0 bottom-0 bg-black/70 px-1 py-2 text-xs text-white sm:text-sm">上传 / 替换背景图</span>
-        </button>
+        <div className="grid min-w-0 gap-1">
+          <h2 className="text-xl font-bold leading-tight wrap-anywhere sm:text-3xl">{artist.name}</h2>
+          <small>{total} 首歌曲</small>
+          <select className="sv-artist-hero-type" aria-label="设置歌手类型" value={artist.type === 'PERSON' ? 'UNKNOWN' : artist.type} disabled={busy}
+            onChange={event => onType(event.currentTarget.value as Artist['type'])}>
+            {categories.filter(value => value.value).map(value => <option key={value.value} value={value.value}>{value.label}</option>)}
+          </select>
+        </div>
       </div>
-      <div className="grid gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2">
-          <label className="flex w-full items-center justify-between gap-2 text-sm font-medium">歌手类型
-            <select className={field} aria-label="设置歌手类型" value={artist.type === 'PERSON' ? 'UNKNOWN' : artist.type} disabled={busy}
-              onChange={event => onType(event.target.value as Artist['type'])}>
-              {categories.filter(value => value.value).map(value => <option key={value.value} value={value.value}>{value.label}</option>)}
-            </select>
-          </label>
-        </div>
-        <div className="grid gap-2 rounded-lg border border-border bg-muted/40 p-3">
-          {(['portrait', 'background'] as const).map(kind => <div className="flex flex-wrap items-center justify-between gap-2 text-sm" key={kind}>
-            <div className="flex items-center gap-2"><strong>{kind === 'portrait' ? '头像' : '背景'}</strong><span className="text-muted-foreground">{imageStates[artist[`${kind}FetchState`] || 'PENDING']}</span></div>
-            {artist[`${kind}FetchState`] === 'NEEDS_REVIEW' && <Button variant="ghost" size="sm" disabled={busy} onClick={() => onCandidates(kind)}>{kind === 'portrait' ? '查看头像候选' : '查看背景候选'}</Button>}
-          </div>)}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" disabled={busy} onClick={() => onImages()}>选择平台获取封面</Button>
-          <Button size="sm" variant="outline" disabled={busy} onClick={onRetry}>重试自动补图</Button>
-        </div>
-        <p className="text-xs text-muted-foreground">补齐缺少的图片，保留已有图片</p>
+    </div>
+    <div className="grid gap-2">
+      <div className="flex flex-wrap items-center gap-2" aria-label="歌手图片操作">
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => onImages('portrait')}><ImagePlus aria-hidden="true" />管理头像</Button>
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => onImages('background')}>管理背景</Button>
+        <Button size="sm" variant="ghost" disabled={busy} onClick={() => onImages()}>指定平台获取</Button>
+        <Button size="sm" variant="ghost" disabled={busy} onClick={onRetry}>重试自动补图</Button>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        {(['portrait', 'background'] as const).map(kind => {
+          const state = artist[`${kind}FetchState`] || 'PENDING'
+          return <div className="flex flex-wrap items-center gap-1" key={kind}>
+            <StatusDot tone={state === 'NEEDS_REVIEW' ? 'warning' : state === 'READY' ? 'success' : 'neutral'}>
+              {kind === 'portrait' ? '头像' : '背景'} · {imageStates[state] ?? state}
+            </StatusDot>
+            {state === 'NEEDS_REVIEW' && <Button variant="secondary" size="sm" disabled={busy} onClick={() => onCandidates(kind)}>{kind === 'portrait' ? '查看头像候选' : '查看背景候选'}</Button>}
+          </div>
+        })}
       </div>
     </div>
     {(artist.portraitAttribution || artist.backgroundAttribution) && <p className="text-sm text-muted-foreground">
@@ -71,11 +76,13 @@ export function ArtistProfile({ artist, songs, page, total, loading, busy, error
     {loading && <p className="text-sm text-muted-foreground" role="status">正在读取歌曲…</p>}
     {!loading && !songsError && <div className="divide-y divide-border rounded-lg border border-border">
       {songs.map(song => <div key={song.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 px-3 py-2.5 hover:bg-muted/40">
-        <div className="min-w-0 basis-48">
+        <SongCover songId={song.id} title={songTitle(song)} metadata={song.metadata} className="size-9" />
+        <div className="min-w-0 grow basis-32">
           <h4 className="font-semibold wrap-anywhere">{songTitle(song)}</h4>
           <p className="text-sm text-muted-foreground wrap-anywhere">{song.relativePath}</p>
         </div>
-        <div className="ml-auto flex gap-1">
+        <div className="ml-auto flex flex-wrap gap-1">
+          <Button type="button" variant="ghost" size="sm" aria-label={'播放 ' + songTitle(song)} onClick={() => play(toPlayerSong(song))}><Play aria-hidden="true" /></Button>
           <Button variant="ghost" size="sm" disabled={busy} onClick={() => onEdit(song)}>订正歌曲</Button>
           <Button variant="ghost" size="sm" disabled={busy} onClick={() => onReset(song)}>恢复歌手</Button>
         </div>

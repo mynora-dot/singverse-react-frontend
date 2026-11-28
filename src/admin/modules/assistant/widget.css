@@ -7,3 +7,8 @@
 @media (prefers-reduced-motion: reduce) {
   .assistant-pet-reaction.is-dragging { transform: none; }
 }
+
+.sv-assistant-widget { bottom: calc(var(--sv-player-floor) + 12px); }
+.sv-admin-shell:has(.sv-player-stage[data-mode="pip"][data-side="right"][open]) .sv-assistant-widget {
+  bottom: min(calc(var(--sv-player-floor) + var(--sv-pip-width) * .5625 + 24px), calc(100dvh - 68px));
+}

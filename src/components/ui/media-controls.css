@@ -1,0 +1,77 @@
+.sv-progress {
+  position: relative;
+  display: block;
+  min-inline-size: 0;
+  block-size: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background-color: var(--muted);
+}
+
+.sv-progress-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background-image: linear-gradient(to right, transparent 30%, rgb(255 255 255 / 22%));
+  transform-origin: left center;
+  transition: transform 240ms var(--ease-out);
+}
+.sv-progress:dir(rtl) .sv-progress-fill { transform-origin: right center; }
+.sv-progress[data-state="indeterminate"] .sv-progress-fill {
+  width: 36%;
+  animation: sv-progress-cycle 1.5s ease-in-out infinite;
+}
+@keyframes sv-progress-cycle { from { translate: -100% 0; } to { translate: 280% 0; } }
+
+.sv-slider {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  block-size: 24px;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+.sv-slider[data-disabled] { opacity: .5; cursor: not-allowed; }
+.sv-slider-track {
+  position: relative;
+  flex: 1;
+  block-size: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background-color: color-mix(in oklab, var(--muted-foreground) 27%, transparent);
+  transition: block-size 140ms var(--ease-out), background-color 140ms;
+}
+.sv-slider-range { position: absolute; block-size: 100%; border-radius: inherit; background-color: var(--primary); }
+.sv-slider-thumb {
+  display: block;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--card);
+  border-radius: 50%;
+  background-color: var(--primary);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 30%);
+  opacity: 0;
+  scale: .74;
+  transition: opacity 130ms, scale 150ms var(--ease-out);
+}
+.sv-slider:not([data-disabled]):is(:hover, :active, :focus-within) .sv-slider-track { block-size: 6px; }
+.sv-slider:not([data-disabled]):is(:hover, :active, :focus-within) .sv-slider-thumb { opacity: 1; scale: 1; }
+.sv-slider-thumb:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+@media (pointer: coarse) {
+  .sv-slider-thumb { opacity: 1; scale: 1; }
+}
+
+@media (forced-colors: active) {
+  .sv-slider-track, .sv-progress { border: 1px solid CanvasText; }
+  .sv-slider-range, .sv-progress-fill { forced-color-adjust: none; background: Highlight; }
+  .sv-slider-thumb { opacity: 1; background: Highlight; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sv-progress[data-state="indeterminate"] .sv-progress-fill { animation: none; }
+}

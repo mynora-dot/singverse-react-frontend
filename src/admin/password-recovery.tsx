@@ -4,6 +4,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { fieldClass, FormField, TextInput, WorkbenchForm } from '@/components/workbench/fields'
 import { authRequest } from '@/lib/auth'
+import { copyText } from '@/lib/copy-text'
 import { disableAutomaticLogin } from '@/lib/login-preferences'
 
 type Deployment = 'local' | 'docker' | 'native'
@@ -42,26 +43,7 @@ export function PasswordRecovery({ initialUsername, onBack }: { initialUsername:
   }, [])
 
   async function copyCommands() {
-    let copied = false
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(commands)
-        copied = true
-      }
-    } catch { /* A plain HTTP NAS can use the selection fallback. */ }
-    if (!copied && container.current) {
-      const previous = document.activeElement
-      const field = document.createElement('textarea')
-      field.value = commands
-      field.readOnly = true
-      field.style.cssText = 'position:fixed;left:-9999px;top:0'
-      container.current.appendChild(field)
-      field.select()
-      try { copied = document.execCommand('copy') }
-      catch { /* The displayed commands are selectable. */ }
-      field.remove()
-      if (previous instanceof HTMLElement) previous.focus({ preventScroll: true })
-    }
+    const copied = await copyText(commands, container.current ?? document.body)
     setCopyMessage(copied ? '命令已复制' : '请选中命令手动复制')
   }
 
@@ -108,10 +90,10 @@ export function PasswordRecovery({ initialUsername, onBack }: { initialUsername:
 
   return (
     <section ref={container} className="grid min-w-0 gap-4" aria-labelledby="recovery-title">
-      <h2 id="recovery-title" className="text-2xl font-semibold">忘记密码</h2>
-      <details className="rounded-lg border border-border px-4">
+      <h1 id="recovery-title" className="text-2xl font-semibold">忘记密码</h1>
+      <details className="min-w-0 rounded-lg border border-border px-4">
         <summary className="py-3 text-sm font-semibold">如何获取重置码</summary>
-        <div className="grid gap-3 pb-4 text-sm leading-relaxed text-muted-foreground">
+        <div className="grid min-w-0 gap-3 pb-4 text-sm leading-relaxed text-muted-foreground">
           <p>在部署主机的 Go 后端项目目录执行命令，按提示输入 RESET。重新启动服务后输入重置码。重置码 15 分钟内有效，仅能使用一次。</p>
           <label className="grid gap-1">运行方式
             <select className={fieldClass} value={deployment} onChange={event => { setDeployment(event.currentTarget.value as Deployment); setCopyMessage('') }} disabled={busy}>
@@ -121,7 +103,7 @@ export function PasswordRecovery({ initialUsername, onBack }: { initialUsername:
             </select>
           </label>
           {deployment === 'native' && <p>先停止业务进程，沿用原配置执行命令，然后重新启动业务进程。</p>}
-          <pre className="rounded-md bg-background p-3 font-mono text-xs whitespace-pre-wrap break-all">{commands}</pre>
+          <pre tabIndex={0} aria-label="密码重置命令" className="rounded-md bg-background max-w-full overflow-x-auto p-3 font-mono text-xs whitespace-pre">{commands}</pre>
           <div className="flex flex-wrap items-center gap-2">
             <Button type="button" variant="outline" onClick={() => void copyCommands()}><Clipboard aria-hidden="true" />复制命令</Button>
             <span role="status">{copyMessage}</span>
@@ -143,7 +125,7 @@ export function PasswordRecovery({ initialUsername, onBack }: { initialUsername:
         <FormField label="确认新密码" htmlFor="reset-confirmation" error={invalid?.field === 'reset-confirmation' ? invalid.message : undefined}>
           <TextInput {...fieldState('reset-confirmation')} size="large" name="confirmPassword" type="password" value={confirmation} onChange={event => { setConfirmation(event.target.value); clearFieldError('reset-confirmation') }} autoComplete="new-password" maxLength={256} placeholder="再次输入新密码" disabled={busy} required />
         </FormField>
-        <Button type="submit" disabled={busy || !username.trim() || !resetToken.trim() || !password || !confirmation}>{busy ? '正在重置…' : '重置密码'}</Button>
+        <Button type="submit" size="lg" disabled={busy || !username.trim() || !resetToken.trim() || !password || !confirmation}>{busy ? '正在重置…' : '重置密码'}</Button>
         <Button type="button" variant="ghost" disabled={busy} onClick={() => onBack()}>返回登录</Button>
       </WorkbenchForm>
     </section>

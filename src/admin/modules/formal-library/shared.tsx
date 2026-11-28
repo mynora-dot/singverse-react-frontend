@@ -8,7 +8,7 @@ import { SheetContent } from '@/components/ui/sheet'
 import { cn } from '@/lib/utils'
 import { formalTitle, type FormalDocument } from './api'
 
-export const field = 'min-h-11 min-w-0 rounded-md border border-border bg-card px-3 text-sm'
+export const field = 'sv-field'
 export const versionKinds: Record<string, string> = {
   UNKNOWN: '待确认类型', MV: '音乐视频', KTV: 'KTV', LIVE: '现场', AUDIO: '音频', OTHER: '其他',
 }

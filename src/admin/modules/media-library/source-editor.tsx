@@ -9,6 +9,7 @@ import { useAdminNavigationBlocker } from '../../navigation-blocker'
 import { uploadPackage } from '../background-tasks/package-uploads'
 import { validateSharePackage } from '../background-tasks/share-imports'
 import { FilenameParserView, FilenameProfilesView } from '../filename-parser'
+import { readPreferredFilenameProfile } from '../filename-parser/profile-preference'
 import type { ParserWorkspace } from '../filename-parser/types'
 import type { WorkbenchHandle } from '../filename-parser/workbench-dialog'
 import { media } from './api'
@@ -38,13 +39,13 @@ export interface SourceEditorOptions { type: SourceType; item?: MediaSource; for
 export interface ConfirmCopy { title: string; text: string; accept: string; cancel?: string }
 export type Confirm = (options: ConfirmCopy) => Promise<boolean>
 
-const field = 'min-h-11 w-full min-w-0 rounded-md border border-border bg-background px-3 text-sm disabled:opacity-65'
-const steps = ['连接歌曲来源', '添加方式', '确认添加']
+const field = 'sv-field w-full disabled:opacity-65'
+const steps = ['连接媒体来源', '扫描与识别', '确认添加']
 
-function initialDraft({ item, type, forImport, forDownloads }: SourceEditorOptions): Draft {
+function initialDraft({ item, type, forImport, forDownloads }: SourceEditorOptions, defaultProfile: string): Draft {
   return {
     type, name: item?.name ?? '', location: item?.location ?? '', username: item?.username ?? '', password: '', clearPassword: false,
-    scanEnabled: item?.scanEnabled ?? false, scanCron: item?.scanCron ?? '0 3 * * *', parserProfileId: item?.parserProfileId ?? 'default',
+    scanEnabled: item?.scanEnabled ?? false, scanCron: item?.scanCron ?? '0 3 * * *', parserProfileId: item?.parserProfileId ?? defaultProfile,
     useForLxDownloads: item?.useForLxDownloads ?? !!forDownloads, importMode: !!forImport, previewImport: false, autoExtractEmbedded: false,
   }
 }
@@ -82,7 +83,11 @@ export function SourceEditor({ options, sources, profiles, profileLoading, profi
   onClose: () => void
 }) {
   const editing = options.item
-  const [draft, setDraft] = useState(() => initialDraft(options))
+  const [initial] = useState(() => {
+    const preferred = readPreferredFilenameProfile()
+    return initialDraft(options, preferred && (!profiles || profiles.profiles.some(profile => profile.id === preferred)) ? preferred : 'default')
+  })
+  const [draft, setDraft] = useState(initial)
   const [step, setStep] = useState(1)
   const [picker, setPicker] = useState(false)
   const [panel, setPanel] = useState<'source' | 'profiles' | 'rules'>(options.recognition ? 'profiles' : 'source')
@@ -101,7 +106,7 @@ export function SourceEditor({ options, sources, profiles, profileLoading, profi
   const dialogScroll = useRef<HTMLDivElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const priorStep = useRef(step)
-  const baseline = useRef(JSON.stringify(initialDraft(options)))
+  const baseline = useRef(JSON.stringify(initial))
   const dirty = JSON.stringify(draft) !== baseline.current || !!draft.file
   const importing = !editing && draft.type === 'WEBDAV' && draft.importMode
   const selected = profiles?.profiles.find(item => item.id === draft.parserProfileId)
@@ -111,6 +116,15 @@ export function SourceEditor({ options, sources, profiles, profileLoading, profi
     currentDialog.current = true
     return () => { currentDialog.current = false }
   }, [])
+
+  useEffect(() => {
+    const preferred = initial.parserProfileId
+    if (editing || !profiles || preferred === 'default' ||
+      profiles.profiles.some(item => item.id === preferred)) return
+    baseline.current = JSON.stringify({ ...initial, parserProfileId: 'default' })
+    setDraft(value => value.parserProfileId === preferred ? { ...value, parserProfileId: 'default' } : value)
+    setProfileId(value => value === preferred ? 'default' : value)
+  }, [editing, initial, profiles])
 
   useEffect(() => {
     if (priorStep.current !== step) {

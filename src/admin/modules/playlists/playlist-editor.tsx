@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, CircleAlert, GripVertical, Headphones, Pencil, Plus, Sparkles, Trash2, Undo2, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Check, CircleAlert, GripVertical, Headphones, Pencil, Plus, Sparkles, Trash2, Undo2, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { SongCover } from '@/components/song-cover'
 import { Alert, AlertTitle } from '@/components/ui/alert'
@@ -7,11 +7,14 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
 import { maxPlaylistSongs, type Draft, type Generation, type Model, type PlaylistFields, type Song } from './api'
+import { PlaylistCollage } from './playlist-collage'
 import { fieldClass, playlistSongSource, playlistSongVersion } from './presentation'
 import { TextArea, TextInput, WorkbenchForm } from '@/components/workbench/fields'
+import { SelectionIndicator } from '@/components/ui/selection-indicator'
 
 interface PlaylistEditorProps {
   editing: boolean
+  startWithAi?: boolean
   form: PlaylistFields
   songs: Record<string, Song>
   generation: Generation
@@ -40,26 +43,24 @@ interface PlaylistEditorProps {
 }
 
 export function PlaylistEditor({
-  editing, form, songs, generation, models, modelError, proposal, busy, generating, dirty, error, reload, savedChanges, undoLabel,
+  editing, startWithAi, form, songs, generation, models, modelError, proposal, busy, generating, dirty, error, reload, savedChanges, undoLabel,
   onClose, onSave, onForm, onGeneration, onOpenPicker, onReorder, onRemove, onGenerate,
   onDismissProposal, onUseProposal, onUndo, restoreFocus,
 }: PlaylistEditorProps) {
   const editorId = useId()
-  const [aiOpen, setAiOpen] = useState(false)
-  const [metadataExpanded, setMetadataExpanded] = useState(false)
+  const [aiOpen, setAiOpen] = useState(!!startWithAi)
+  const [metadataExpanded, setMetadataExpanded] = useState(!editing && !startWithAi)
   const [dragFrom, setDragFrom] = useState<number | null>(null)
   const [dragOver, setDragOver] = useState<number | null>(null)
   const promptInput = useRef<HTMLTextAreaElement>(null)
   const aiHeading = useRef<HTMLHeadingElement>(null)
   const songsHeading = useRef<HTMLHeadingElement>(null)
-  const aiButton = useRef<HTMLButtonElement>(null)
   const songRows = useRef<HTMLOListElement>(null)
   const scrollBody = useRef<HTMLDivElement>(null)
   const workspace = useRef<HTMLElement>(null)
   const blocked = busy || generating
   const title = editing ? '编辑歌单' : '创建歌单'
-  const coverIds = form.songIds.slice(0, 4)
-  if (coverIds.length > 1) while (coverIds.length < 4) coverIds.push(form.songIds[coverIds.length % form.songIds.length]!)
+  const coverSongs = form.songIds.slice(0, 4).map(id => songs[id] ?? { id, title: '' })
   const validLimit = Number.isInteger(generation.limit) && generation.limit >= 1 && generation.limit <= 50
   const modelStatus = modelError ? '模型读取失败' : models ? '暂无可用模型' : '正在读取模型…'
   const modelName = models?.find(model => model.id === generation.modelServiceId)?.name || modelStatus
@@ -76,12 +77,11 @@ export function PlaylistEditor({
     if (workspace.current) workspace.current.scrollTop = 0
   }
 
-  function backToSongs(target: 'ai' | 'songs') {
+  function backToSongs() {
     setAiOpen(false)
     requestAnimationFrame(() => {
       resetWorkspaceScroll()
-      const next = target === 'ai' ? aiButton.current : songsHeading.current
-      next?.focus({ preventScroll: true })
+      songsHeading.current?.focus({ preventScroll: true })
     })
   }
   function removeAndFocus(index: number) {
@@ -111,12 +111,7 @@ export function PlaylistEditor({
             <aside className="min-w-0 space-y-3 border-b border-border bg-muted/65 p-4 md:overflow-y-auto md:border-r md:border-b-0" aria-label="歌单资料">
               <h3 className="hidden text-sm font-semibold md:block">歌单资料</h3>
               <div className="flex items-center gap-3 md:block">
-                <div className={cn('aspect-square w-14 shrink-0 overflow-hidden rounded-lg bg-secondary md:w-full',
-                  coverIds.length > 1 ? 'grid grid-cols-2 grid-rows-2' : 'grid place-items-center')}
-                  role="img" aria-label={coverIds.length ? '由所选歌曲封面组成的歌单封面' : '暂无歌单封面'}>
-                  {coverIds.map((id, index) => <SongCover key={`${id}-${index}`} songId={id} title={songs[id]?.title} coverVersion={songs[id]?.coverVersion} fallbackOnly={!songs[id]?.coverPath} className="size-full rounded-none" />)}
-                  {!coverIds.length && <Headphones aria-hidden="true" className="size-7 text-muted-foreground md:size-12" />}
-                </div>
+                <PlaylistCollage songs={coverSongs} className="sv-playlist-editor-art" />
                 <div className="min-w-0 grow md:hidden">
                   <h2 className="truncate text-sm font-semibold">{form.name || '未命名歌单'}</h2>
                   <p className="text-sm text-muted-foreground">{form.songIds.length} 首歌曲</p>
@@ -134,7 +129,7 @@ export function PlaylistEditor({
                 </label>
                 <label className="grid gap-2 text-sm text-muted-foreground">
                   简介
-                  <TextArea className="w-full rounded-md border border-border bg-card p-3 text-sm text-foreground" rows={4} maxLength={1000}
+                  <TextArea className="w-full resize-none rounded-md border border-border bg-card p-3 text-sm text-foreground" rows={4} maxLength={1000}
                     aria-label="歌单简介" value={form.description} disabled={blocked} onChange={event => onForm({ description: event.target.value })} />
                 </label>
               </div>
@@ -155,31 +150,34 @@ export function PlaylistEditor({
                   </ol>}
                 </details>}
               </div>}
+              <div role="group" aria-label="歌单编辑模式" className="sv-segmented sv-playlist-mode">
+                <button type="button" aria-pressed={!aiOpen} disabled={blocked} onClick={() => { setAiOpen(false); resetWorkspaceScroll() }}>
+                  {!aiOpen && <SelectionIndicator id={editorId + '-mode'} />}曲目拖拽编排
+                </button>
+                <button type="button" aria-pressed={aiOpen} disabled={blocked} onClick={() => { setAiOpen(true); setMetadataExpanded(false) }}>
+                  {aiOpen && <SelectionIndicator id={editorId + '-mode'} />}<Sparkles aria-hidden="true" />AI 选歌工作区
+                </button>
+              </div>
               {!aiOpen ? (
                 <>
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-2"><h3 ref={songsHeading} tabIndex={-1} className="font-semibold">歌曲</h3><Badge variant="outline">{form.songIds.length} / {maxPlaylistSongs}</Badge></div>
                     <Button type="button" disabled={blocked} onClick={onOpenPicker}><Plus aria-hidden="true" />选择歌曲</Button>
                   </div>
-                  <button type="button" ref={aiButton} disabled={blocked} onClick={() => { setAiOpen(true); setMetadataExpanded(false) }}
-                    className="flex min-h-12 w-full items-center gap-2 rounded-lg bg-secondary px-3 py-2 text-left text-sm hover:bg-muted disabled:opacity-50">
-                    <Sparkles className="size-5 shrink-0 text-primary" aria-hidden="true" /><strong className="shrink-0">AI 选歌</strong><span className="text-muted-foreground">说说你的想法，挑选适合的曲目</span><ArrowRight className="ml-auto size-4 shrink-0" aria-hidden="true" />
-                  </button>
                   {form.songIds.length ? (
                     <ol ref={songRows} aria-label="歌单歌曲顺序" className="divide-y divide-border border-y border-border">
                       {form.songIds.map((id, index) => {
                         const song = songs[id]
                         return (
                           <li key={id} className={cn('flex min-w-0 items-center gap-1.5 py-1.5 sm:gap-2', dragFrom === index && 'opacity-50', dragOver === index && dragFrom !== index && 'shadow-[inset_0_2px_var(--primary)]')}
-                            draggable={!blocked} onDragStart={event => {
+                            onDragOver={event => { if (dragFrom !== null) { event.preventDefault(); setDragOver(index) } }}
+                            onDrop={event => { event.preventDefault(); if (dragFrom !== null && !blocked) onReorder(dragFrom, index); finishDrag() }}>
+                            <span draggable={!blocked} className="sv-playlist-grip" title="拖动调整顺序" onDragStart={event => {
                               if (blocked) { event.preventDefault(); return }
                               setDragFrom(index)
                               event.dataTransfer.effectAllowed = 'move'
                               event.dataTransfer.setData('text/plain', String(index))
-                            }} onDragOver={event => { if (dragFrom !== null) { event.preventDefault(); setDragOver(index) } }}
-                            onDrop={event => { event.preventDefault(); if (dragFrom !== null && !blocked) onReorder(dragFrom, index); finishDrag() }}
-                            onDragEnd={finishDrag}>
-                            <span className="flex min-w-6 items-center gap-0.5 text-xs text-muted-foreground tabular-nums sm:min-w-8"><GripVertical className="hidden size-4 sm:block" aria-hidden="true" />{index + 1}</span>
+                            }} onDragEnd={finishDrag}><GripVertical className="size-4" aria-hidden="true" />{index + 1}</span>
                             <SongCover songId={id} title={song?.title} coverVersion={song?.coverVersion} fallbackOnly={!song?.coverPath} className="size-10" />
                             <div className="mr-auto min-w-0 flex-1 space-y-0.5">
                               <strong className="block truncate text-sm" title={song?.title}>{song?.title || '已选择歌曲'}</strong>
@@ -210,7 +208,6 @@ export function PlaylistEditor({
                       <h3 ref={aiHeading} tabIndex={-1} className="shrink-0 font-semibold">AI 选歌</h3>
                       <Badge variant="outline" className="max-w-52 truncate">{modelName}</Badge>
                     </div>
-                    <Button type="button" variant="ghost" size="sm" disabled={blocked} onClick={() => backToSongs('ai')}><ArrowLeft aria-hidden="true" />返回歌曲</Button>
                   </header>
                   {modelError && <Alert variant="destructive"><CircleAlert aria-hidden="true" /><AlertTitle>{modelError}</AlertTitle></Alert>}
                   {proposal ? (
@@ -232,7 +229,7 @@ export function PlaylistEditor({
                       <p className="text-sm text-muted-foreground">{proposal.songIds.length ? `使用后将替换名称、简介和当前 ${form.songIds.length} 首歌曲，可撤销。` : '没有选到合适的歌曲，可调整要求或手动选歌。'}</p>
                       <div className="flex flex-wrap justify-end gap-2">
                         <Button type="button" variant="outline" disabled={blocked} onClick={onDismissProposal}>放弃建议</Button>
-                        <Button type="button" disabled={blocked || !proposal.songIds.length} onClick={() => { onUseProposal(); backToSongs('songs') }}><Check aria-hidden="true" />使用建议替换歌单</Button>
+                        <Button type="button" disabled={blocked || !proposal.songIds.length} onClick={() => { onUseProposal(); backToSongs() }}><Check aria-hidden="true" />使用建议替换歌单</Button>
                       </div>
                     </div>
                   ) : (
@@ -276,7 +273,7 @@ export function PlaylistEditor({
           </div>
           <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-card px-4 py-3 md:px-7">
             <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" role="status">
-              <span>{undoLabel || (dirty ? '有未保存的修改' : '编辑后记得保存')}</span>
+              <span>{undoLabel || (dirty ? '有未保存的修改' : '')}</span>
               {undoLabel && <Button type="button" size="sm" variant="ghost" disabled={blocked} onClick={() => {
                 onUndo()
                 if (!aiOpen) requestAnimationFrame(() => songsHeading.current?.focus())

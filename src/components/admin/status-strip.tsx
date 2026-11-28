@@ -2,7 +2,7 @@ import type { ComponentProps, ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
 export function StatusStrip({ className, children, actions, ...props }: ComponentProps<'div'> & { actions?: ReactNode }) {
-  return <div data-slot="status-strip" className={cn('flex min-h-12 min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 rounded-[0.625rem] border border-border bg-card px-3 py-1.5 text-sm sm:px-4', className)} {...props}>
+  return <div data-slot="status-strip" className={cn('flex min-h-12 min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 rounded-2xl border border-border/80 bg-card/85 px-3 py-1.5 text-sm shadow-2xs sm:px-4', className)} {...props}>
     <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">{children}</div>
     {actions && <div className="flex min-w-0 flex-wrap items-center gap-1.5">{actions}</div>}
   </div>

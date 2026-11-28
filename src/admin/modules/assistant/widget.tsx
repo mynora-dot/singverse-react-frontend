@@ -1,8 +1,9 @@
 import { ArrowRight, MessageSquare, X } from 'lucide-react'
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
 import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { useAdminPlayerLayout } from '../../player/admin-player'
 import { loadAssistantSettings, useAssistantSettings } from '../ai-settings/assistant-settings'
 import { PetAppearance } from '../ai-settings/pets'
 import { ConversationPane } from './conversation-pane'
@@ -38,7 +39,7 @@ const greetingFrames = [
   { transform: 'none' },
 ]
 
-function WidgetConversation({ onClose }: { onClose: () => void }) {
+export function WidgetConversation({ onClose }: { onClose: () => void }) {
   useAssistant()
   const state = useAssistantState()
   const id = state.detail?.conversation.id
@@ -57,7 +58,9 @@ function WidgetConversation({ onClose }: { onClose: () => void }) {
 export function AssistantWidget({ account }: { account: string }) {
   const settings = useAssistantSettings()
   const [open, setOpen] = useState(false)
+  const layout = useAdminPlayerLayout()
   const [position, setPosition] = useState<Position | null>(() => readStoredPosition(account))
+  const [safePosition, setSafePosition] = useState<Position | null>(null)
   const [panelStyle, setPanelStyle] = useState<CSSProperties>()
   const [dragging, setDragging] = useState(false)
   const [hidden, setHidden] = useState(document.hidden)
@@ -69,9 +72,26 @@ export function AssistantWidget({ account }: { account: string }) {
   const suppress = useRef(false)
   const petMode = settings?.displayMode !== 'CHAT'
 
+  function floor() {
+    const bars = [...document.querySelectorAll('.sv-player-dock, .sv-admin-mobile-tabs')].filter(element => element.getClientRects().length)
+    return Math.min(window.innerHeight, ...bars.map(element => element.getBoundingClientRect().top))
+  }
+
+  function pipBounds() {
+    return document.querySelector('.sv-player-stage[data-mode="pip"][open]')?.getBoundingClientRect()
+  }
+
   function clamp(x: number, y: number) {
     const box = launcher.current?.getBoundingClientRect()
-    return { x: Math.max(8, Math.min(x, window.innerWidth - (box?.width ?? 100) - 8)), y: Math.max(8, Math.min(y, window.innerHeight - (box?.height ?? 48) - 8)) }
+    const width = box?.width ?? 100
+    const height = box?.height ?? 48
+    const left = Math.max(8, Math.min(x, window.innerWidth - width - 8))
+    let top = Math.max(8, Math.min(y, floor() - height - 8))
+    const pip = pipBounds()
+    if (pip && left < pip.right + 8 && left + width + 8 > pip.left && top + height + 8 > pip.top && top < pip.bottom + 8) {
+      top = Math.max(8, pip.top - height - 8)
+    }
+    return { x: left, y: top }
   }
 
   function placePanel() {
@@ -79,10 +99,20 @@ export function AssistantWidget({ account }: { account: string }) {
     if (!box) return
     const width = Math.min(370, window.innerWidth - 32)
     const left = Math.max(8, Math.min(box.right - width, window.innerWidth - width - 8))
-    const below = box.top < window.innerHeight / 2
-    setPanelStyle({ left, ...(below ? { top: box.bottom + 12, maxHeight: Math.max(80, window.innerHeight - box.bottom - 24) } :
-      { bottom: window.innerHeight - box.top + 12, maxHeight: Math.max(80, box.top - 24) }) })
+    const pip = pipBounds()
+    const bottom = pip && left < pip.right + 8 && left + width + 8 > pip.left ? Math.min(floor(), pip.top - 8) : floor()
+    if (bottom - box.bottom > Math.max(116, box.top - 24)) {
+      setPanelStyle({ left, top: box.bottom + 8, maxHeight: Math.max(64, bottom - box.bottom - 12) })
+    } else {
+      const anchor = Math.min(box.top, bottom)
+      setPanelStyle({ left, bottom: window.innerHeight - anchor + 8, maxHeight: Math.max(64, anchor - 18) })
+    }
   }
+
+  useLayoutEffect(() => {
+    const frame = requestAnimationFrame(() => setSafePosition(position ? clamp(position.x, position.y) : null))
+    return () => cancelAnimationFrame(frame)
+  }, [position, layout, settings?.enabled, settings?.displayMode])
 
   useEffect(() => {
     setPosition(() => {
@@ -117,7 +147,7 @@ export function AssistantWidget({ account }: { account: string }) {
     placePanel()
     window.addEventListener('resize', placePanel)
     return () => window.removeEventListener('resize', placePanel)
-  }, [open, position])
+  }, [open, safePosition, layout])
   useEffect(() => { if (open) closer.current?.focus() }, [open])
   useEffect(() => () => greeting.current?.cancel(), [petMode, settings?.enabled, settings?.petId])
 
@@ -157,8 +187,8 @@ export function AssistantWidget({ account }: { account: string }) {
 
   if (!settings?.enabled) return null
   return (
-    <aside className="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 sm:right-6" aria-label="AI 助手"
-      style={position ? { top: position.y, left: position.x, right: 'auto', bottom: 'auto' } : undefined}
+    <aside className="sv-assistant-widget fixed right-4 z-30 sm:right-6" aria-label="AI 助手"
+      style={safePosition ? { top: safePosition.y, left: safePosition.x, right: 'auto', bottom: 'auto' } : undefined}
       onKeyDown={event => { if (event.key === 'Escape' && open) { event.stopPropagation(); close() } }}>
       {open && <section id="sv-assistant-panel" role="dialog" aria-label="SingVerse AI 助手" className="fixed w-[min(370px,calc(100vw-32px))] overflow-y-auto overscroll-contain rounded-xl border border-border bg-card shadow-xl" style={panelStyle}>
         <header className="flex items-center gap-2 border-b border-border p-2 pl-3">

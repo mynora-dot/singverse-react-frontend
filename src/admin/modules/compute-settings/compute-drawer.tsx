@@ -2,7 +2,7 @@ import type { ReactNode, Ref } from 'react'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 
-export const field = 'min-h-11 w-full min-w-0 rounded-md border border-border bg-background px-3 text-sm disabled:opacity-55'
+export const field = 'sv-field w-full disabled:opacity-55'
 
 export function ComputeDrawer({ title, busy, children, footer, onClose, titleRef, opener }: {
   title: string

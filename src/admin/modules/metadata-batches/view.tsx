@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useNavigation } from 'react-router'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Progress } from '@/components/ui/progress'
 import { AdminPage, DataPanel, DataToolbar, SearchToolbar, StatusStrip } from '@/components/admin'
-import { PageActions } from '@/components/ui/page-header'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Switch } from '@/components/ui/switch'
 import { NumberedPages } from '@/components/admin/numbered-pages'
@@ -49,8 +49,8 @@ function BatchStatus({ batch, previous, busy, loading, configured, notify, refre
       <h2 className="sr-only lg:not-sr-only lg:font-semibold">{previous ? '上一次匹配结果' : '当前查看的匹配批次'}</h2>
       <span className="inline-flex items-center gap-1 font-semibold text-primary"><Icon className="size-4" aria-hidden="true" />{batchNames[batch.status] || batch.status}</span>
       <span><strong className="tabular-nums">{batch.completed} / {batch.total}</strong> 首已处理</span>
-      <span className="hidden text-muted-foreground lg:inline"><strong>{batch.applied}</strong> 已应用 · <strong>{batch.review}</strong> 待审核</span>
-      {!!batch.failed && <span className="hidden text-destructive lg:inline"><strong>{batch.failed}</strong> 失败</span>}
+      <span className="text-muted-foreground"><strong>{batch.applied}</strong> 已采纳 · <strong>{batch.review}</strong> 待核对或未命中</span>
+      {!!batch.failed && <span className="text-destructive"><strong>{batch.failed}</strong> 失败</span>}
       <span className="text-muted-foreground"><span className="hidden sm:inline">本批次</span>自动写入：<strong>{batch.autoApply ? '开启' : '关闭'}</strong></span>
       <div className={group + ' ml-auto gap-0.5'}>
         {batch.status === 'RUNNING' && <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => notify('pause')}>暂停</Button>}
@@ -59,7 +59,7 @@ function BatchStatus({ batch, previous, busy, loading, configured, notify, refre
         <Button type="button" variant="ghost" size="icon" className="size-7 sm:size-8" disabled={busy || loading} aria-label="刷新进度" title="刷新进度" onClick={refresh}><RefreshCw aria-hidden="true" /></Button>
       </div>
     </div>
-    <div className="h-1 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="歌曲匹配处理进度" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}><div className="h-full rounded-full bg-primary" style={{ width: percent + '%' }} /></div>
+    <Progress aria-label="歌曲匹配处理进度" value={percent} />
   </section>
 }
 
@@ -437,12 +437,10 @@ export function MetadataBatchesView() {
         } : undefined
 
   return <AdminPage>
-    <PageActions title="歌曲信息">
-      <Button type="button" size="sm" className="[@media(pointer:coarse)]:h-9" disabled={!canStart} title={startReason} onClick={openStart}><Play aria-hidden="true" />开始匹配</Button>
-    </PageActions>
-    <StatusStrip aria-label="匹配配置" className="min-h-10 px-2.5 py-1 [&>div:first-child]:w-full [&>div:first-child]:gap-x-1.5 sm:[&>div:first-child]:gap-x-3">
-      {selectionPreview ? <div className={group}><span className={muted}>下一次匹配范围</span><strong>曲库所选 {selectedIds.length} 首歌曲</strong><Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => { setSourceId(''); updateRoute({ songIds: undefined }) }}>改为选择来源</Button></div>
-        : <label className="flex min-w-0 items-center gap-1.5 text-xs sm:text-sm"><span className="sr-only shrink-0 sm:not-sr-only">下一次匹配范围</span><select className="min-h-8 w-26 min-w-0 rounded-md border border-border bg-card px-1.5 text-xs sm:w-48 sm:px-2 sm:text-sm" aria-label="匹配歌曲来源" title="用于下一次匹配，不改变当前批次" value={sourceId} disabled={sourceLoading || busy} onChange={event => setSourceId(event.target.value)}><option value="">全部媒体来源</option>{sources.map(source => <option key={source.id} value={source.id}>{source.name}</option>)}</select></label>}
+    <StatusStrip aria-label="匹配配置"
+      actions={<Button type="button" size="sm" disabled={!canStart} title={startReason} onClick={openStart}><Play aria-hidden="true" />开始补齐资料</Button>}>
+      {selectionPreview ? <div className={group}><span className={muted}>匹配范围</span><strong>曲库所选 {selectedIds.length} 首歌曲</strong><Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => { setSourceId(''); updateRoute({ songIds: undefined }) }}>改为选择来源</Button></div>
+        : <label className="flex min-w-0 items-center gap-1.5 text-xs sm:text-sm"><span className="sr-only shrink-0 sm:not-sr-only">匹配范围</span><select className="min-h-8 w-26 min-w-0 rounded-md border border-border bg-card px-1.5 text-xs sm:w-48 sm:px-2 sm:text-sm" aria-label="匹配歌曲来源" title="用于下一次匹配，不改变当前批次" value={sourceId} disabled={sourceLoading || busy} onChange={event => setSourceId(event.target.value)}><option value="">全部媒体来源</option>{sources.map(source => <option key={source.id} value={source.id}>{source.name}</option>)}</select></label>}
       <Button asChild variant="ghost" size="sm" className="h-8 gap-1 px-1.5 text-xs [@media(pointer:coarse)]:h-8 sm:px-2 sm:text-sm"><Link title={settingsSummary + '，间隔 ' + intervalSummary} to={'/system/music-platforms?' + new URLSearchParams({ returnTo: location.pathname + location.search + location.hash })}><Settings className="hidden sm:block" aria-hidden="true" />{config ? config.enabled ? `已启用 ${config.providers.length} 个平台` : '平台未启用' : '音乐平台设置'}<ArrowRight className="size-3" aria-hidden="true" /></Link></Button>
       {config && <span className="text-xs text-muted-foreground sm:text-sm">匹配阈值 <strong>{thresholdLabel}</strong></span>}
     </StatusStrip>

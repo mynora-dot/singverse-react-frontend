@@ -105,14 +105,14 @@ export function HardwareSettings({ hideFallback, onBusy, onChanged }: {
     }, '保存失败')
   }
 
-  return <section className="grid min-w-0 gap-4" aria-label="转码与硬件加速" aria-busy={busy}>
+  return <section className="sv-setting-group grid min-w-0 gap-3 p-3 sm:p-4" aria-label="转码与硬件加速" aria-busy={busy}>
     <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
       <h2 className="font-semibold">转码与硬件加速</h2>
       {settings && <Button size="sm" variant="ghost" disabled={busy} onClick={() => load(settingsStale)}>{settingsStale ? '重试读取硬件设置' : '重新读取设置'}</Button>}
     </header>
     {!settings ? <Button variant="outline" className="justify-self-start" disabled={busy} onClick={() => load()}>读取硬件加速设置</Button> : <>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="grid gap-2 text-sm">硬件加速方式<select className={field} aria-label="硬件加速方式" value={backend} disabled={busy}
+      <div className="grid gap-3">
+        <label className="sv-setting-row sv-setting-control text-sm">硬件加速方式<select className={field} aria-label="硬件加速方式" value={backend} disabled={busy}
           onChange={event => { setBackend(event.currentTarget.value); setResult(undefined); setSaved(false) }}>
           {unavailable && <option value={backend} disabled>{backend === 'software' ? '原 CPU 设置（请重新选择）' : '已配置方式未检测到'}</option>}
           {choices.map(choice => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
@@ -123,7 +123,7 @@ export function HardwareSettings({ hideFallback, onBusy, onChanged }: {
             : detected.length ? `检测到：${detected.map(videoBackendName).join('、')}` : '未检测到加速硬件'}</small>
         </aside>
       </div>
-      {!hideFallback && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={cpuFallback} disabled={busy || !settings.writable}
+      {!hideFallback && <label className="sv-setting-row flex items-center gap-2 border-t border-border text-sm"><input type="checkbox" checked={cpuFallback} disabled={busy || !settings.writable}
         onChange={event => { setFallback(event.currentTarget.checked); setSaved(false) }} />视频与伴奏加速不可用时使用 CPU</label>}
       <div className="flex flex-wrap gap-2">
         <Button disabled={busy || settingsStale || !settings.writable || unavailable} onClick={save}>保存硬件加速设置</Button>

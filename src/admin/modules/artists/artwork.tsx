@@ -1,8 +1,11 @@
+import type { ReactNode } from 'react'
+import { StatusDot, StatusStrip } from '@/components/admin'
 import { ArrowUpRight } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Progress } from '@/components/ui/progress'
 import { requestId } from '@/lib/request-id'
 import { artists } from './api'
 import { ErrorAlert, Modal, Pages, problem } from './shared'
@@ -112,6 +115,7 @@ export function ArtworkDialog({ open, selectedIds, single, filter, total, onClos
 }
 
 interface ArtworkProgressProps {
+  actions?: ReactNode
   batchId?: string
   refresh: number
   onChanged: () => void
@@ -122,7 +126,7 @@ export function ArtworkProgress(props: ArtworkProgressProps) {
   return <ArtworkProgressPanel key={props.batchId} {...props} />
 }
 
-function ArtworkProgressPanel({ batchId, refresh, onChanged, onArtist }: ArtworkProgressProps) {
+function ArtworkProgressPanel({ batchId, refresh, onChanged, onArtist, actions }: ArtworkProgressProps) {
   const [record, setRecord] = useState<ArtworkBatch | null>(null)
   const [expanded, setExpanded] = useState(!!batchId)
   const [page, setPage] = useState(1)
@@ -160,23 +164,21 @@ function ArtworkProgressPanel({ batchId, refresh, onChanged, onArtist }: Artwork
     return () => { request.abort(); clearTimeout(timer) }
   }, [attempt, batchId, page, refresh])
 
-  if (!error && !record) return null
+  if (!error && !record) return actions ? <div className="flex flex-wrap justify-end gap-2">{actions}</div> : null
   const percent = record?.total ? Math.floor(record.completed / record.total * 100) : 0
-  return <section className="grid min-w-0 gap-2 rounded-[0.625rem] border border-border bg-card px-3 py-2.5 sm:px-4" aria-label="封面获取进度">
+  return <section className="grid min-w-0 gap-2" aria-label="封面获取进度">
+    <StatusStrip actions={<>
+      {record && <Button variant="ghost" size="sm" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? '收起结果' : '查看结果'}</Button>}
+      {actions}
+    </>}>
+      {record && <>
+        <StatusDot tone={record.status === 'RUNNING' ? 'neutral' : 'success'}>{record.status === 'RUNNING' ? '正在获取封面' : '最近抓图批次'}</StatusDot>
+        <span>{artworkPlatforms[record.provider]} · {record.completed} / {record.total} 位</span>
+        <small className="text-muted-foreground">{record.counts.APPLIED || 0} 已获取 · {record.counts.REVIEW || 0} 待确认 · {record.counts.FAILED || 0} 失败</small>
+      </>}
+    </StatusStrip>
     {record && <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="grid gap-1">
-          <h2 className="font-semibold">{record.status === 'RUNNING' ? '正在为歌手收集封面' : '最近一次封面获取'}</h2>
-          <p className="text-sm text-muted-foreground">{artworkPlatforms[record.provider]} · 已处理 {record.completed} / {record.total} 位</p>
-        </div>
-        <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
-          <span><b className="text-foreground">{record.counts.APPLIED || 0}</b> 已获取</span>
-          <span><b className="text-foreground">{record.counts.REVIEW || 0}</b> 待确认</span>
-          <span><b className="text-foreground">{record.counts.FAILED || 0}</b> 失败</span>
-        </div>
-        <Button variant="outline" size="sm" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? '收起结果' : '查看结果'}</Button>
-      </div>
-      {record.status === 'RUNNING' && <progress className="h-1.5 w-full accent-primary" value={record.completed} max={record.total || 1} aria-label={`封面获取进度 ${percent}%`} />}
+      {record.status === 'RUNNING' && <Progress className="w-full" value={record.completed} max={record.total || 1} aria-label={`封面获取进度 ${percent}%`} />}
       {expanded && <div className="grid gap-2">
         <p className="text-sm text-muted-foreground">{record.counts.NO_MATCH || 0} 位未找到匹配 · {record.counts.SKIPPED || 0} 位保留原有设置</p>
         <ul className="divide-y divide-border">{record.items.map(item => <li key={item.id} className="flex flex-wrap items-center gap-2 py-2">

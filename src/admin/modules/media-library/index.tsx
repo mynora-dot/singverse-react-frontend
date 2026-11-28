@@ -6,6 +6,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { AdminPage, DataPanel } from '@/components/admin'
 import { PageActions } from '@/components/ui/page-header'
+import './source-library.css'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useVisiblePolling } from '../../use-visible-polling'
 import { parserProfiles } from '../filename-parser/api'
@@ -336,7 +337,7 @@ export function MediaLibraryView() {
 
   return <AdminPage>
     <PageActions title="歌曲来源" context={sources.length > 1 && <span className="text-sm text-muted-foreground" aria-label={`已读取 ${sources.length} 个歌曲来源${more ? '，可继续读取' : ''}`}>{sources.length} 个来源</span>}>
-      <Button type="button" size="sm" onClick={() => open({ type: 'LOCAL' })}><Plus aria-hidden="true" />添加来源</Button>
+      <Button type="button" size="sm" onClick={() => open({ type: 'LOCAL' })}><Plus aria-hidden="true" />添加媒体库来源</Button>
       <ActionsMenu label="歌曲来源的更多操作" triggerClassName="size-9">
         <Button variant="ghost" className="justify-start" disabled={loading} onClick={() => { void load(); refreshProfiles() }}><RefreshCw aria-hidden="true" />刷新</Button>
         <Button variant="ghost" className="justify-start" onClick={() => open({ type: 'WEBDAV', forImport: true })}><Upload aria-hidden="true" />导入资料包</Button>
@@ -354,7 +355,7 @@ export function MediaLibraryView() {
       {loaded && !loading && !sources.length && !error && <DataPanel empty={<>
         <FolderOpen className="size-8 text-muted-foreground" aria-hidden="true" /><p>暂无歌曲来源</p><Button onClick={() => open({ type: 'LOCAL' })}>添加来源</Button>
       </>} />}
-      {sources.map(source => {
+      <div className="sv-source-grid">{sources.map(source => {
         const View = source.type === 'LOCAL' ? LocalSourceCard : WebDavSourceCard
         return <View key={source.id} source={source} status={statuses[source.id]} result={scanResult[source.id]} scanDisabled={!!scanning}
           cancelling={cancelling.includes(source.id)} profileName={profiles?.profiles.find(item => item.id === source.parserProfileId)?.name ??
@@ -364,7 +365,7 @@ export function MediaLibraryView() {
           onEdit={opener => open({ type: source.type, item: source, opener })}
           onScan={showReceipt => { void scan(source, showReceipt) }} onCancel={() => { void cancelScan(source) }} onRemove={() => { void remove(source) }}
           onUpdated={() => { void readTask(source, true) }} onConfigured={(summary, showReceipt) => configured(source, summary, showReceipt)} />
-      })}
+      })}</div>
       {more && <Button variant="outline" className="justify-self-start" disabled={loading} onClick={() => { void load(true) }}>显示更多位置</Button>}
     </section>
     {metadata && <LocalMetadataDialog source={metadata.source} opener={metadata.opener} key={metadata.source.id}

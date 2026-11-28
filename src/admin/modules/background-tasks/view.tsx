@@ -1,11 +1,10 @@
 import { ArrowRight, FileText, FolderOpen, Headphones, RefreshCw } from 'lucide-react'
-import type { TableColumnsType } from 'antd'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { AdminPage, DataPanel, DataToolbar, SearchToolbar } from '@/components/admin'
-import { WorkbenchTable } from '@/components/admin/workbench-table'
+import { WorkbenchTable, type WorkbenchColumn } from '@/components/admin/workbench-table'
 import { PageActions } from '@/components/ui/page-header'
 import { backgroundTasks, type BackgroundTask, type ChildPage, type ItemPage, type TaskFilter, type TaskPage } from './api'
 import { getPackageUploads, removeUpload, subscribePackageUploads, uploadPackage, type PackageUpload } from './package-uploads'
@@ -14,7 +13,7 @@ import { ProgressBar, TaskStatus } from './progress'
 import { TaskBack, TaskDetailView, TaskPagination, type TaskDetail } from './task-detail'
 
 const listPath = '/system/tasks'
-const ranges = { ACTIVE: '未完成', HISTORY: '历史记录', ALL: '全部' }
+const ranges = { ACTIVE: '未完成', HISTORY: '历史记录（30 天）', ALL: '全部' }
 const field = 'min-h-9 min-w-0 max-w-[9rem] rounded-md border border-border bg-card px-1.5 text-xs sm:max-w-56 sm:px-2.5 sm:text-sm'
 
 function queryValue(params: URLSearchParams, key: string) {
@@ -97,7 +96,7 @@ function TaskListSelect({ value, label, empty, options, change }: { value: strin
 }
 
 function TaskRows({ list, detailPath }: { list: TaskPage; detailPath: (id: string) => string }) {
-  const columns: TableColumnsType<BackgroundTask> = [
+  const columns: WorkbenchColumn<BackgroundTask>[] = [
     { key: 'task', title: '批次与处理范围', width: '30%', render: (_, task) => {
       const Icon = isScan(task) ? FolderOpen : task.type.startsWith('AUDIO') ? Headphones : FileText
       const type = typeNames[task.type] || task.type
@@ -331,7 +330,6 @@ export function BackgroundTasksView({ id }: { id?: string } = {}) {
             {!!localUploads.length && <LocalUploads items={localUploads} />}
             {!!list?.items.length && <TaskRows list={list} detailPath={value => url(taskPath(value), params)} />}
           </DataPanel>
-          <span className="text-xs text-muted-foreground">历史保留 30 天</span>
         </section>
       ) : detail ? (
         <TaskDetailView detail={detail} filters={{ status: itemStatus, type: itemType, page: currentPage, canPage: canPageEntries, onChange: change }} toChild={childPath} refresh={refresh} loading={loading} entriesCurrent={matchesQuery} />

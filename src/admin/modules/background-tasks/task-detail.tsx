@@ -1,16 +1,16 @@
 import { ArrowLeft, FileText, RefreshCw } from 'lucide-react'
-import type { TableColumnsType } from 'antd'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { DataPanel, DataToolbar } from '@/components/admin'
-import { MobileCellLabel, WorkbenchTable } from '@/components/admin/workbench-table'
+import { MobileCellLabel, WorkbenchTable, type WorkbenchColumn } from '@/components/admin/workbench-table'
 import { PageHeader } from '@/components/ui/page-header'
 import { NumberedPages } from '@/components/admin/numbered-pages'
 import type { BackgroundTask, ChildPage, ItemPage } from './api'
 import { compactTaskName, countNames, date, failureGuidance, failureText, frameProgress, itemStatusNames, progressText, skipReasons, stageName, statistics, statusNames, typeNames, unsuccessful } from './presentation'
 import { TaskProgressOverview, TaskStatus } from './progress'
+import { TaskControls } from './task-controls'
 
 const timingNames: Record<string, string> = { queue: '等待', download: '读取素材', probe: '探测', decode: '解码', inference: '推理', encode: '编码', total: '合计' }
 const selectClass = 'min-h-11 max-w-full rounded-md border border-input bg-card px-3 text-sm'
@@ -57,12 +57,12 @@ export function TaskPagination({ page, total, onChange }: { page: number; total:
   )
 }
 
-function entryColumn<Row>(title: string, width: number | string | undefined, render: (row: Row) => ReactNode): TableColumnsType<Row>[number] {
+function entryColumn<Row>(title: string, width: number | string | undefined, render: (row: Row) => ReactNode): WorkbenchColumn<Row> {
   return { key: title, title, width, render: (_, row) => <><MobileCellLabel>{title}</MobileCellLabel>{render(row)}</> }
 }
 
 type TaskItem = ItemPage['items'][number]
-const resultColumns: TableColumnsType<TaskItem> = [
+const resultColumns: WorkbenchColumn<TaskItem>[] = [
   entryColumn('歌曲 / 条目', '32%', (item: TaskItem) => item.title || item.songId || item.id),
   entryColumn('状态', 128, (item: TaskItem) => ['PROBING', 'PROCESSING'].includes(item.status) && item.execution?.jobState === 'QUEUED'
     ? '排队中' : itemStatusNames[item.status] || item.status),
@@ -80,7 +80,7 @@ function TaskEntries({ detail, filters, toChild, current, loading }: {
   const native = task.detailMode === 'ITEMS'
   const options = Object.fromEntries(Object.entries((native ? items : children)?.counts ?? {}).map(([key, count]) => [key, `${(native ? itemStatusNames : statusNames)[key] || key}（${count}）`]))
   const total = (native ? items : children)?.totalElements ?? 0
-  const childColumns: TableColumnsType<BackgroundTask> = [
+  const childColumns: WorkbenchColumn<BackgroundTask>[] = [
     entryColumn('具体任务 / 歌曲', '30%', (child: BackgroundTask) => <>
       {child.id === task.id ? child.name : <Link className="inline-flex min-h-11 items-center font-semibold text-primary hover:underline md:min-h-0" to={toChild(child.id)}>{child.name}</Link>}
       <small className={caption}>{child.subjectName}</small><small className={caption}>{child.businessId}</small>
@@ -94,6 +94,9 @@ function TaskEntries({ detail, filters, toChild, current, loading }: {
     </>),
     entryColumn('说明', undefined, (child: BackgroundTask) => failureText(child.error || child.execution?.reason || '') || '—'),
   ]
+  const nativeColumns = task.type === 'LX_DOWNLOAD' ? [...resultColumns, entryColumn('恢复', 132, (item: TaskItem) =>
+    item.title && ['FAILED', 'INTERRUPTED', 'CANCELLED'].includes(item.status) ?
+      <Button asChild variant="ghost" size="sm"><Link to={'/library/downloads?' + new URLSearchParams({ tab: 'search', q: item.title.slice(0, 100) })}>重新搜索歌曲</Link></Button> : null)] : resultColumns
   return (
     <section className="grid min-w-0 gap-2 xl:col-span-2" aria-label={native ? '结果明细' : '任务明细'}>
       <DataToolbar actions={<>
@@ -106,7 +109,7 @@ function TaskEntries({ detail, filters, toChild, current, loading }: {
           <TaskPagination page={page} total={total} onChange={itemPage => onChange({ itemPage: itemPage ? String(itemPage) : undefined })} />
         </div>}>
         {current && (native ? (
-          items?.items.length ? <WorkbenchTable label="任务结果明细" stacked tableLayout="fixed" columns={resultColumns} dataSource={items.items} rowKey="id" />
+          items?.items.length ? <WorkbenchTable label="任务结果明细" stacked tableLayout="fixed" columns={nativeColumns} dataSource={items.items} rowKey="id" />
             : items && <p className="py-8 text-center text-sm text-muted-foreground">暂无符合条件的明细</p>
         ) : (
           children?.items.length ? <WorkbenchTable label="子任务明细" stacked tableLayout="fixed" columns={childColumns} dataSource={children.items} rowKey="id" />
@@ -125,6 +128,7 @@ export function TaskDetailView({ detail, filters, toChild, refresh, loading, ent
   detail: TaskDetail; filters: Filters; toChild: (id: string) => string; refresh: () => void; loading: boolean; entriesCurrent: boolean
 }) {
   const { task, failureReason, failureSong } = detail
+  const [actionError, setActionError] = useState('')
   const stats = statistics(task)
   const skipped = task.statistics.skippedByReason as Record<string, number> | undefined
   const failed = unsuccessful(task.status)
@@ -142,9 +146,11 @@ export function TaskDetailView({ detail, filters, toChild, refresh, loading, ent
       <PageHeader title={<span className="wrap-anywhere">{compactTaskName(task)}</span>} badge={<TaskStatus status={task.status} />}
         description={<>{task.subjectName || '全部或选定范围'} · 创建于 {date(task.createdAt)}</>}
         actions={<>
+          <TaskControls key={task.id} task={task} refresh={refresh} onError={setActionError} />
           {task.relatedAvailable && <Button asChild variant="outline" size="sm"><Link to={task.relatedPath}>前往相关页面</Link></Button>}
           <Button type="button" variant="ghost" size="sm" disabled={loading} onClick={refresh}><RefreshCw aria-hidden="true" />刷新</Button>
         </>} />
+      {actionError && <Alert variant="destructive"><AlertTitle>{actionError}</AlertTitle></Alert>}
       <div className={task.isBatch ? 'grid min-w-0 gap-3 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]' : 'grid min-w-0 gap-3'}>
         <section className={surface} aria-label="任务概览">
             {task.batchKind === 'LEGACY' && <p className="text-sm text-muted-foreground">未记录原始批次：这些历史任务按来源和类型归档，未推断扫描归属。</p>}
@@ -159,7 +165,7 @@ export function TaskDetailView({ detail, filters, toChild, refresh, loading, ent
                 </div>}
               </AlertDescription>
             </Alert>}
-            <TaskProgressOverview task={task} />
+            <TaskProgressOverview task={task} children={detail.children?.items} />
             <details className="border-t border-border pt-1">
               <summary className="py-2 text-sm font-semibold">编号、处理范围与时间</summary>
               <dl className="grid gap-3 py-2 sm:grid-cols-2">{fields.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="text-sm wrap-anywhere">{value}</dd></div>)}</dl>

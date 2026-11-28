@@ -1,4 +1,4 @@
-@layer theme, base, antd, components, utilities;
+@layer theme, base, components, utilities;
 @import "tailwindcss";
 
 @theme inline {
@@ -67,6 +67,67 @@
   --panel: rgb(29 36 48 / 92%);
 }
 
+html:is([data-entry="admin"], [data-entry="downloads"]) {
+  --background: oklch(0.9789 0.0029 264.54);
+  --sidebar: oklch(0.9608 0.0058 264.53);
+  --foreground: oklch(0.2171 0.0196 280.16);
+  --card: oklch(1 0 0);
+  --card-hover: oklch(0.979 0.006 277);
+  --muted: oklch(0.9495 0.0055 274.96);
+  --muted-foreground: oklch(0.4767 0.0247 273.63);
+  --primary: oklch(0.5106 0.2301 276.97);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.5106 0.2301 276.97 / 9%);
+  --border: rgb(15 23 42 / 8%);
+  --control-border: rgb(15 23 42 / 14%);
+  --panel: rgb(255 255 255 / 76%);
+  --panel-blur: 20px;
+  --panel-saturation: 1.8;
+  --mv: oklch(0.5011 0.1879 304.02);
+  --mv-surface: oklch(0.9413 0.0262 300.27 / 82%);
+  --soft-shadow: 0 1px 2px rgb(15 23 42 / 3%), 0 10px 30px rgb(15 23 42 / 5%);
+  --surface-highlight: inset 0 1px 0 rgb(255 255 255 / 65%);
+  --control-bg: color-mix(in oklab, var(--muted) 45%, var(--card));
+  --control-glow: 0 0 0 3px color-mix(in oklab, var(--primary) 16%, transparent);
+  --radius-control: 10px;
+  --radius-surface: 16px;
+  --radius-dialog: 20px;
+  --control-height: 36px;
+  --control-small: 32px;
+  --control-large: 42px;
+  --ease-out: cubic-bezier(.2, .75, .25, 1);
+}
+
+html:is([data-entry="admin"], [data-entry="downloads"])[data-theme="dark"] {
+  --background: oklch(0.1461 0.0110 275.82);
+  --sidebar: oklch(0.1697 0.0150 272.30);
+  --card: oklch(0.2020 0.0206 271.51);
+  --card-hover: oklch(0.2330 0.0259 271.07);
+  --foreground: oklch(0.9618 0.0068 277.16);
+  --muted: oklch(0.2330 0.0259 271.07);
+  --muted-foreground: oklch(0.7371 0.0218 276.84);
+  --primary: oklch(0.6801 0.1583 276.93);
+  --primary-foreground: oklch(0.1901 0.0441 279.36);
+  --secondary: oklch(0.6801 0.1583 276.93 / 14%);
+  --border: rgb(255 255 255 / 7.5%);
+  --control-border: rgb(255 255 255 / 15%);
+  --panel: rgb(15 17 24 / 78%);
+  --panel-blur: 24px;
+  --mv: oklch(0.8113 0.1113 299.82);
+  --mv-surface: oklch(0.2887 0.0621 300.18 / 75%);
+  --soft-shadow: 0 1px 2px rgb(0 0 0 / 10%), 0 12px 32px rgb(0 0 0 / 18%);
+  --surface-highlight: inset 0 1px 0 rgb(255 255 255 / 4%);
+}
+
+html:is([data-entry="admin"], [data-entry="downloads"]) body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  font-weight: 450;
+}
+
+html:is([data-entry="admin"], [data-entry="downloads"]) :where(time, progress, input[type="number"]) {
+  font-variant-numeric: tabular-nums;
+}
+
 @layer base {
   body {
     @apply min-h-dvh bg-background text-foreground antialiased;
@@ -82,22 +143,9 @@
     outline-offset: 3px;
   }
 
-  html[data-entry="admin"] {
-    scroll-padding-block-start: 5rem;
-    scroll-padding-block-end: 4.25rem;
-  }
-
   html[data-entry="admin"] :where(input, textarea)::placeholder {
     color: var(--muted-foreground);
     opacity: 1;
-  }
-
-  @media (max-width: 761px) {
-    html[data-entry="admin"] { scroll-padding-block-start: 6rem; }
-  }
-
-  @media (max-height: 500px) {
-    html[data-entry="admin"] { scroll-padding-block-start: 1rem; }
   }
 }
 
@@ -115,33 +163,72 @@
   select:not([multiple], [size]:not([size="1"])):dir(rtl) {
     background-position: left 0.5rem center;
   }
+
+  html:is([data-entry="admin"], [data-entry="downloads"]) input:is([type="checkbox"], [type="radio"]) {
+    appearance: none;
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    inline-size: 1rem;
+    block-size: 1rem;
+    vertical-align: middle;
+    border: 1px solid color-mix(in oklab, var(--muted-foreground) 68%, transparent);
+    border-radius: 6px;
+    background-color: var(--card);
+    transition: background-color 140ms, border-color 140ms;
+  }
+
+  html:is([data-entry="admin"], [data-entry="downloads"]) input[type="radio"] { border-radius: 50%; }
+  html:is([data-entry="admin"], [data-entry="downloads"]) input:is([type="checkbox"], [type="radio"]):hover:not(:disabled) { border-color: var(--primary); }
+  html:is([data-entry="admin"], [data-entry="downloads"]) input:is([type="checkbox"], [type="radio"]):is(:checked, :indeterminate) {
+    background-color: var(--primary);
+    border-color: var(--primary);
+  }
+
+  html:is([data-entry="admin"], [data-entry="downloads"]) input:is([type="checkbox"], [type="radio"])::before {
+    content: '';
+    inline-size: 8px;
+    block-size: 5px;
+    border-inline-start: 2px solid var(--primary-foreground);
+    border-block-end: 2px solid var(--primary-foreground);
+    opacity: 0;
+    transform: translateY(-1px) rotate(-45deg) scale(.8);
+    transition: transform 140ms, opacity 140ms;
+  }
+
+  html:is([data-entry="admin"], [data-entry="downloads"]) input:is([type="checkbox"], [type="radio"]):is(:checked, :indeterminate)::before { opacity: 1; }
+  html:is([data-entry="admin"], [data-entry="downloads"]) input[type="checkbox"]:checked::before { transform: translateY(-1px) rotate(-45deg); }
+  html:is([data-entry="admin"], [data-entry="downloads"]) input[type="checkbox"]:indeterminate::before {
+    block-size: 2px;
+    border-inline-start: 0;
+    transform: none;
+  }
+  html:is([data-entry="admin"], [data-entry="downloads"]) input[type="radio"]::before {
+    inline-size: 6px;
+    block-size: 6px;
+    border: 0;
+    border-radius: 50%;
+    background-color: var(--primary-foreground);
+    transform: scale(.8);
+  }
+  html:is([data-entry="admin"], [data-entry="downloads"]) input[type="radio"]:checked::before { transform: none; }
+  html:is([data-entry="admin"], [data-entry="downloads"]) input:is([type="checkbox"], [type="radio"]):disabled { opacity: .58; }
+
+  html:is([data-entry="admin"], [data-entry="downloads"])[data-theme="dark"] select:not([multiple], [size]:not([size="1"])) {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='m4 6 4 4 4-4' stroke='%23aab7cc' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5'/%3E%3C/svg%3E");
+  }
 }
 
 @utility sv-panel {
   background: var(--card);
   @supports (backdrop-filter: blur(12px)) {
     background: var(--panel);
-    backdrop-filter: blur(12px);
+    backdrop-filter: blur(var(--panel-blur, 12px)) saturate(var(--panel-saturation, 1));
   }
   @media (prefers-reduced-transparency: reduce) {
     background: var(--card);
     backdrop-filter: none;
   }
-}
-
-@keyframes sv-fade-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes sv-zoom-in {
-  from { opacity: 0; transform: scale(0.97); }
-  to { opacity: 1; transform: scale(1); }
-}
-
-@keyframes sv-slide-in-right {
-  from { opacity: 0; transform: translateX(1.5rem); }
-  to { opacity: 1; transform: translateX(0); }
 }
 
 @media (prefers-reduced-motion: reduce) {

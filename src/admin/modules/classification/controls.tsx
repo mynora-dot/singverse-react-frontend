@@ -8,7 +8,7 @@ import { dimensionNames, type Dimension, type Tag } from './types'
 
 export const dimensions = Object.keys(dimensionNames) as Dimension[]
 export const aiDimensions = dimensions.filter(dim => dim !== 'CUSTOM')
-export const field = 'min-h-11 min-w-0 rounded-md border border-border bg-card px-3 text-sm'
+export const field = 'sv-field'
 
 export function toggle<T>(items: T[], item: T, checked: boolean) {
   return checked ? [...new Set([...items, item])] : items.filter(value => value !== item)

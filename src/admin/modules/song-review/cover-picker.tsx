@@ -2,6 +2,7 @@ import { Image, Maximize, Minimize, RotateCcw, RotateCw, Upload, X, ZoomIn, Zoom
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Progress } from '@/components/ui/progress'
 import { cn } from '@/lib/utils'
 import { reviewPlatforms, singleReview } from './api'
 import { coverValue, type ImageSize } from './cover-quality'
@@ -353,7 +354,7 @@ export function InlineCoverPicker({ id, songId, fingerprint, keyword, candidates
       </Button>
       <span className="text-xs text-muted-foreground">JPEG / PNG，32 MiB 以内</span>
       {busy === 'upload' && <div className="grid w-full gap-1" role="status">
-        <progress className="w-full" max={100} value={progress} aria-label="上传封面进度" />
+        <Progress className="w-full" max={100} value={progress} aria-label="上传封面进度" />
         <span className="text-xs">{progress === 100 ? '正在校验图片…' : '正在上传…'}</span>
       </div>}
     </div>

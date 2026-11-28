@@ -223,13 +223,13 @@ export function ServiceEditor({ service, kind, trigger, providers, draft, update
                 aria-describedby={invalidName ? 'ai-service-name-error' : undefined} onChange={event => edit({ name: event.target.value })} />
             </FormField>
             <FormField label="服务厂商" htmlFor="ai-service-provider">
-              <select id="ai-service-provider" className="min-h-11 w-full rounded-md border border-border bg-card px-3 text-sm" value={draft.provider} disabled={busy} onChange={event => changeProvider(event.target.value)}>
+              <select id="ai-service-provider" className="sv-field w-full" value={draft.provider} disabled={busy} onChange={event => changeProvider(event.target.value)}>
               {providers.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}
               </select>
             </FormField>
           </div>
           {model && <FormField label="接口协议" htmlFor="ai-service-protocol">
-            <select id="ai-service-protocol" className="min-h-11 w-full rounded-md border border-border bg-card px-3 text-sm" value={draft.protocol} disabled={busy} onChange={event => {
+            <select id="ai-service-protocol" className="sv-field w-full" value={draft.protocol} disabled={busy} onChange={event => {
               const protocol = event.target.value
               edit({ protocol, endpoint: modelBaseAddress(draft.endpoint), ...(protocol === 'ANTHROPIC' ? { outputMode: 'JSON_SCHEMA' } : {}) }, true)
             }}>{protocols.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
@@ -272,7 +272,7 @@ export function ServiceEditor({ service, kind, trigger, providers, draft, update
               <SettingNumberInput label="请求超时（秒）" min={5} max={180} value={draft.timeoutSeconds} disabled={busy}
                 onChange={timeoutSeconds => edit({ timeoutSeconds }, true)} />
               {model ? <FormField label="分类结构化输出模式" htmlFor="ai-service-output-mode">
-                <select id="ai-service-output-mode" className="min-h-11 w-full rounded-md border border-border bg-card px-3 text-sm" value={draft.outputMode} disabled={busy || draft.protocol === 'ANTHROPIC'} onChange={event => edit({ outputMode: event.target.value })}>
+                <select id="ai-service-output-mode" className="sv-field w-full" value={draft.outputMode} disabled={busy || draft.protocol === 'ANTHROPIC'} onChange={event => edit({ outputMode: event.target.value })}>
                   <option value="JSON_SCHEMA">JSON Schema</option><option value="JSON_OBJECT">JSON 模式 + 本地校验</option>
                 </select>
               </FormField> : <SettingNumberInput label="最多返回结果" min={1} max={10} value={draft.maxResults} disabled={busy}

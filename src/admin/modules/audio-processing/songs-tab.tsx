@@ -61,8 +61,8 @@ function actionLabel(row: AudioRow) {
   return audio.streams?.length === 1 || unique ? '生成伴奏' : '查看详情'
 }
 
-export function SongsTab({ songId, visible, readiness, backends, separation, fastReady, refreshRevision, selectionRevision, onPreview, onSetup, onShowAll }: {
-  songId: string; visible: boolean; readiness: Readiness; backends: Backend[]; separation?: SeparationCapabilities; fastReady?: boolean;
+export function SongsTab({ songId, initialSelection = '', visible, readiness, backends, separation, fastReady, refreshRevision, selectionRevision, onPreview, onSetup, onShowAll }: {
+  songId: string; initialSelection?: string; visible: boolean; readiness: Readiness; backends: Backend[]; separation?: SeparationCapabilities; fastReady?: boolean;
   refreshRevision: number; selectionRevision: number; onPreview: (batch: Batch) => void; onSetup: () => void; onShowAll: () => void
 }) {
   const [filter, setFilter] = useState(() => defaultFilter(songId))
@@ -108,7 +108,11 @@ export function SongsTab({ songId, visible, readiness, backends, separation, fas
   const recognitionReady = recognition === 'ANALYZE' ? readiness.ready : readiness.connected
 
   function resetSelection() { setSelected(new Set()); setAll(false) }
-  useEffect(resetSelection, [selectionRevision])
+  useEffect(() => { if (selectionRevision) resetSelection() }, [selectionRevision])
+  useEffect(() => {
+    setSelected(new Set(initialSelection.split(',').filter(Boolean)))
+    setAll(false)
+  }, [initialSelection])
   useEffect(() => { if (pageCheck.current) pageCheck.current.indeterminate = mixed }, [mixed])
   useEffect(() => {
     if (separation && !initializedProfile.current) { initializedProfile.current = true; setProfile('DSP_FAST') }
@@ -124,8 +128,9 @@ export function SongsTab({ songId, visible, readiness, backends, separation, fas
     setFilter(next)
     setApplied(next)
     setPage(0)
-    resetSelection()
-  }, [applied, songId])
+    setSelected(new Set(initialSelection.split(',').filter(Boolean)))
+    setAll(false)
+  }, [applied, songId, initialSelection])
   useEffect(() => {
     if (visible) return
     if (showAdvanced.current?.open) {
@@ -318,7 +323,7 @@ export function SongsTab({ songId, visible, readiness, backends, separation, fas
         ) },
       ]} />}
     </DataPanel>
-    {!!count && <div className={group + ' sticky bottom-2 z-10 rounded-[0.625rem] border border-border bg-card p-2.5 shadow-sm'} role="region" aria-label="批量处理所选歌曲"><strong>已选 {count} 首</strong><Button type="button" size="sm" variant="ghost" disabled={busy} onClick={resetSelection}>取消选择</Button><Button type="button" variant="outline" className="sm:ml-auto" disabled={busy || loading} onClick={() => configure('recognize')}>识别已有音轨</Button><Button type="button" disabled={busy || loading} onClick={() => configure('generate')}>生成伴奏</Button></div>}
+    {!!count && <div className={group + ' sticky bottom-2 z-10 rounded-[0.625rem] border border-border bg-card p-2.5 shadow-sm'} role="region" aria-label="批量处理所选歌曲"><strong>已选 {count} 首</strong><Button type="button" size="sm" variant="ghost" disabled={busy} onClick={resetSelection}>取消选择</Button><Button type="button" variant="outline" className="sm:ml-auto" disabled={busy || loading} onClick={() => configure('recognize')}>批量识别原唱 / 伴奏</Button><Button type="button" disabled={busy || loading} onClick={() => configure('generate')}>批量生成伴奏</Button></div>}
     {visible && options && <BatchOptions mode={options.mode} count={options.count} busy={busy} error={optionError} profile={profile} backend={backend} devices={devices} separation={separation} readiness={readiness} ready={generationReady} recognitionKind={recognition} recognitionReady={recognitionReady} fastReady={fastReady} onProfile={setProfile} onBackend={setBackend} onRecognition={setRecognition} close={() => setOptions(undefined)} confirm={() => void prepare()} setup={() => { setOptions(undefined); onSetup() }} />}
     {visible && editor && <AudioRolesDialog key={editor.song.id} song={editor.song} opener={editor.opener} readiness={readiness} separation={separation} backends={backends} close={() => setEditor(undefined)} onChanged={() => setRetry(value => value + 1)} onSetup={() => { setEditor(undefined); onSetup() }} />}
   </section>

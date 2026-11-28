@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, CircleAlert, Columns3, Grid2X2, List, ListChecks, LoaderCircle, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CircleAlert, Columns3, Grid2X2, List, ListChecks, LoaderCircle, RectangleHorizontal, X } from 'lucide-react'
 import { lazy, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useNavigation } from 'react-router'
 import { AdminPage, DataPanel } from '@/components/admin'
@@ -6,17 +6,17 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { TextInput } from '@/components/workbench/fields'
+import { SelectionIndicator } from '@/components/ui/selection-indicator'
 import { cn } from '@/lib/utils'
 import { NumberedPages } from '@/components/admin/numbered-pages'
 import { detailsApi } from './modules/song-detail/api'
-import type { PlayerVolume } from './player/playback-controller'
+import { toPlayerSong, useAdminPlayer } from './player/admin-player'
 import { columns, defaultColumns, SongCards, SongTable, type Column } from './song-display'
 import { recognitionLabels, SongLibraryFilters } from './song-library-filters'
 import { bookmarkValue, pendingSongListFilters, songListFilters } from './song-library-query'
-import { listSongTags, listSongs, listSourceOptions, songPageIndex, songTitle, sourceOptionLabel, type MediaSong, type SongPage } from './songs-api'
+import { listSongTags, listSongs, listSourceOptions, songPageIndex, sourceOptionLabel, type MediaSong, type SongPage } from './songs-api'
 import './song-library.css'
 
-const SongPlayerDialog = lazy(async () => ({ default: (await import('./player/song-player-dialog')).SongPlayerDialog }))
 const SongDetailDialog = lazy(async () => ({ default: (await import('./modules/song-detail/song-detail-dialog')).SongDetailDialog }))
 const ClassificationEditor = lazy(async () => ({ default: (await import('./modules/classification')).ClassificationEditor }))
 const SongReviewDialog = lazy(async () => ({ default: (await import('./modules/song-review')).SongReviewDialog }))
@@ -73,7 +73,14 @@ export function SongLibrary({ searchParams }: { searchParams: string }) {
   const [pagination, setPagination] = useState<{ scope: string; total: number }>()
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
-  const [view, setView] = useState<'covers' | 'list'>('covers')
+  const viewParam = bookmarkValue(currentQuery, 'view')
+  const view = viewParam === 'list' || viewParam === 'covers' ? viewParam : 'wide'
+
+  function setView(next: 'list' | 'covers' | 'wide') {
+    const params = new URLSearchParams(searchParams)
+    params.set('view', next)
+    updateLocation(params, false)
+  }
   const [visibleColumns, setVisibleColumns] = useState<Column[]>(defaultColumns)
   const [compact, setCompact] = useState(false)
   const [selection, setSelection] = useState<Set<string> | null>(null)
@@ -81,8 +88,7 @@ export function SongLibrary({ searchParams }: { searchParams: string }) {
   const [extracting, setExtracting] = useState(false)
   const [confirmDeep, setConfirmDeep] = useState<string[] | null>(null)
   const [jumpPage, setJumpPage] = useState('')
-  const [playback, setPlayback] = useState<{ song: MediaSong; detailId?: string; opener: HTMLButtonElement } | null>(null)
-  const sound = useRef<PlayerVolume | undefined>(undefined)
+  const { play } = useAdminPlayer()
   const [detail, setDetail] = useState<{ id: string; song?: MediaSong; error?: string; opener?: HTMLButtonElement } | null>(null)
   const [editingClass, setEditingClass] = useState<string | null>(null)
   const batchEntry = useRef<HTMLButtonElement>(null)
@@ -183,18 +189,18 @@ export function SongLibrary({ searchParams }: { searchParams: string }) {
   function patchSongs(update: (song: MediaSong) => MediaSong) {
     setList(current => current?.query === listQuery ? { ...current, page: { ...current.page, items: current.page.items.map(update) } } : current)
     setDetail(current => current?.song ? { ...current, song: update(current.song) } : current)
-    setPlayback(current => current && { ...current, song: update(current.song) })
     reload(true)
   }
 
-  function updateLocation(params: URLSearchParams) {
+  function updateLocation(params: URLSearchParams, replace = true) {
     params.set('lens', 'songs')
-    void navigate({ pathname: '/library/songs', search: params.toString(), hash }, { replace: true })
+    void navigate({ pathname: '/library/songs', search: params.toString(), hash }, { replace })
   }
 
   function applyFilter(values: Record<string, string> = {}, nextPage = 1) {
     const previous = pendingFilters?.toString() ?? listQuery
     const params = new URLSearchParams(previous)
+    if (viewParam) params.set('view', viewParam)
     for (const [key, value] of Object.entries(values)) {
       if (value) params.set(key, value)
       else params.delete(key)
@@ -202,12 +208,13 @@ export function SongLibrary({ searchParams }: { searchParams: string }) {
     if (nextPage > 1) params.set('page', String(nextPage))
     else params.delete('page')
     params.sort()
-    if (params.toString() !== previous) updateLocation(params)
+    if (songListFilters(params).toString() !== previous) updateLocation(params)
     else if (!pendingFilters) reload()
   }
 
   function clearFilters() {
     const params = new URLSearchParams()
+    if (viewParam) params.set('view', viewParam)
     for (const key of ['sort', 'size']) {
       const value = controls.get(key)
       if (value) params.set(key, value)
@@ -218,6 +225,7 @@ export function SongLibrary({ searchParams }: { searchParams: string }) {
   function closeDetail() {
     const params = new URLSearchParams(searchParams)
     params.delete('detailSongId')
+    params.delete('detailTab')
     updateLocation(params)
   }
 
@@ -261,11 +269,9 @@ export function SongLibrary({ searchParams }: { searchParams: string }) {
       listedDetailId.current = song.id
       const params = new URLSearchParams(searchParams)
       params.set('detailSongId', song.id)
-      updateLocation(params)
+      updateLocation(params, false)
     },
-    play: (song: MediaSong, button: HTMLButtonElement, fromDetail?: string) => {
-      setPlayback({ song, detailId: fromDetail, opener: button })
-    },
+    play: (song: MediaSong) => play(toPlayerSong(song)),
     select: toggleSong,
     review: (song: MediaSong) => {
       const params = new URLSearchParams(searchParams)
@@ -302,44 +308,23 @@ export function SongLibrary({ searchParams }: { searchParams: string }) {
       </Alert>}
       <section className="grid min-w-0 gap-1.5" aria-labelledby={resultsId}>
         <h2 id={resultsId} className="sr-only">搜索结果</h2>
+        <div role="group" className="sv-library-quick-filters" aria-label="歌曲快捷筛选">
+          <button type="button" aria-pressed={status === 'ALL' && !unclassified} onClick={() => applyFilter({ status: '', unclassified: '' })}>全部</button>
+          <button type="button" aria-pressed={status === 'REVIEW'} onClick={() => applyFilter({ status: status === 'REVIEW' ? '' : 'REVIEW' })}>待复核</button>
+          <button type="button" aria-pressed={unclassified} onClick={() => applyFilter({ unclassified: unclassified ? '' : 'true' })}>仅未分类</button>
+        </div>
         <SongLibraryFilters sources={sources} labels={sourceLabels} tags={tags} sourceId={sourceId} status={status}
           selectedTags={tagsSelected} unclassified={unclassified} onChange={applyFilter}>
           {filterTrigger => (
-            <section className="sv-song-toolbar" data-batch={batchMode || undefined} aria-label={batchMode ? '歌曲批量操作' : '歌曲工具栏'}>
-              {selection ? <>
-                <div className="sv-song-batch-selection">
-                  <label>
-                    <input ref={input => {
-                      batchSelectAll.current = input
-                      if (input) input.indeterminate = selection.size > 0 && !allSelected
-                    }} type="checkbox" className="size-4 shrink-0" checked={allSelected} disabled={loading || !items.length}
-                      onChange={event => setSelection(new Set(event.target.checked ? items.map(song => song.id) : []))} />
-                    全选本页
-                  </label>
-                  <span role="status">已选 <strong className="tabular-nums">{selection.size}</strong> 项</span>
-                  {loading && <p role="status" className="sr-only">正在读取曲库…</p>}
-                </div>
-                <div className="sv-song-batch-actions" role="group" aria-label="批量动作">
-                  <Button type="button" variant="outline" size="sm" disabled={!selection.size}
-                    onClick={() => void navigate('/library/songs/metadata' + selectedParams)}>匹配歌曲资料</Button>
-                  <Button type="button" variant="outline" size="sm" disabled={!selection.size || extracting} onClick={() => void extract([...selection], false)}>读取文件标签</Button>
-                  <Button type="button" variant="outline" size="sm" disabled={!selection.size || extracting} onClick={() => setConfirmDeep([...selection])}>深入读取标签</Button>
-                  <Button type="button" variant="outline" size="sm" disabled={!selection.size}
-                    onClick={() => void navigate('/library/classification' + selectedParams)}>AI 分类</Button>
-                </div>
-                <div className="sv-song-batch-end">
-                  {filterTrigger}
-                  <Button ref={batchExit} type="button" variant="ghost" size="sm" className="sv-song-batch-exit" onClick={toggleBatchMode}>退出批量</Button>
-                </div>
-              </> : <>
+            <section className="sv-song-toolbar" aria-label="歌曲工具栏">
                 <div className="sv-song-toolbar-start">
                   <p role="status" className="sv-song-toolbar-result">
                     {loading ? <><LoaderCircle className="mr-1.5 inline-block size-3.5 align-text-bottom motion-safe:animate-spin" aria-hidden="true" />正在读取曲库…</>
                       : page ? <>共 <strong className="tabular-nums">{page.totalElements.toLocaleString('zh-CN')}</strong> 首歌曲</> : error ? '读取失败' : '暂无结果'}
                   </p>
-                  <Button ref={batchEntry} type="button" variant="ghost" size="sm" onClick={toggleBatchMode}>
+                  {!batchMode && <Button ref={batchEntry} type="button" variant="ghost" size="sm" onClick={toggleBatchMode}>
                     <ListChecks aria-hidden="true" />批量操作
-                  </Button>
+                  </Button>}
                 </div>
                 <div className="sv-song-toolbar-controls">
                   <select className="sv-song-toolbar-sort" aria-label="歌曲排序" title="歌曲排序" disabled={loading}
@@ -348,11 +333,16 @@ export function SongLibrary({ searchParams }: { searchParams: string }) {
                     <option value="SCANNED_DESC">最近扫描</option><option value="UPDATED_DESC">最新更新</option>
                   </select>
                   {filterTrigger}
-                  <div className="sv-song-toolbar-views" role="group" aria-label="歌曲显示方式">
+                  <div className="sv-segmented sv-song-toolbar-views" role="group" aria-label="歌曲显示方式">
                     <Button type="button" variant="ghost" size="icon"
-                      aria-label="列表整理" title="列表整理" aria-pressed={view === 'list'} onClick={() => setView('list')}><List aria-hidden="true" /></Button>
+                      aria-label="列表" title="列表" aria-pressed={view === 'list'} onClick={() => setView('list')}>
+                      {view === 'list' && <SelectionIndicator id={resultsId + '-view'} />}<List aria-hidden="true" /><span>列表</span></Button>
                     <Button type="button" variant="ghost" size="icon"
-                      aria-label="封面浏览" title="封面浏览" aria-pressed={view === 'covers'} onClick={() => setView('covers')}><Grid2X2 aria-hidden="true" /></Button>
+                      aria-label="封面" title="封面" aria-pressed={view === 'covers'} onClick={() => setView('covers')}>
+                      {view === 'covers' && <SelectionIndicator id={resultsId + '-view'} />}<Grid2X2 aria-hidden="true" /><span>封面</span></Button>
+                    <Button type="button" variant="ghost" size="icon"
+                      aria-label="MV 宽屏墙" title="MV 宽屏墙" aria-pressed={view === 'wide'} onClick={() => setView('wide')}>
+                      {view === 'wide' && <SelectionIndicator id={resultsId + '-view'} />}<RectangleHorizontal aria-hidden="true" /><span>MV 宽屏墙</span></Button>
                     {view === 'list' && <details ref={columnsMenu} className="sv-song-columns" onKeyDown={event => {
                       if (event.key === 'Escape' && event.currentTarget.open) {
                         event.preventDefault()
@@ -377,7 +367,6 @@ export function SongLibrary({ searchParams }: { searchParams: string }) {
                     </details>}
                   </div>
                 </div>
-              </>}
             </section>
           )}
         </SongLibraryFilters>
@@ -395,7 +384,7 @@ export function SongLibrary({ searchParams }: { searchParams: string }) {
           pagination={paginationTotal > 0 && <nav aria-label="歌曲分页" className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <div className="mr-auto flex flex-wrap items-center gap-x-3 gap-y-1">
               <label className="flex items-center gap-1.5 text-sm">每页
-                <select aria-label="每页歌曲数" className="min-h-11 rounded-md border border-border bg-card px-2 text-sm" value={pageSize} disabled={loading}
+                <select aria-label="每页歌曲数" className="sv-field px-2" value={pageSize} disabled={loading}
                   onChange={event => applyFilter({ size: event.target.value === '20' ? '' : event.target.value })}>
                   {[20, 50, 100].map(size => <option key={size} value={size}>{size}</option>)}
                 </select>首
@@ -427,10 +416,35 @@ export function SongLibrary({ searchParams }: { searchParams: string }) {
               filtered ? <><p>未找到符合条件的歌曲</p><Button type="button" variant="outline" onClick={clearFilters}>清除筛选</Button></> :
                 <><p>暂无歌曲</p><Button asChild><Link to="/library/media">前往添加来源</Link></Button></>}
           </div>}
-          {items.length > 0 && (view === 'covers'
-            ? <SongCards items={items} tags={tagIndex} selection={selection} actions={actions} loading={loading} />
+          {items.length > 0 && (view !== 'list'
+            ? <SongCards items={items} tags={tagIndex} selection={selection} actions={actions} loading={loading} wide={view === 'wide'} />
             : <SongTable items={items} tags={tagIndex} sources={sourceLabels} selection={selection} actions={actions} loading={loading} visible={visibleColumns} compact={compact} />)}
         </DataPanel>
+        {selection && <section className="sv-song-toolbar sv-song-batch-dock sv-admin-batch-dock sv-panel" data-batch aria-label="歌曲批量操作">
+                <div className="sv-song-batch-selection">
+                  <label>
+                    <input ref={input => {
+                      batchSelectAll.current = input
+                      if (input) input.indeterminate = selection.size > 0 && !allSelected
+                    }} type="checkbox" className="size-4 shrink-0" checked={allSelected} disabled={loading || !items.length}
+                      onChange={event => setSelection(new Set(event.target.checked ? items.map(song => song.id) : []))} />
+                    全选本页
+                  </label>
+                  <span role="status">已选 <strong className="tabular-nums">{selection.size}</strong> 项</span>
+                  {loading && <p role="status" className="sr-only">正在读取曲库…</p>}
+                </div>
+                <div className="sv-song-batch-actions" role="group" aria-label="批量动作">
+                  <Button type="button" variant="outline" size="sm" disabled={!selection.size}
+                    onClick={() => void navigate('/library/songs/metadata' + selectedParams)}>匹配歌曲资料</Button>
+                  <Button type="button" variant="outline" size="sm" disabled={!selection.size || extracting} onClick={() => void extract([...selection], false)}>读取文件标签</Button>
+                  <Button type="button" variant="outline" size="sm" disabled={!selection.size || extracting} onClick={() => setConfirmDeep([...selection])}>深入读取标签</Button>
+                  <Button type="button" variant="outline" size="sm" disabled={!selection.size}
+                    onClick={() => void navigate('/library/classification' + selectedParams)}>AI 分类</Button>
+                </div>
+                <div className="sv-song-batch-end">
+                  <Button ref={batchExit} type="button" variant="ghost" size="sm" className="sv-song-batch-exit" onClick={toggleBatchMode}>退出批量</Button>
+                </div>
+        </section>}
       </section>
       <Dialog open={confirmDeep !== null} onOpenChange={open => { if (!open) setConfirmDeep(null) }}>
         <DialogContent
@@ -441,9 +455,10 @@ export function SongLibrary({ searchParams }: { searchParams: string }) {
           </>}>
         </DialogContent>
       </Dialog>
-      {visibleDetail?.song && (!playback || playback.detailId === visibleDetail.id) && !editingClass && !reviewId && <Suspense fallback={<p role="status">正在打开歌曲详情…</p>}>
-        <SongDetailDialog key={visibleDetail.id} song={visibleDetail.song} tags={tags.values} reviewHref={actions.review(visibleDetail.song)} opener={visibleDetail.opener} onClose={closeDetail}
-          onPlay={button => actions.play(visibleDetail.song!, button, visibleDetail.id)} onClassify={() => { setEditingClass(visibleDetail.id); closeDetail() }} />
+      {visibleDetail?.song && !reviewId && <Suspense fallback={<p role="status">正在打开歌曲详情…</p>}>
+        <SongDetailDialog key={visibleDetail.id} song={visibleDetail.song} tags={tags.values} initialTab={bookmarkValue(currentQuery, 'detailTab')} opener={visibleDetail.opener} onClose={closeDetail}
+          onPlay={() => actions.play(visibleDetail.song!)} onClassify={() => setEditingClass(visibleDetail.id)}
+          onApplied={song => patchSongs(item => item.id === song.id ? { ...item, metadata: song.metadata } : item)} />
       </Suspense>}
       {editingClass && <Suspense fallback={<p role="status">正在打开分类编辑…</p>}>
         <ClassificationEditor songIds={[editingClass]} onClose={() => setEditingClass(null)} onChanged={states => {
@@ -452,11 +467,8 @@ export function SongLibrary({ searchParams }: { searchParams: string }) {
           tags.retry()
         }} />
       </Suspense>}
-      {playback && <Suspense fallback={<p role="status">正在打开播放器…</p>}>
-        <SongPlayerDialog song={{ ...playback.song, title: songTitle(playback.song) }} sound={sound} opener={playback.opener} onClose={() => setPlayback(null)} />
-      </Suspense>}
       {reviewId && <Suspense fallback={<p role="status">正在打开歌曲审核…</p>}>
-        <SongReviewDialog key={reviewId} songId={reviewId} onClose={() => {
+        <SongReviewDialog key={reviewId} songId={reviewId} presentation="drawer" onClose={() => {
           const params = new URLSearchParams(searchParams)
           params.delete('reviewSongId')
           updateLocation(params)

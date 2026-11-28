@@ -1,5 +1,6 @@
-import { Check, CircleAlert, Clock, Headphones, Info } from 'lucide-react'
+import { Check, CircleAlert, Clock, FileSearch, FolderOpen, Headphones, Info } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { Progress } from '@/components/ui/progress'
 import type { BackgroundTask } from './api'
 import { activeTask, childTaskCount, date, frameProgress, isScan, progressStatus, progressText, stageName, statusNames, tone } from './presentation'
 
@@ -17,52 +18,63 @@ export function ProgressBar({ task, showNumber = false }: { task: BackgroundTask
   const color = status === 'exception' ? 'bg-destructive' : status === 'warning' ? 'bg-warning' : status === 'success' ? 'bg-success' : 'bg-primary'
   return (
     <div className="flex items-center gap-2">
-      <div className="h-1.5 min-w-0 grow overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="任务进度" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}><div style={{ width: value + '%' }} className={`h-full rounded-full ${color}`} /></div>
+      <Progress aria-label="任务进度" className="grow" fillClassName={color} value={value} />
       {showNumber && <span className="text-xs tabular-nums text-muted-foreground">{value}%</span>}
     </div>
   )
 }
 
-export function TaskProgressOverview({ task }: { task: BackgroundTask }) {
+const spanSeconds = (value?: number) => typeof value === 'number' && Number.isFinite(value) && value >= 0
+  ? (value / 1000).toLocaleString('zh-CN', { maximumFractionDigits: 1 }) + ' 秒' : ''
+
+export function TaskProgressOverview({ task, children = [] }: { task: BackgroundTask; children?: BackgroundTask[] }) {
   const scan = isScan(task)
-  const scanPipeline = task.isBatch && scan && ['WAITING_RECOGNITION', 'RECOGNIZING'].includes(task.stage)
   const scanned = task.operation.status === 'COMPLETED'
-  const processing = task.stage === 'RECOGNIZING'
+  const failed = ['FAILED', 'INTERRUPTED', 'CANCELLED'].includes(task.operation.status)
+  const discovering = task.stage === 'WAITING_RECOGNITION'
+  const analyzing = task.stage === 'RECOGNIZING'
+  const finished = scanned && !activeTask(task.status)
   const registered = childTaskCount(task)
   const pending = task.childrenCounts.pendingDiscovery || 0
   const stage = stageName(task.stage)
   const progress = progressText(task)
-  const scanStage = stageName(task.operation.stage)
-  const scanStatus = statusNames[task.operation.status] || task.operation.businessStatus || '未记录'
-  const scanProgress = progressText({ ...task, stage: task.operation.stage, progress: task.operation.progress })
-  const scanError = ['FAILED', 'INTERRUPTED'].includes(task.operation.status)
-  const scanLabel = scanned ? '扫描完成' : task.operation.status === 'FAILED' ? '扫描失败' : task.operation.status === 'INTERRUPTED' ? '扫描已中断' : activeTask(task.operation.status) ? '扫描' + statusNames[task.operation.status] : '扫描状态未记录'
+  const originalProgress = scanned ? '扫描完成' : stageName(task.operation.stage)
+  const startedAt = task.startedAt ? Date.parse(task.startedAt) : NaN
+  const scanFinishedAt = task.operation.finishedAt ? Date.parse(task.operation.finishedAt) : NaN
+  const scanTime = spanSeconds(scanFinishedAt - startedAt)
+  const probe = children.find(child => child.type === 'AUDIO_JOB' && /探测/.test(child.name))
+  const analyze = children.find(child => child.type === 'AUDIO_JOB' && /识别/.test(child.name))
+  const probeTime = spanSeconds(probe?.execution.timingsMs?.probe ?? probe?.execution.timingsMs?.total)
+  const analyzeTime = spanSeconds(analyze?.execution.timingsMs?.inference ?? analyze?.execution.timingsMs?.total)
   const phases = [
-    { label: scanLabel, description: scanProgress, icon: scanned ? Check : scanError ? CircleAlert : Info, state: scanned ? 'done' : scanError ? 'error' : 'future' },
-    { label: '等待后续处理', description: processing ? '已进入后续处理' : '当前阶段', icon: processing ? Check : Clock, state: processing ? 'done' : 'current' },
-    { label: '音轨处理', description: processing ? '后续任务正在处理' : registered ? '已登记后续任务' : '尚未创建子任务', icon: Headphones, state: processing ? 'current' : 'future' },
+    { label: '扫描文件', detail: originalProgress, time: scanTime, icon: FolderOpen, state: scanned ? 'done' : failed ? 'error' : 'current' },
+    { label: '媒体探测', detail: discovering ? '正在登记待探测媒体' : finished || analyzing ? '已进入后续处理' : '待扫描完成',
+      time: probeTime, icon: FileSearch, state: finished || analyzing ? 'done' : discovering ? 'current' : 'future' },
+    { label: '音轨分析', detail: analyzing ? '正在处理音轨任务' : finished ? (registered ? '查看分析结果' : '未产生音轨任务') : '待媒体探测',
+      time: analyzeTime, icon: Headphones, state: finished && registered ? 'done' : analyzing ? 'current' : 'future' },
   ]
-  return (
-    <div className="grid min-w-0 gap-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">{stage === statusNames[task.status] ? '任务进度' : stage}</h2>
-        {scanPipeline && <span className="flex items-center gap-2 text-sm text-muted-foreground"><Headphones className="size-4 text-primary" aria-hidden="true" />{progress}</span>}
-      </div>
-      {scanPipeline ? (
-        <>
-          <ol className="grid gap-2 sm:grid-cols-3" aria-label="批次处理阶段">{phases.map(({ label, description, icon: Icon, state }) => (
-            <li key={label} aria-current={state === 'current' ? 'step' : undefined} className="flex items-start gap-2 text-xs sm:text-sm">
-              <span className={`grid size-7 shrink-0 place-items-center rounded-full ${state === 'current' ? 'bg-secondary text-primary' : state === 'error' ? 'text-destructive' : 'bg-muted text-muted-foreground'}`}><Icon className="size-4" aria-hidden="true" /></span>
-              <div><strong className="block">{label}</strong><span className="text-muted-foreground">{description}</span></div>
-            </li>
-          ))}</ol>
-          <div className="flex gap-2 rounded-md bg-muted/60 px-2.5 py-2 text-sm"><Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" /><div><strong>{pending ? pending + ' 首等待后续阶段判断或创建' : registered ? '后续任务已登记' : '尚未创建子任务'}</strong>{task.waitingReason && <p className="text-muted-foreground">{task.waitingReason}</p>}</div></div>
-        </>
-      ) : (
-        <div className="grid gap-2 text-sm text-muted-foreground" aria-live="polite"><p>{progress}</p><ProgressBar task={task} showNumber />{task.waitingReason && <p>{task.waitingReason}</p>}</div>
-      )}
-      {frameProgress(task.execution) && <p className="text-sm text-muted-foreground">{frameProgress(task.execution)}</p>}
-      {scan && <p className="text-sm text-muted-foreground">扫描自身：{[scanStatus, scanStage !== scanStatus && scanStage, scanProgress !== progress && scanProgress, task.operation.finishedAt && '完成于 ' + date(task.operation.finishedAt)].filter(Boolean).join(' · ')}</p>}
+  return <div className="grid min-w-0 gap-2">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h2 className="font-semibold">{scan ? '扫描流水线' : stage === statusNames[task.status] ? '任务进度' : stage}</h2>
+      {scan && <small className="text-muted-foreground">{progress}</small>}
     </div>
-  )
+    {scan && <ol className="grid gap-2 sm:grid-cols-3" aria-label="扫描文件、媒体探测、音轨分析">
+      {phases.map(({ label, detail, time, icon, state }) => {
+        const Icon = state === 'done' ? Check : state === 'error' ? CircleAlert : icon
+        return <li key={label} aria-current={state === 'current' ? 'step' : undefined}
+          className="flex min-w-0 items-start gap-2 rounded-md bg-muted/45 p-2 text-sm">
+          <span className={`grid size-7 shrink-0 place-items-center rounded-full ${state === 'current' ? 'bg-secondary text-primary' : state === 'error' ? 'text-destructive' : state === 'done' ? 'text-success' : 'text-muted-foreground'}`}><Icon className="size-4" aria-hidden="true" /></span>
+          <div className="min-w-0"><strong className="block">{label}</strong><small className="text-muted-foreground">{detail || '等待开始'}{time && ' · ' + time}</small></div>
+        </li>
+      })}
+    </ol>}
+    <div className="grid gap-2 text-sm text-muted-foreground" aria-live="polite">
+      {!scan && <p>{progress}</p>}<ProgressBar task={task} showNumber />
+      {(task.waitingReason || pending > 0) && <p className="flex items-start gap-2"><Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+        <span>{pending > 0 && pending + ' 首待判定后续阶段。'}{task.waitingReason}</span>
+      </p>}
+    </div>
+    {frameProgress(task.execution) && <p className="text-sm text-muted-foreground">{frameProgress(task.execution)}</p>}
+    {scan && scanned && task.operation.finishedAt && <p className="text-xs text-muted-foreground">扫描完成于 {date(task.operation.finishedAt)}</p>}
+  </div>
 }

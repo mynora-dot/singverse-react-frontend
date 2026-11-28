@@ -113,7 +113,7 @@ export const playlists = {
     const query = new URLSearchParams({ q, page: String(page), size: String(playlistPageSize), sort })
     return authRequest<{ items: Playlist[]; totalElements: number }>(`${path}?${query}`, 'GET', undefined, 10000, signal)
   },
-  get: (id: string) => authRequest<Playlist>(`${path}/${encodeURIComponent(id)}`),
+  get: (id: string, signal?: AbortSignal) => authRequest<Playlist>(`${path}/${encodeURIComponent(id)}`, 'GET', undefined, 10000, signal),
   save: (input: SavePlaylist, id?: string) =>
     authRequest<Playlist>(id ? `${path}/${encodeURIComponent(id)}` : path, id ? 'PUT' : 'POST', input),
   remove: (id: string, revision: number) => authRequest(`${path}/${encodeURIComponent(id)}?revision=${revision}`, 'DELETE'),

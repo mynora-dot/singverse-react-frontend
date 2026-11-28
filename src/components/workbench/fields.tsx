@@ -1,41 +1,42 @@
-import { Form, Input } from 'antd'
-import { useCallback, type ComponentProps, type ComponentRef, type Ref } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
-export const fieldClass = 'min-h-11 w-full rounded-md border border-border bg-card px-3 text-base'
+export const fieldClass = 'sv-field w-full min-w-0'
 
-type NativeControlProps<Control, Element> = Omit<Control, 'ref'> & { ref?: Ref<Element> }
-type TextInputProps = NativeControlProps<ComponentProps<typeof Input>, HTMLInputElement>
-type TextAreaProps = NativeControlProps<ComponentProps<typeof Input.TextArea>, HTMLTextAreaElement>
-
-export function TextInput({ ref, className, ...props }: TextInputProps) {
-  const setRef = useCallback((control: ComponentRef<typeof Input> | null) => {
-    const input = control?.input ?? null
-    if (typeof ref === 'function') return ref(input)
-    if (ref) ref.current = input
-  }, [ref])
-
-  return <Input ref={ref ? setRef : undefined} className={cn('sv-text-input', className)} {...props} />
+type TextInputProps = Omit<ComponentProps<'input'>, 'size' | 'prefix'> & {
+  size?: 'small' | 'middle' | 'large' | number
+  variant?: 'borderless'
+  prefix?: ReactNode
+  status?: 'error' | 'warning'
 }
 
-export function TextArea({ ref, className, ...props }: TextAreaProps) {
-  const setRef = useCallback((control: ComponentRef<typeof Input.TextArea> | null) => {
-    const textarea = control?.resizableTextArea?.textArea ?? null
-    if (typeof ref === 'function') return ref(textarea)
-    if (ref) ref.current = textarea
-  }, [ref])
-
-  return <Input.TextArea ref={ref ? setRef : undefined} className={cn('sv-text-area', className)} {...props} />
+export function TextInput({ className, size, variant, prefix, status, ...props }: TextInputProps) {
+  const scale = typeof size === 'string' ? size : undefined
+  const input = <input aria-invalid={status === 'error' || undefined} {...props} size={typeof size === 'number' ? size : undefined}
+    className={cn('sv-text-input', prefix == null && className)} data-size={scale}
+    data-variant={prefix == null ? variant : 'borderless'} data-status={status} />
+  if (prefix == null) return input
+  return <span className={cn('sv-input-affix sv-field', className)} data-size={scale} data-status={status}>{prefix}{input}</span>
 }
 
-// The native form keeps browser validation, implicit submission and buttons using the form attribute.
-export function WorkbenchForm({ children, className, ...props }: ComponentProps<'form'>) {
-  return <form className={cn('sv-workbench-form', className)} {...props}>
-    <Form component={false} layout="vertical" requiredMark={false}>{children}</Form>
-  </form>
+export function TextArea({ className, ...props }: ComponentProps<'textarea'>) {
+  return <textarea {...props} className={cn('sv-text-area', className)} />
 }
 
-export function FormField({ className, htmlFor, error, ...props }: ComponentProps<typeof Form.Item> & { error?: string }) {
-  return <Form.Item layout="vertical" htmlFor={htmlFor} className={cn('sv-form-field', className)}
-    validateStatus={error ? 'error' : undefined} help={error ? <span id={htmlFor && `${htmlFor}-error`}>{error}</span> : undefined} {...props} />
+export function WorkbenchForm({ className, ...props }: ComponentProps<'form'>) {
+  return <form {...props} className={cn('sv-workbench-form', className)} />
+}
+
+export function FormField({ className, htmlFor, error, label, extra, children, ...props }: ComponentProps<'div'> & {
+  htmlFor?: string
+  label?: ReactNode
+  error?: string
+  extra?: ReactNode
+}) {
+  return <div {...props} className={cn('sv-form-field', className)}>
+    {label && <label htmlFor={htmlFor}>{label}</label>}
+    {children}
+    {error && <p role="alert" id={htmlFor && `${htmlFor}-error`} className="text-sm text-destructive">{error}</p>}
+    {extra && <div className="text-xs text-muted-foreground">{extra}</div>}
+  </div>
 }

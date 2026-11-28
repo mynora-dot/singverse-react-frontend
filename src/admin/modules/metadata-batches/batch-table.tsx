@@ -53,7 +53,7 @@ function Actions({ item, batch, operations }: { item: MetadataItem; batch: Metad
   const reason = (label: string) => <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => onReason(item)}>{label}</Button>
   if (item.status === 'REVIEW') {
     const risk = confidence(item, batch.threshold)
-    return <>{item.candidates.length ? <Button type="button" variant="outline" size="sm" disabled={busy} onClick={event => onReview(item, event.currentTarget)}>{risk === 'HIGH' ? '审核候选' : '核对候选'}</Button> : manual('手工处理')}{retry('重新匹配')}{!!item.candidates.length && risk === 'NONE' && manual('手工处理')}</>
+    return <>{item.candidates.length ? <Button type="button" variant="outline" size="sm" disabled={busy} onClick={event => onReview(item, event.currentTarget)}>{risk === 'HIGH' ? '审核候选' : '核对候选'}</Button> : <>{manual('手工处理')}{reason('未命中原因')}</>}{retry('重新匹配')}{!!item.candidates.length && risk === 'NONE' && manual('手工处理')}</>
   }
   if (item.status === 'FAILED') return <>{retry('重试')}{reason('查看原因')}</>
   if (applied(item) || item.status === 'SKIPPED_EXISTING') {

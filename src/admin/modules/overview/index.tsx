@@ -1,345 +1,195 @@
-import { ArrowRight, ArrowUpRight, ClipboardCheck, Clock3, Cpu, Download, FolderOpen, Headphones, LibraryBig, MessageSquare, Mic, Plus, RefreshCw, WandSparkles } from 'lucide-react'
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { AdminPage, SearchToolbar } from '@/components/admin'
+import { ArrowRight, ArrowUpRight, Clock3, Cpu, Disc3, Download, Heart, LibraryBig, ListChecks, Mic, Play, Plus, Sparkles, Video } from 'lucide-react'
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
+import { Link, useSearchParams } from 'react-router'
+import { AdminPage, StatusDot } from '@/components/admin'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Progress } from '@/components/ui/progress'
 import { SongCover } from '@/components/song-cover'
-import type { Account } from '@/lib/auth'
 import { useAdminAccount } from '../../admin-shell'
+import { reviewInboxPath } from '../../navigation'
+import { toPlayerSong, useAdminPlayer } from '../../player/admin-player'
+import { isAudioSong } from '../../player/playback-controller'
+import { usePlaySongById } from '../../player/use-play-song-by-id'
 import { songArtists, songTitle } from '../../songs-api'
 import { useVisiblePolling } from '../../use-visible-polling'
 import { backgroundTasks, type TaskPage } from '../background-tasks/api'
 import { progressText, statusNames } from '../background-tasks/presentation'
-import { classification } from '../classification/api'
+import { playbackHistory, type PopularSong } from '../playback-history/api'
+import { LivingTelevisionStatus } from '../playback-history/living-status'
 import { loadOverview, type AdminOverview } from './api'
+import './overview.css'
 
-const shortcuts = [
-  { title: '添加来源', to: '/library/media?add=LOCAL', icon: Plus },
-  { title: '扫描来源', to: '/library/media', icon: FolderOpen },
-  { title: '下载歌曲', to: '/library/downloads', icon: Download },
-  { title: '创建歌单', to: '/library/playlists?create=1', icon: LibraryBig },
-  { title: '整理歌曲信息', to: '/library/songs/metadata', icon: WandSparkles },
-  { title: '原唱与伴奏', to: '/library/audio-processing', icon: Headphones },
-]
-
+const SongDetailRoute = lazy(async () => ({ default: (await import('../song-detail/song-detail-route')).SongDetailRoute }))
 const fmt = (value: number) => value.toLocaleString('zh-CN')
-type Resource<T> = { state: 'loading' | 'ready' | 'error'; value?: T; error?: string }
-type OverviewResource = Resource<AdminOverview> & { revision: number }
-type Todo = { key: string; level?: 'danger' | 'warn'; title: string; detail?: string; action: string; to: string }
-type TaskPreview = Pick<TaskPage, 'items' | 'totalElements'>
+type Resource<T> = { data?: T; error: string }
 
-function readBlock<K extends keyof AdminOverview>(overview: AdminOverview | undefined, name: K): AdminOverview[K] | null {
-  return overview && !Object.hasOwn(overview.errors, name) ? overview[name] ?? null : null
+function useOverviewBlock<T>(load: (signal: AbortSignal) => Promise<T>, scope: string, interval: number) {
+  const [state, setState] = useState<Resource<T>>({ error: '' })
+  const [attempt, setAttempt] = useState(0)
+  useVisiblePolling(async signal => {
+    try {
+      const data = await load(signal)
+      if (!signal.aborted) setState({ data, error: '' })
+    } catch (reason) {
+      if (!signal.aborted) setState(previous => ({ ...previous, error: reason instanceof Error ? reason.message : '读取失败' }))
+    }
+  }, interval, scope + ':' + attempt)
+  return { ...state, retry: () => setAttempt(value => value + 1) }
 }
 
-function todosFor(overview: AdminOverview | undefined, account: Account): Todo[] {
-  const result: Todo[] = []
-  const sources = readBlock(overview, 'sources')
-  const library = readBlock(overview, 'library')
-  const review = readBlock(overview, 'review')
-  if (account.defaultPassword) result.push({ key: 'password', level: 'danger', title: '仍在使用默认密码', action: '修改密码', to: '/system/parameters' })
-  if (sources?.total === 0) result.push({ key: 'no-source', title: '还没有添加来源', action: '添加来源', to: '/library/media?add=LOCAL' })
-  if (sources && sources.failedTotal > 0) {
-    const names = sources.failed.map(item => item.name).join('、')
-    const single = sources.failedTotal === 1 ? sources.failed[0] : undefined
-    result.push({ key: 'scan', level: 'warn', title: `${fmt(sources.failedTotal)} 个媒体库最近扫描失败`,
-      detail: names && (sources.failedTotal > sources.failed.length ? names + '等' : names), action: '查看媒体库',
-      to: single ? '/library/media?' + new URLSearchParams({ source: single.id }) : '/library/media' })
-  }
-  if (library && library.reviewSongs > 0) result.push({ key: 'review', title: `${fmt(library.reviewSongs)} 首文件名识别不完整`, action: '查看识别结果', to: '/library/songs?status=REVIEW' })
-  const batch = review?.metadataBatch
-  if (batch && batch.review > 0) result.push({ key: 'metadata', title: `${fmt(batch.review)} 首平台匹配待审核`, action: '去审核', to: `/library/songs/metadata?batch=${encodeURIComponent(batch.id)}&status=REVIEW` })
-  const classification = review?.classification
-  if (classification && classification.reviewItems > 0) {
-    const to = classification.latestTaskId ? '/library/classification?' + new URLSearchParams({ task: classification.latestTaskId }) : '/library/classification'
-    result.push({ key: 'classification', title: `${fmt(classification.reviewItems)} 首分类建议待确认`, action: '去确认', to })
-  }
-  if (review && review.missingFeedbackPending > 0) result.push({ key: 'missing', title: `${fmt(review.missingFeedbackPending)} 条缺歌心愿待处理`, action: '查看心愿', to: '/library/missing-feedback' })
-  if (!account.mfaEnabled) result.push({ key: 'mfa', title: '未开启二次验证', action: '去开启', to: '/system/parameters' })
-  return result
+function Section({ title, to, action, children }: { title: string; to?: string; action?: string; children: ReactNode }) {
+  return <section aria-label={title} className="sv-overview-section">
+    <header className="sv-overview-heading"><h2>{title}</h2>{to && <Link to={to}>{action ?? '查看全部'}<ArrowRight aria-hidden="true" /></Link>}</header>
+    {children}
+  </section>
 }
 
-function Panel({ title, children, link, regionLabel, busy }: {
-  title: string
-  children: ReactNode
-  link?: { to: string; text: string }
-  regionLabel?: string
-  busy?: boolean
-}) {
-  const titleId = useId()
-  return (
-    <Card className="min-w-0 gap-2.5 rounded-[0.625rem] py-3 shadow-none" role="region" aria-labelledby={regionLabel ? undefined : titleId} aria-label={regionLabel} aria-busy={busy}>
-      <CardHeader className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4">
-        <CardTitle id={titleId} className="text-base">{title}</CardTitle>
-        {link && <Button asChild variant="ghost" size="sm"><Link to={link.to}>{link.text}<ArrowRight aria-hidden="true" /></Link></Button>}
-      </CardHeader>
-      <CardContent className="min-w-0 px-3 sm:px-4">{children}</CardContent>
-    </Card>
-  )
+function Retry({ text, retry }: { text: string; retry: () => void }) {
+  return <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-muted-foreground" role="status">
+    <span className="wrap-anywhere">{text}</span><Button type="button" variant="ghost" size="sm" onClick={retry}>重试</Button>
+  </div>
+}
+
+function TaskPreview({ taskRead, snapshot }: { taskRead: Resource<TaskPage> & { retry: () => void }; snapshot: AdminOverview['tasks'] }) {
+  const result = taskRead.data ?? (snapshot ? { items: snapshot.items, totalElements: snapshot.activeTotal } : undefined)
+  return <Section title="运行中任务" to="/system/tasks">
+    {taskRead.error && <Retry text={taskRead.error} retry={taskRead.retry} />}
+    {!result && !taskRead.error && <p className="text-sm text-muted-foreground" role="status">正在读取任务…</p>}
+    {result?.totalElements === 0 && <p className="text-sm text-muted-foreground">暂无运行任务</p>}
+    {result?.items.slice(0, 3).map(task => <Link key={task.id} className="sv-overview-line" to={'/system/tasks/' + encodeURIComponent(task.id)}>
+      <Clock3 className="size-4 shrink-0 text-primary" aria-hidden="true" />
+      <div className="min-w-0 grow"><strong className="block truncate">{task.name}</strong>
+        <small>{statusNames[task.status] ?? task.status} · {progressText(task)}</small></div>
+      {typeof task.progress?.percent === 'number' && <Progress value={task.progress.percent} max={100} aria-label={task.name + '进度'} />}
+    </Link>)}
+  </Section>
 }
 
 export function OverviewView() {
   const account = useAdminAccount()
-  const navigate = useNavigate()
-  const [search, setSearch] = useState('')
-  const [overview, setOverview] = useState<OverviewResource>({ state: 'loading', revision: 0 })
-  const [tasks, setTasks] = useState<Resource<TaskPreview>>({ state: 'loading' })
-  const [overviewRequest, setOverviewRequest] = useState(0)
-  const [tasksRequest, setTasksRequest] = useState(0)
-  const [openingReview, setOpeningReview] = useState(false)
-  const [reviewError, setReviewError] = useState('')
-  const reviewRequest = useRef<AbortController>(null)
-  const refreshOverview = () => setOverviewRequest(value => value + 1)
-  const refreshTasks = () => setTasksRequest(value => value + 1)
-  function refresh() {
-    refreshOverview()
-    refreshTasks()
+  const { play } = useAdminPlayer()
+  const byId = usePlaySongById()
+  const [query, setQuery] = useSearchParams()
+  const detailId = query.get('detailSongId') ?? ''
+  const overview = useOverviewBlock(loadOverview, account.username, 60_000)
+  const tasks = useOverviewBlock(signal => backgroundTasks.list({ view: 'ACTIVE', type: '', status: '', q: '', page: 0, size: 3 }, signal), account.username, 10_000)
+  const popular = useOverviewBlock(async signal => (await playbackHistory.popular({ period: '30d', size: 5 }, signal)).items, account.username, 60_000)
+  const [opener, setOpener] = useState<HTMLAnchorElement>()
+  useEffect(() => { if (!detailId) setOpener(undefined) }, [detailId])
+
+  const data = overview.data
+  const { library, sources, playback30d: playback, readiness, review, recentSongs, playlists } = data ?? {}
+  const recent = recentSongs?.slice(0, 3)
+  const failedSource = sources?.failedTotal === 1 ? sources.failed[0] : undefined
+  const todos = [
+    account.defaultPassword && { label: '仍在使用默认密码', to: '/system/parameters', urgent: true },
+    !!sources?.failedTotal && { label: fmt(sources.failedTotal) + ' 个来源扫描失败', to: failedSource ? '/library/media?' + new URLSearchParams({ source: failedSource.id }) : '/library/media', urgent: true },
+    !!library?.reviewSongs && { label: fmt(library.reviewSongs) + ' 首文件名待复核', to: '/library/songs?status=REVIEW' },
+    !!review?.metadataBatch?.review && { label: fmt(review.metadataBatch.review) + ' 首资料待核对', to: '/library/songs/metadata?' + new URLSearchParams({ batch: review.metadataBatch.id, status: 'REVIEW' }) },
+    !!review?.classification.reviewItems && { label: fmt(review.classification.reviewItems) + ' 条分类待确认', to: '/library/classification?' + new URLSearchParams({ task: review.classification.latestTaskId }) },
+    !!review?.missingFeedbackPending && { label: fmt(review.missingFeedbackPending) + ' 条缺歌心愿', to: '/library/missing-feedback' },
+  ].filter(item => item !== false)
+  const popularItems: PopularSong[] = [...(popular.data ?? [])].sort((a, b) => b.playCount - a.playCount)
+
+  function detailLink(id: string) {
+    return '/overview?' + new URLSearchParams({ detailSongId: id })
   }
 
-  useEffect(() => {
-    const controller = new AbortController()
-    const { signal } = controller
-    setOverview(previous => ({ ...previous, state: 'loading', error: undefined }))
-    void loadOverview(signal).then(result => {
-      if (!signal.aborted) setOverview({ state: 'ready', value: result, revision: overviewRequest })
-    }, reason => {
-      if (!signal.aborted) setOverview(previous => ({ ...previous, state: 'error', error: reason instanceof Error ? reason.message : '读取失败' }))
-    })
-    return () => controller.abort()
-  }, [overviewRequest])
-  useEffect(() => () => reviewRequest.current?.abort(), [])
-
-  useVisiblePolling(async signal => {
-    setTasks(previous => ({ state: 'loading', value: previous.value }))
-    try {
-      const response = await backgroundTasks.list({ view: 'ACTIVE', type: '', status: '', q: '', page: 0, size: 3 }, signal)
-      if (!signal.aborted) setTasks({ state: 'ready', value: response })
-    } catch (reason) {
-      if (!signal.aborted) setTasks(previous => ({ state: 'error', value: previous.value, error: reason instanceof Error ? reason.message : '读取失败' }))
-    }
-  }, 10_000, `${account.username}:${tasksRequest}`)
-
-  const data = overview.value
-  const loading = overview.state === 'loading'
-  const library = readBlock(data, 'library')
-  const sources = readBlock(data, 'sources')
-  const recent = readBlock(data, 'recentSongs')?.slice(0, 6)
-  const playlists = readBlock(data, 'playlists')
-  const readiness = readBlock(data, 'readiness')
-  const playback = readBlock(data, 'playback30d')
-  const taskSnapshot = readBlock(data, 'tasks')
-  // The aggregate can finish later while carrying an older task view.
-  const visibleTasks = tasks.value ?? (taskSnapshot ? { items: taskSnapshot.items, totalElements: taskSnapshot.activeTotal } : undefined)
-  const todos = todosFor(data, account)
-  const severityRank: Record<NonNullable<Todo['level']> | 'normal', number> = { danger: 0, warn: 1, normal: 2 }
-  const orderedTodos = [...todos].sort((a, b) => severityRank[a.level ?? 'normal'] - severityRank[b.level ?? 'normal'])
-  const failedSections = loading ? 0 : [library, sources, readBlock(data, 'review')].filter(item => !item).length
-
-  function submitSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const params = new URLSearchParams({ lens: 'songs' })
-    if (search.trim()) params.set('search', search.trim())
-    void navigate({ pathname: '/library/songs', search: params.toString() })
-  }
-
-  async function openClassificationReview() {
-    if (reviewRequest.current) return
-    const request = new AbortController()
-    reviewRequest.current = request
-    setOpeningReview(true)
-    setReviewError('')
-    try {
-      // The overview counts review items in the latest 100 classification tasks.
-      for (let page = 0; page < 5; page++) {
-        const records = await classification.tasks(page, request.signal)
-        if (request.signal.aborted) return
-        const task = records.find(record => (record.counts.REVIEW ?? 0) > 0)
-        if (task) {
-          void navigate('/library/classification?' + new URLSearchParams({ task: task.id }))
-          return
-        }
-        if (records.length < 20) break
-      }
-      setReviewError('当前已没有待确认的分类建议')
-      refreshOverview()
-    } catch (reason) {
-      if (!request.signal.aborted) setReviewError(reason instanceof Error ? reason.message : '暂时无法查找待确认的分类任务')
-    } finally {
-      reviewRequest.current = null
-      if (!request.signal.aborted) setOpeningReview(false)
-    }
-  }
-
-  function todoAction(todo: Todo, primary: boolean) {
-    const variant = primary ? 'outline' : 'ghost'
-    const size = primary ? 'default' : 'sm'
-    if (todo.key !== 'classification') return <Button asChild variant={variant} size={size}><Link to={todo.to}>{todo.action}{!primary && <ArrowRight aria-hidden="true" />}</Link></Button>
-    return <div className="grid gap-1">
-      <Button asChild variant={variant} size={size}>
-        <Link to={todo.to} aria-busy={openingReview} onClick={event => {
-          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-          event.preventDefault()
-          void openClassificationReview()
-        }}>
-          {openingReview ? '正在查找待确认任务…' : todo.action}{!primary && <ArrowRight aria-hidden="true" />}
-        </Link>
-      </Button>
-      {reviewError && <div className="flex flex-wrap items-center gap-2 text-sm wrap-anywhere">
-        <p role="alert" className="text-destructive">{reviewError}</p>
-        <Button asChild size="sm" variant="ghost"><Link to={todo.to}>直接打开歌曲分类</Link></Button>
-      </div>}
+  return <AdminPage className="sv-overview" aria-label="家庭音乐概览">
+    {overview.error && <Retry text={overview.error} retry={overview.retry} />}
+    <div className="sv-overview-top">
+      <Section title="最近入库" to="/library/songs?lens=songs" action="打开曲库">
+        <div className="sv-overview-recent-body">
+          {data && !recent && <Retry text="暂时无法读取最近入库" retry={overview.retry} />}
+          {!data && !overview.error && <div className="sv-overview-recent-grid" role="status" aria-label="正在读取最近入库">
+            {Array.from({ length: 3 }, (_, index) => <div className="sv-skeleton aspect-video rounded-[14px]" key={index} />)}
+          </div>}
+          {recent?.length === 0 && <div className="sv-overview-empty"><Disc3 aria-hidden="true" /><p>曲库暂无歌曲</p>
+            <Button asChild variant="outline" size="sm"><Link to="/library/media?add=LOCAL"><Plus aria-hidden="true" />添加来源</Link></Button></div>}
+          {!!recent?.length && <div className="sv-overview-recent-grid">
+            {recent.map(song => {
+              const current = toPlayerSong(song)
+              const video = !isAudioSong(current)
+              const title = songTitle(song)
+              return <article key={song.id} className="min-w-0">
+                <button className="sv-overview-cover" data-audio={!video || undefined} type="button" aria-label={'播放 ' + title} onClick={() => play(current)}>
+                  <SongCover songId={song.id} title={title} metadata={song.metadata} className={video ? 'size-full rounded-none' : 'h-full w-auto aspect-square rounded-none'} />
+                  {(current.specs || video) && <span className={'sv-media-spec ' + (video ? 'is-video' : '')}>{current.specs || 'MV'}</span>}
+                  <span className="sv-overview-play"><Play size={16} fill="currentColor" aria-hidden="true" /></span>
+                </button>
+                <Link to={detailLink(song.id)} onClick={event => setOpener(event.currentTarget)} className="mt-1.5 block truncate rounded-sm text-sm font-semibold hover:text-primary" title={title}>{title}</Link>
+                <p className="truncate text-xs text-muted-foreground">{songArtists(song).join(' / ') || '未知歌手'}</p>
+              </article>
+            })}
+          </div>}
+        </div>
+      </Section>
+      <Section title="客厅大屏与亲友点歌">
+        <div className="sv-overview-living">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="sv-overview-living-icon"><Video size={20} aria-hidden="true" /></div>
+            <LivingTelevisionStatus />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild size="sm" className="gap-1.5 px-2.5 text-xs">
+              <a href="/party/" target="_blank" rel="noopener"><Mic className="size-3.5" aria-hidden="true" />打开亲友点歌<ArrowUpRight className="size-3.5" aria-hidden="true" /></a>
+            </Button>
+            <Button asChild size="sm" variant="outline" className="gap-1.5 border-border bg-card/85 px-2.5 text-xs text-foreground hover:bg-card">
+              <Link to="/library/playback-history">客厅状态<ArrowRight className="size-3.5" aria-hidden="true" /></Link>
+            </Button>
+          </div>
+        </div>
+      </Section>
     </div>
-  }
-
-  return (
-    <AdminPage>
-      {overview.state === 'error' && (
-        <Alert>
-          <AlertTitle>{data ? '曲库概览更新失败，正在显示上次读取的结果' : '曲库概览暂时无法读取'}</AlertTitle>
-          <AlertDescription className="flex flex-wrap items-center gap-2">{overview.error}<Button type="button" variant="ghost" size="sm" onClick={refreshOverview}>重新读取</Button></AlertDescription>
-        </Alert>
-      )}
-      <div className="grid min-w-0 gap-3 md:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)]">
-        <Card className="min-w-0 gap-2.5 rounded-[0.625rem] py-3 shadow-none" role="region" aria-labelledby="overview-title">
-          <h1 className="sr-only" id="overview-title">曲库概览</h1>
-          <CardContent className="min-w-0 px-3 sm:px-4">
-            <SearchToolbar compact searchLabel="搜索家庭曲库" label="搜索家庭曲库中的歌曲或歌手" placeholder="歌名、歌手"
-              value={search} onChange={setSearch} maxLength={500} submitLabel="搜索曲库" onSubmit={submitSearch}
-              filters={<Button variant="outline" size="sm" type="button" disabled={loading} aria-label="刷新曲库概览" onClick={refresh}>
-                <RefreshCw aria-hidden="true" className={loading ? 'motion-safe:animate-spin' : ''} />刷新
-              </Button>} />
-            <div className="mt-2 flex flex-wrap items-center gap-x-2.5 text-sm text-muted-foreground" aria-busy={loading}>
-              {library ? <strong className="text-foreground">{fmt(library.formalSongs)} 首歌曲</strong> :
-                <span role={loading ? 'status' : undefined}>{loading ? '正在读取曲库…' : '歌曲数量读取失败'}</span>}
-              {sources && <Button asChild variant="ghost" size="sm" className="ml-auto"><Link to="/library/media">{fmt(sources.total)} 个媒体来源<ArrowRight aria-hidden="true" /></Link></Button>}
-            </div>
-          </CardContent>
-        </Card>
-        <section className="flex min-w-0 items-center rounded-[0.625rem] border border-primary/20 bg-gradient-to-br from-secondary/75 via-card to-card p-3 md:p-4" aria-label="客厅点歌">
-          <Button asChild variant="ghost" size="sm" className="w-full justify-start">
-            <a href="/party/" target="_blank" rel="noopener"><Mic className="text-primary" aria-hidden="true" />打开亲友点歌<ArrowUpRight className="ml-auto" aria-hidden="true" /></a>
-          </Button>
-        </section>
+    <div className="sv-metric-strip" aria-label="曲库核心指标">
+      <Link to="/library/songs?lens=formal"><span>正式歌曲 / 媒体版本</span><strong>{library ? fmt(library.formalSongs) : '—'} <small>{library ? fmt(library.formalVariants) + ' 个版本' : ''}</small></strong></Link>
+      <Link to="/library/media"><span>媒体文件 / 来源</span><strong>{library ? fmt(library.totalSongs) : '—'} <small>{sources ? fmt(sources.total) + ' 个来源' : ''}</small></strong></Link>
+      <Link to="/library/playback-history"><span>近 30 天点播</span><strong>{playback ? fmt(playback.totalPlays) : '—'} <small>{playback ? fmt(playback.effectivePlays) + ' 次有效' : ''}</small></strong></Link>
+      <div><span>算力与 AI 就绪</span><div className="sv-overview-readiness">
+        <Link to="/system/compute"><Cpu aria-hidden="true" /><StatusDot tone={readiness?.compute.configured ? 'success' : 'warning'}>{readiness?.compute.configured ? '算力就绪' : '算力设置'}</StatusDot></Link>
+        <Link to="/system/ai"><Sparkles aria-hidden="true" /><StatusDot tone={readiness?.ai.configured ? 'success' : 'warning'}>{readiness?.ai.configured ? 'AI 就绪' : 'AI 设置'}</StatusDot></Link>
+      </div></div>
+    </div>
+    {data && (!library || !sources || !readiness || !review || !playback) && <Retry text="部分概览数据暂时无法读取" retry={overview.retry} />}
+    {!!todos.length && <nav className="sv-overview-todos" aria-label="待处理事项">
+      {todos.map(todo => <Link key={todo.to} data-urgent={'urgent' in todo || undefined} to={todo.to}><i aria-hidden="true" />{todo.label}<ArrowRight aria-hidden="true" /></Link>)}
+    </nav>}
+    <div className="sv-overview-bottom">
+      <Section title="家庭常唱排行" to="/library/playback-history">
+        {popular.error && <Retry text={popular.error} retry={popular.retry} />}
+        {byId.error && <p role="alert" className="text-sm text-destructive">{byId.error}</p>}
+        {!popular.data && !popular.error && <p className="text-sm text-muted-foreground" role="status">正在读取热唱排行…</p>}
+        {popular.data?.length === 0 && <p className="text-sm text-muted-foreground">近 30 天暂无点唱</p>}
+        {!!popularItems.length && <ol className="sv-overview-ranking">{popularItems.map((song, index) => <li className="sv-overview-line" key={song.songId}>
+          <span className="sv-overview-rank">{index + 1}</span><SongCover songId={song.songId} title={song.title} className="size-9 rounded-[9px]" />
+          <Link className="min-w-0 grow hover:text-primary" to={detailLink(song.songId)} onClick={event => setOpener(event.currentTarget)}>
+            <strong className="block truncate">{song.title}</strong><small className="block truncate">{song.artists.join(' / ')}</small>
+          </Link>
+          <small className="shrink-0 tabular-nums">{fmt(song.playCount)} 次</small>
+          <Button type="button" size="icon" variant="ghost" aria-label={'播放 ' + song.title} disabled={byId.loadingId === song.songId}
+            onClick={() => void byId.playById(song.songId)}><Play aria-hidden="true" /></Button>
+        </li>)}</ol>}
+        <nav className="sv-overview-shortcuts" aria-label="曲库快捷操作">
+          <Link to="/library/media?add=LOCAL"><Plus aria-hidden="true" />添加来源</Link>
+          <Link to="/library/downloads"><Download aria-hidden="true" />在线搜歌</Link>
+          <Link to="/library/playlists?create=1"><LibraryBig aria-hidden="true" />创建歌单</Link>
+          <Link to={reviewInboxPath}><ListChecks aria-hidden="true" />整理曲库</Link>
+        </nav>
+      </Section>
+      <div className="grid min-w-0 content-start gap-4">
+        <Section title="共享歌单与红心" to="/library/playlists">
+          {data && !playlists && <Retry text="暂时无法读取歌单" retry={overview.retry} />}
+          {playlists?.slice(0, 3).map(list => <Link key={list.id} className="sv-overview-line" to={'/library/playlists?' + new URLSearchParams({ playlist: list.id })}>
+            <LibraryBig className="size-4 shrink-0 text-primary" aria-hidden="true" /><strong className="grow truncate">{list.name}</strong><small>{fmt(list.count)} 首</small>
+          </Link>)}
+          <Link className="sv-overview-line" to="/library/favorites"><Heart className="size-4 shrink-0 text-primary" aria-hidden="true" /><strong className="grow">家庭红心收藏</strong><ArrowRight className="size-4" aria-hidden="true" /></Link>
+        </Section>
+        <TaskPreview taskRead={tasks} snapshot={data?.tasks ?? null} />
       </div>
-      <div className="grid grid-cols-2 overflow-hidden rounded-[0.625rem] border border-border bg-card sm:grid-cols-4" aria-label="曲库核心指标">
-        <div className="grid min-w-0 content-start gap-0.5 border-border px-3 py-2.5 even:border-l [&:nth-child(n+3)]:border-t sm:border-t-0 sm:[&:nth-child(n+3)]:border-t-0 sm:[&:nth-child(n+2)]:border-l">
-          <span className="text-xs text-muted-foreground">正式歌曲</span>
-          <strong className="text-xl font-semibold tabular-nums sm:text-2xl">{library ? fmt(library.formalSongs) : loading ? '…' : '—'}</strong>
-          {library && <span className="text-xs text-muted-foreground">{fmt(library.formalVariants)} 个媒体版本</span>}
-        </div>
-        <div className="grid min-w-0 content-start gap-0.5 border-border px-3 py-2.5 even:border-l [&:nth-child(n+3)]:border-t sm:border-t-0 sm:[&:nth-child(n+3)]:border-t-0 sm:[&:nth-child(n+2)]:border-l">
-          <span className="text-xs text-muted-foreground">媒体文件</span>
-          <strong className="text-xl font-semibold tabular-nums sm:text-2xl">{library ? fmt(library.totalSongs) : loading ? '…' : '—'}</strong>
-          {sources && <span className="text-xs text-muted-foreground">{fmt(sources.total)} 个媒体来源</span>}
-        </div>
-        <div className="grid min-w-0 content-start gap-0.5 border-border px-3 py-2.5 even:border-l [&:nth-child(n+3)]:border-t sm:border-t-0 sm:[&:nth-child(n+3)]:border-t-0 sm:[&:nth-child(n+2)]:border-l">
-          <span className="text-xs text-muted-foreground">待处理事项</span>
-          <strong className="text-xl font-semibold tabular-nums sm:text-2xl">{loading && !data ? '…' : fmt(orderedTodos.length)}</strong>
-        </div>
-        <div className="grid min-w-0 content-start gap-0.5 border-border px-3 py-2.5 even:border-l [&:nth-child(n+3)]:border-t sm:border-t-0 sm:[&:nth-child(n+3)]:border-t-0 sm:[&:nth-child(n+2)]:border-l">
-          <span className="text-xs text-muted-foreground">近 30 天点播</span>
-          <strong className="text-xl font-semibold tabular-nums sm:text-2xl">{playback ? fmt(playback.totalPlays) : loading ? '…' : '—'}</strong>
-          <span className="text-xs text-muted-foreground">客厅与管理端播放</span>
-        </div>
-      </div>
-      <nav aria-labelledby="overview-shortcuts" className="grid gap-2">
-        <h2 className="font-semibold" id="overview-shortcuts">常用功能</h2>
-        <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
-          {shortcuts.map(({ title, to, icon: Icon }) => (
-            <Link key={to} to={to} className="flex min-w-0 items-center gap-1.5 rounded-[0.625rem] border border-border bg-card px-2 py-2 hover:border-primary sm:gap-2 sm:px-3">
-              <span className="grid size-6 shrink-0 place-items-center rounded-md bg-secondary text-primary sm:size-8"><Icon className="size-4 sm:size-5" aria-hidden="true" /></span>
-              <strong className="min-w-0 text-sm wrap-anywhere">{title}</strong>
-            </Link>
-          ))}
-        </div>
-      </nav>
-
-      <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(17rem,20rem)]">
-        <div className="grid min-w-0 content-start gap-3">
-          {(orderedTodos.length > 0 || loading || failedSections > 0) && (
-            <Panel title="待办事项">
-              {loading && !orderedTodos.length && <p role="status" className="text-sm text-muted-foreground">正在读取曲库待办…</p>}
-              {!loading && !orderedTodos.length && failedSections > 0 && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/60 px-3 py-2">
-                  <div className="flex items-center gap-2.5">
-                    <ClipboardCheck className="size-5 text-primary" aria-hidden="true" />
-                    <h3 className="font-semibold">待办状态暂时无法读取</h3>
-                  </div>
-                  <Button type="button" variant="outline" size="sm" onClick={refresh}>重新读取</Button>
-                </div>
-              )}
-              {orderedTodos.length > 0 && (
-                <ul className="divide-y divide-border">{orderedTodos.map((todo, index) => (
-                  <li key={todo.key} className="flex flex-wrap items-center gap-3 py-2.5 first:pt-0 last:pb-0">
-                    <span className={`size-2 shrink-0 rounded-full ${todo.level === 'danger' ? 'bg-destructive' : todo.level === 'warn' ? 'bg-warning' : 'bg-primary'}`} aria-hidden="true" />
-                    <div className="min-w-0 grow"><strong className="text-sm">{todo.title}</strong>{todo.detail && <p className="text-sm text-muted-foreground wrap-anywhere">{todo.detail}</p>}</div>
-                    {todoAction(todo, index === 0)}
-                  </li>
-                ))}</ul>
-              )}
-              {failedSections > 0 && <div role="alert" className="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">有 {failedSections} 项状态读取失败，待办可能不完整。<Button type="button" variant="ghost" size="sm" onClick={refresh}>重新读取</Button></div>}
-            </Panel>
-          )}
-          <Panel title="最近入库" link={{ to: '/library/songs?lens=songs', text: '打开曲库' }} busy={loading}>
-            {recent === undefined && loading && <div className="grid grid-cols-3 gap-3 sm:grid-cols-6" role="status" aria-label="正在读取最近入库">
-              {Array.from({ length: 6 }, (_, index) => <div key={index} className="aspect-square rounded-lg bg-muted motion-safe:animate-pulse" />)}
-            </div>}
-            {!loading && recent === undefined && <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"><p>最近入库暂时无法读取</p><Button type="button" variant="ghost" onClick={refreshOverview}>重新读取</Button></div>}
-            {recent?.length === 0 && <div className="flex flex-wrap items-center gap-2 text-muted-foreground"><p>暂无歌曲</p><Button asChild><Link to="/library/media?add=LOCAL">连接歌曲来源</Link></Button></div>}
-            {!!recent?.length && <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-6">
-              {recent.map(song => {
-                const title = songTitle(song)
-                return <Link key={song.id} to={`/library/songs?${new URLSearchParams({ lens: 'songs', detailSongId: song.id })}`}
-                  className="grid min-w-0 gap-1 rounded-lg hover:text-primary" aria-label={`查看歌曲：${title}`}>
-                  <SongCover key={overview.revision} songId={song.id} title={title} metadata={song.metadata ?? null} refresh={overview.revision} className="mb-1 aspect-square size-auto w-full rounded-lg" />
-                  <strong className="truncate text-sm" title={title}>{title}</strong>
-                  <span className="truncate text-xs text-muted-foreground">{songArtists(song).join('、') || '歌手待补充'}</span>
-                </Link>
-              })}
-            </div>}
-          </Panel>
-          {!!playlists?.length && <Panel title="共享歌单" link={{ to: '/library/playlists', text: '全部歌单' }}>
-            <div className="grid gap-2 md:grid-cols-2">{playlists.map(list => (
-              <Link to="/library/playlists" key={list.id} className="flex min-w-0 items-center gap-2 rounded-md px-2 py-2 hover:bg-muted/40">
-                <LibraryBig className="size-5 shrink-0 text-primary" aria-hidden="true" />
-                <div className="min-w-0 grow"><strong className="block text-sm wrap-anywhere">{list.name}</strong><small className="text-muted-foreground">{fmt(list.count)} 首歌曲</small></div>
-                <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
-              </Link>
-            ))}</div>
-          </Panel>}
-        </div>
-        <aside className="grid min-w-0 content-start gap-3" aria-label="任务与服务状态">
-          <Panel title="运行任务" link={{ to: '/system/tasks', text: '全部任务' }}>
-            <div aria-label="进行中的后台任务" aria-busy={tasks.state === 'loading'} className="grid gap-2">
-              {tasks.state === 'loading' && !visibleTasks && <p role="status" className="text-sm text-muted-foreground">正在读取任务…</p>}
-              {tasks.state === 'error' && <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">{visibleTasks?.totalElements ? '任务列表更新失败，正在显示最近结果' : '暂时无法读取任务'}<Button type="button" variant="ghost" size="sm" onClick={refreshTasks}>重试</Button></div>}
-              {tasks.state !== 'error' && visibleTasks?.totalElements === 0 && <p className="text-sm text-muted-foreground">暂无运行任务</p>}
-              {!!visibleTasks?.totalElements && <p className="text-sm text-muted-foreground">{fmt(visibleTasks.totalElements)} 项进行中</p>}
-              {visibleTasks?.items.slice(0, 3).map(task => (
-                <Link key={task.id} to={`/system/tasks/${encodeURIComponent(task.id)}`} className="flex min-w-0 items-center gap-2 rounded-md px-2 py-2 hover:bg-muted/40">
-                  <span className="size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
-                  <span className="grid min-w-0 grow gap-1"><strong className="text-sm wrap-anywhere">{task.name}</strong>
-                    <small className="text-xs text-muted-foreground">{statusNames[task.status] ?? task.status}，{progressText(task)}</small></span>
-                  <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
-                </Link>
-              ))}
-            </div>
-          </Panel>
-          <Panel title="服务状态" regionLabel="计算与 AI 就绪状态">
-            <div className="grid gap-2">
-              {readiness ? (
-                <>
-                  <Button asChild variant="ghost" size="sm" className="justify-between"><Link to="/system/compute"><span className="flex items-center gap-2"><Cpu className="size-4" aria-hidden="true" />{readiness.compute.configured ? `计算节点 ${readiness.compute.mode || '已配置'}` : '计算节点未配置，去设置'}</span><span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${readiness.compute.configured ? 'bg-success' : 'bg-warning'}`} /></Link></Button>
-                  <Button asChild variant="ghost" size="sm" className="justify-between"><Link to="/system/ai"><span className="flex items-center gap-2"><MessageSquare className="size-4" aria-hidden="true" />{readiness.ai.configured ? `AI 已启用 ${readiness.ai.enabledFeatures.length} 项能力` : 'AI 未配置，去设置'}</span><span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${readiness.ai.configured ? 'bg-success' : 'bg-warning'}`} /></Link></Button>
-                </>
-              ) : <p className="text-sm text-muted-foreground" role={loading ? 'status' : undefined}>{loading ? '正在读取服务状态…' : '节点与 AI 状态读取失败'}</p>}
-              {playback && <Button asChild variant="ghost" className="justify-start"><Link to="/library/playback-history"><Clock3 aria-hidden="true" />近 30 天 {fmt(playback.totalPlays)} 次播放</Link></Button>}
-            </div>
-          </Panel>
-        </aside>
-      </div>
-    </AdminPage>
-  )
+    </div>
+    {detailId && <Suspense fallback={<p role="status">正在打开歌曲详情…</p>}>
+      <SongDetailRoute songId={detailId} listed={recent?.find(song => song.id === detailId)} opener={opener} initialTab={query.get('detailTab') ?? undefined} onApplied={overview.retry}
+        onClose={() => setQuery(previous => { const next = new URLSearchParams(previous); next.delete('detailSongId'); next.delete('detailTab'); return next }, { replace: true })} />
+    </Suspense>}
+  </AdminPage>
 }

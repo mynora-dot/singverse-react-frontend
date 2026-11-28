@@ -71,7 +71,7 @@ export function ConversationPane({ compact = false, onResults, className }: { co
         {state.selecting && <p role="status" className="text-sm text-muted-foreground">正在打开会话…</p>}
         {ready && !rows.length && <div className="grid gap-3">
           <h2 className="font-semibold">新对话</h2>
-          <div className="grid gap-1">{suggestions.map(value => <Button key={value} type="button" variant="outline" size="sm" className="h-auto min-h-10 justify-start whitespace-normal"
+          <div className="flex flex-wrap gap-2">{suggestions.map(value => <Button key={value} type="button" variant="outline" size="sm" className="h-auto min-h-10 max-w-full justify-start rounded-full text-left whitespace-normal"
             onClick={() => { setAssistantDraft(value); input.current?.focus() }}>{value}</Button>)}</div>
         </div>}
         {rows.map(row => <div key={row.run.id} className="grid gap-2">
@@ -105,7 +105,7 @@ export function ConversationPane({ compact = false, onResults, className }: { co
           }} />
         <div className="flex flex-wrap items-center justify-end gap-2">
           {active && <span className="mr-auto text-sm text-muted-foreground" role="status">{stopping ? '停止请求已接受，正在读取最终状态' : active.status === 'WAITING' ? '等待确认' : '正在回复'}</span>}
-          {active ? <Button type="button" variant="outline" disabled={state.busy || !!state.selecting || stopping} title="停止对话，业务任务继续运行" onClick={() => void stopRun()}><Pause aria-hidden="true" />停止对话</Button> :
+          {active ? <Button type="button" variant="outline" disabled={state.busy || !!state.selecting || stopping} title="停止对话，业务任务继续运行" onClick={() => void stopRun()}><Pause aria-hidden="true" />停止生成</Button> :
             <Button type="submit" disabled={!canSend}><Send aria-hidden="true" />发送</Button>}
         </div>
       </form>}

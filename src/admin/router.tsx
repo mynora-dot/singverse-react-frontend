@@ -1,12 +1,11 @@
-import { Download, LoaderCircle } from 'lucide-react'
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { LoaderCircle, Plus } from 'lucide-react'
+import { lazy, Suspense, useEffect, useId, useMemo, useState } from 'react'
 import {
   Link, Navigate, Outlet, replace, useLoaderData, useLocation, useNavigate, useOutletContext, useParams,
   type LoaderFunctionArgs, type RouteObject,
 } from 'react-router'
-import { AdminPage } from '@/components/admin'
 import { Button } from '@/components/ui/button'
-import { PageActions } from '@/components/ui/page-header'
+import { SelectionIndicator } from '@/components/ui/selection-indicator'
 import { ClientDownloads } from '@/downloads/ClientDownloads'
 import { readAccount, sessionExpiredEvent, type Account } from '@/lib/auth'
 import { readLoginPreferences, safeLoginRedirect } from '@/lib/login-preferences'
@@ -14,10 +13,11 @@ import { AdminShell } from './admin-shell'
 import { bookmarkRoute, createAdminHashRouter } from './hash-history'
 import { clearPackageUploads } from './modules/background-tasks/package-uploads'
 import { HomeView } from './modules/home/home-view'
-import { bookmarkValue, songLibraryLens } from './song-library-query'
+import { bookmarkValue, songLibraryLens, songListFilters } from './song-library-query'
 
 const SongLibrary = lazy(async () => ({ default: (await import('./song-library')).SongLibrary }))
 const FormalSongsView = lazy(async () => ({ default: (await import('./modules/formal-library')).FormalSongsView }))
+const SongDetailRoute = lazy(async () => ({ default: (await import('./modules/song-detail/song-detail-route')).SongDetailRoute }))
 
 interface BrowserNavigationEvent extends Event {
   hashChange: boolean
@@ -37,16 +37,6 @@ function Root() {
   const location = useLocation()
   const navigate = useNavigate()
   const [notice, setNotice] = useState('')
-  const songQuery = location.pathname === '/library/songs' ? new URLSearchParams(location.search) : undefined
-  if (songQuery) {
-    if (!songQuery.has('lens')) songQuery.set('lens', 'songs')
-    songQuery.delete('detailSongId')
-    songQuery.delete('reviewSongId')
-    songQuery.sort()
-  }
-  const pageSearch = songQuery?.toString() ?? location.search
-  // Song drawers share the underlying list and its scroll position.
-  useEffect(() => { window.scrollTo(0, 0) }, [location.pathname, pageSearch, location.hash])
   useEffect(() => {
     if (!notice) return
     const timeout = window.setTimeout(() => setNotice(''), 5000)
@@ -91,7 +81,7 @@ async function publicLoader({ request }: LoaderFunctionArgs) {
       return replace(safeLoginRedirect(redirects.length === 1 ? redirects[0] : undefined))
     }
   } catch {
-    // The manual login dialog remains accessible after a failed session check.
+    // The login form remains accessible after a failed session check.
   }
   return null
 }
@@ -132,24 +122,40 @@ function LegacyRedirect({ path, overrides }: { path: string; overrides?: Record<
 
 function SongsRoute() {
   const { search, hash } = useLocation()
+  const navigate = useNavigate()
+  const indicator = useId()
   const query = new URLSearchParams(search)
   const lens = songLibraryLens(query)
-  if (lens === 'formal' && bookmarkValue(query, 'lens') !== 'formal') {
+  if (lens === 'formal' && query.has('lens') && bookmarkValue(query, 'lens') !== 'formal') {
     query.set('lens', 'formal')
     return <Navigate replace to={{ pathname: '/library/songs', search: query.toString(), hash }} />
   }
-  return lens === 'formal' ? <FormalSongsView searchParams={search.slice(1)} /> : <SongLibrary searchParams={search.slice(1)} />
-}
-
-function DownloadsView() {
-  return (
-    <AdminPage width="narrow" className="gap-3 sm:gap-3">
-      <PageActions title="客户端下载">
-        <Button asChild variant="outline" size="sm"><a href="/downloads/" target="_blank" rel="noopener"><Download aria-hidden="true" />打开免登录下载页</a></Button>
-      </PageActions>
-      <ClientDownloads />
-    </AdminPage>
-  )
+  const review = bookmarkValue(query, 'reviewSongId')
+  const detail = review || bookmarkValue(query, 'detailSongId')
+  return <>
+    <div className="sv-library-lenses">
+      <nav aria-label="曲库视角" className="sv-segmented">
+        {(['formal', 'songs'] as const).map(nextLens => {
+          const params = songListFilters(query)
+          const view = bookmarkValue(query, 'view')
+          if (view) params.set('view', view)
+          if (lens !== nextLens) params.delete('page')
+          params.set('lens', nextLens)
+          return <Link key={nextLens} to={{ pathname: '/library/songs', search: params.toString(), hash }} aria-current={lens === nextLens ? 'page' : undefined}>
+            {lens === nextLens && <SelectionIndicator id={indicator} />}
+            {nextLens === 'formal' ? '歌曲与版本聚合' : '按底层文件'}
+          </Link>
+        })}
+      </nav>
+      <Button asChild size="sm"><Link to="/library/media?add=LOCAL"><Plus aria-hidden="true" />添加来源</Link></Button>
+    </div>
+    {lens === 'formal' ? <FormalSongsView searchParams={search.slice(1)} /> : <SongLibrary searchParams={search.slice(1)} />}
+    {lens === 'formal' && detail && <SongDetailRoute songId={detail} initialTab={review ? 'review' : bookmarkValue(query, 'detailTab')} onClose={() => {
+      query.delete(review ? 'reviewSongId' : 'detailSongId')
+      query.delete('detailTab')
+      void navigate({ search: query.toString(), hash }, { replace: true })
+    }} />}
+  </>
 }
 
 function NotFound() {
@@ -167,6 +173,7 @@ const MusicPlatformsView = lazy(async () => ({ default: (await import('./modules
 const ClassificationView = lazy(async () => ({ default: (await import('./modules/classification')).ClassificationView }))
 const LxDownloadsView = lazy(async () => ({ default: (await import('./modules/lx-downloads')).LxDownloadsView }))
 const MediaLibraryView = lazy(async () => ({ default: (await import('./modules/media-library')).MediaLibraryView }))
+const ReviewInbox = lazy(async () => ({ default: (await import('./modules/review-inbox/view')).ReviewInbox }))
 const MetadataBatchesView = lazy(async () => ({ default: (await import('./modules/metadata-batches')).MetadataBatchesView }))
 const FilenameProfilesView = lazy(async () => ({ default: (await import('./modules/filename-parser')).FilenameProfilesView }))
 const FilenameParserView = lazy(async () => ({ default: (await import('./modules/filename-parser')).FilenameParserView }))
@@ -176,6 +183,12 @@ const ArtistsView = lazy(async () => ({ default: (await import('./modules/artist
 const AssistantWorkbench = lazy(async () => ({ default: (await import('./modules/assistant')).AssistantWorkbench }))
 const ComputeSettingsView = lazy(async () => ({ default: (await import('./modules/compute-settings')).ComputeSettingsView }))
 const AudioProcessingView = lazy(async () => ({ default: (await import('./modules/audio-processing')).AudioProcessingView }))
+
+function MetadataRoute() {
+  const { search } = useLocation()
+  const params = new URLSearchParams(search)
+  return params.get('tab') === 'inbox' && !params.has('songIds') && !params.has('batch') ? <ReviewInbox /> : <MetadataBatchesView />
+}
 
 function TasksRoute() {
   const { id } = useParams()
@@ -218,12 +231,12 @@ export const router = createAdminHashRouter([{
       page('/library/media/recognition', '文件名识别', <FilenameProfilesView />),
       page('/library/media/recognition/rules', '文件名识别 · 自定义规则', <FilenameParserView />),
       ...['models', 'search', 'features', 'features/assistant'].map(section => page(`/system/ai/${section}`, 'AI 设置', <AiSettingsView key={section} />)),
-      page('/library/songs/metadata', '歌曲信息整理', <MetadataBatchesView />),
+      page('/library/songs/metadata', '智能整理', <MetadataRoute />),
       page('/system/tasks', '后台任务', <TasksRoute />),
       page('/system/tasks/:id', '任务详情', <TasksRoute />),
       page('/library/playback-history', '播放记录', <PlaybackHistoryView />),
       page('/library/missing-feedback', '缺歌反馈', <MissingFeedbackView />),
-      page('/system/client-downloads', '客户端下载', <DownloadsView />),
+      page('/system/client-downloads', '客户端下载', <ClientDownloads />),
       page('/library/songs', '歌曲', <SongsRoute />),
       { path: '*', element: <PageTitle title="页面不存在"><NotFound /></PageTitle> },
     ] },

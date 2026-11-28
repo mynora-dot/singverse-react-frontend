@@ -22,8 +22,9 @@ export function SheetContent({
 }: ComponentProps<typeof DialogContent> & { size?: keyof typeof sizeClasses }) {
   return (
     <DialogContent
+      surface="sheet"
       className={cn(
-        '!top-0 !right-0 !left-auto !h-dvh !max-h-dvh !translate-none !rounded-none !border-y-0 !border-r-0 border-l border-border motion-safe:animate-[sv-slide-in-right_180ms_ease-out]',
+        '!top-0 !right-0 !left-auto !h-dvh !max-h-dvh !translate-none !rounded-none !border-y-0 !border-r-0 border-l border-border/70',
         sizeClasses[size],
         className,
       )}

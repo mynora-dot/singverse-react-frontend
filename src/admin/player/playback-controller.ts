@@ -15,6 +15,8 @@ export interface PlayerSong {
   title: string
   kind?: string
   relativePath?: string
+  artist?: string
+  specs?: string
 }
 
 interface PlayerState {
@@ -97,24 +99,25 @@ export class PlaybackController {
   private switchableAudio = true
 
   constructor(
-    private readonly song: Omit<PlayerSong, 'title'>,
+    private readonly song: Pick<PlayerSong, 'id' | 'kind' | 'relativePath'>,
     private readonly mount: HTMLElement,
     private readonly onChange: (state: PlayerState) => void,
     volume: PlayerVolume = initialPlayerState,
+    private readonly onEnd?: () => void,
   ) {
     this.state = { ...initialPlayerState, ...volume }
   }
 
-  open() {
+  open(autoplay = false) {
     // Strict Mode can clean up an effect and mount it again before the next microtask.
     queueMicrotask(() => {
       if (this.lifetime.signal.aborted) return
-      this.connect()
+      this.connect(autoplay)
     })
   }
 
-  private connect() {
-    void this.start({ at: 0, resume: false })
+  private connect(autoplay: boolean) {
+    void this.start({ at: 0, resume: autoplay })
     void playback.roles(this.song.id, this.lifetime.signal).then(roles => {
       if (!roles || this.lifetime.signal.aborted || this.roles) return
       this.updateRoles(roles)
@@ -135,6 +138,11 @@ export class PlaybackController {
       this.pause()
       return
     }
+    this.play()
+  }
+
+  play() {
+    if (this.state.playing || this.state.loading || this.state.failure || this.waitingForBacking) return
     // Only a new user play should begin recording again after Go closes an activity lease.
     if (this.activity?.closed) this.activity = undefined
     void this.resume()
@@ -457,6 +465,7 @@ export class PlaybackController {
       this.activity?.transition('COMPLETED')
       this.activity = undefined
       this.pause()
+      this.onEnd?.()
     })
     listen('seeking', () => {
       this.activity?.transition('BUFFERING')

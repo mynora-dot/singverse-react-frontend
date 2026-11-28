@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Progress } from '@/components/ui/progress'
 import { getPackageUploads, removeUpload, subscribePackageUploads, uploadPackage } from '../background-tasks/package-uploads'
 import { mediaVerification, shareImports, validateSharePackage, type ImportApplyMode, type ImportDifference, type ShareImportJob } from '../background-tasks/share-imports'
 import type { EmbeddedSummary } from './embedded-metadata'
@@ -20,7 +21,7 @@ const supersededItems = (job?: ShareImportJob) => job
 const display = (value: unknown) => Array.isArray(value) ? value.join('、') : typeof value === 'string' ? value : '—'
 const field = 'm-1 min-h-10 min-w-0 rounded-md border border-border bg-background px-2 text-sm'
 
-export function ShareImportPanel({ source, jobId, summary, activity, loadJobs, onUpdated, onActive, onSongs, onMaintenance, toolbar }: {
+export function ShareImportPanel({ source, jobId, summary, activity, loadJobs, onUpdated, onActive, onSongs, onMaintenance, heading, toolbar }: {
   source: MediaSource
   jobId?: string
   summary?: EmbeddedSummary
@@ -30,6 +31,7 @@ export function ShareImportPanel({ source, jobId, summary, activity, loadJobs, o
   onActive: (value: boolean) => void
   onSongs: () => void
   onMaintenance: (target: HTMLButtonElement) => void
+  heading: ReactNode
   toolbar: (props: { choose: (target: HTMLButtonElement) => void; selected: boolean; disabled: boolean }) => ReactNode
 }) {
   const uploads = useSyncExternalStore(subscribePackageUploads, getPackageUploads, getPackageUploads)
@@ -270,7 +272,8 @@ export function ShareImportPanel({ source, jobId, summary, activity, loadJobs, o
   const inspectReceipt = !!job?.id && (jobId || stage || legacy || superseded || (recorded && (!quality || quality.mediaIssues === recorded)))
   const inspectMaintenance = !inspectReceipt && !!(summary?.files?.failed || activity)
 
-  return <div className="grid min-w-0 gap-2">
+  return <div className="flex min-w-0 flex-1 flex-col gap-2">
+    {heading}
     <input ref={picker} type="file" accept=".zip,application/zip" aria-label="选择资料包" hidden disabled={uploading || working} onChange={event => {
       const input = event.currentTarget
       const selected = input.files?.[0]
@@ -282,7 +285,7 @@ export function ShareImportPanel({ source, jobId, summary, activity, loadJobs, o
         setError('')
       } catch (cause) { setFile(undefined); setError(cause instanceof Error ? cause.message : '无法读取资料包') }
     }} />
-    {toolbar({ choose: target => { opener.current = target; picker.current?.click() }, selected: !!file, disabled: uploading || working })}
+
     {file && <div className="flex min-w-0 flex-wrap items-center gap-2 border-t border-border pt-2">
       <strong className="wrap-anywhere text-sm">{file.name}</strong>
       <Button ref={confirm} disabled={uploading || working} onClick={() => submit('auto')}>导入</Button>
@@ -324,7 +327,7 @@ export function ShareImportPanel({ source, jobId, summary, activity, loadJobs, o
           {sample.incoming && <span>资料预览：{display(sample.incoming.title)} / {display(sample.incoming.artists)}
             {sample.local && `；本机现有：${display(sample.local.title)} / ${display(sample.local.artists)}`}</span>}
         </li>)}</ul>
-        <details className="w-full"><summary>目录前缀</summary>
+        <details open className="w-full"><summary>目录前缀映射</summary>
           <div className="grid justify-items-start gap-2 pt-2">
             <label className="grid w-full">移除包内前缀<TextInput className={field} value={remove} onChange={event => setRemove(event.currentTarget.value)} placeholder="如 原曲库/华语，不填表示保留" /></label>
             <label className="grid w-full">添加自己的目录前缀<TextInput className={field} value={add} onChange={event => setAdd(event.currentTarget.value)} placeholder="如 KTV/华语，不填表示不添加" /></label>
@@ -333,7 +336,7 @@ export function ShareImportPanel({ source, jobId, summary, activity, loadJobs, o
         </details>
         <Button disabled={busy || remove.trim() !== (job.removePrefix ?? '') || add.trim() !== (job.addPrefix ?? '')} onClick={() => action('apply')}>确认导入资料</Button>
       </> : <>
-        {working && <progress className="w-full" aria-label="资料导入进度" max={Math.max(1, job.totalCount)}
+        {working && <Progress className="w-full" aria-label="资料导入进度" max={Math.max(1, job.totalCount)}
           value={job.state === 'PARSING' ? undefined : job.phase === 'VERIFYING' ? job.verifiedCount : job.processedCount} />}
         {legacy ? <Button variant="outline" disabled={busy} onClick={() => action('retry')}>核验 WebDAV 路径</Button>
           : (['FAILED', 'CANCELLED'].includes(job.state) || job.state === 'SUCCEEDED' && !!recorded) &&
@@ -359,5 +362,6 @@ export function ShareImportPanel({ source, jobId, summary, activity, loadJobs, o
       </>}
       {working && <Button variant="outline" disabled={busy} onClick={() => action('cancel')}>取消任务</Button>}
     </div>}
+    {toolbar({ choose: target => { opener.current = target; picker.current?.click() }, selected: !!file, disabled: uploading || working })}
   </div>
 }

@@ -5,6 +5,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { AdminPage } from '@/components/admin'
 import { Button } from '@/components/ui/button'
+import { Progress } from '@/components/ui/progress'
 import { PageActions } from '@/components/ui/page-header'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { useConfirmation } from '@/components/use-confirmation'
@@ -68,7 +69,7 @@ function AssistantTasks({ ids }: { ids: string[] }) {
       {tasks.map(task => <article key={task.id} className="grid gap-1 border-t border-border pt-2 text-sm">
         <div className="flex items-center justify-between gap-2"><strong className="wrap-anywhere">{task.name}</strong><Badge variant="outline">{statusNames[task.status] ?? task.status}</Badge></div>
         <p>{stageName(task.stage)} · {progressText(task)}</p>
-        {task.progress.percent != null && <progress className="w-full" max={100} value={Math.max(0, Math.min(100, task.progress.percent))} aria-label={`${task.name}进度`} />}
+        {task.progress.percent != null && <Progress className="w-full" max={100} value={Math.max(0, Math.min(100, task.progress.percent))} aria-label={`${task.name}进度`} />}
         {(task.error || task.waitingReason) && <p role="status" className="wrap-anywhere">{task.error || task.waitingReason}</p>}
         <Link className="flex min-h-10 items-center text-primary" to={safeBusinessPage(task.relatedPath) || '/system/tasks'}>查看任务与逐项结果</Link>
         <details><summary className="min-h-9">查看任务标识</summary><code className="wrap-anywhere">{task.id}</code></details>
@@ -125,6 +126,7 @@ export function AssistantWorkbench() {
   const requestedRef = useRef(requested)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [historyError, setHistoryError] = useState('')
+  const [clearing, setClearing] = useState(false)
   const [toolQuery, setToolQuery] = useState('')
   const [tab, setTab] = useState<'chat' | 'results'>('chat')
   const { confirm, dialog } = useConfirmation()
@@ -166,6 +168,22 @@ export function AssistantWorkbench() {
     setHistoryError(await deleteConversation(id) ?? '')
   }
 
+  async function clearHistory() {
+    const items = [...state.conversations]
+    if (!items.length || items.some(item => item.activeRunId) || clearing || state.busy) return
+    if (!await confirm({ title: '清空会话历史', text: '删除当前会话历史中的消息、运行及确认记录。', accept: '清空历史', cancel: '保留', tone: 'destructive' })) return
+    setClearing(true)
+    setHistoryError('')
+    try {
+      for (const [index, item] of items.entries()) {
+        const error = await deleteConversation(item.id)
+        if (error) { setHistoryError('已删除 ' + index + ' 个会话。' + error); return }
+      }
+    } finally {
+      setClearing(false)
+    }
+  }
+
   function showPendingResults() {
     if (run && run.id !== state.selectedRunId && pending.some(operation => operation.runId === run.id)) selectRun(run.id)
     setTab('results')
@@ -176,7 +194,9 @@ export function AssistantWorkbench() {
       <PageActions title="管理助手" context={<Badge variant={state.status?.ready ? 'success' : 'secondary'}>{statusLabel}</Badge>}>
           <Dialog open={historyOpen} onOpenChange={open => { if (open) setHistoryError(''); setHistoryOpen(open) }}>
             <DialogTrigger asChild><Button type="button" variant="outline" size="sm" className="max-sm:size-9 max-sm:px-0" aria-label="会话历史" title="会话历史"><Clock3 aria-hidden="true" /><span className="hidden sm:inline">会话历史</span></Button></DialogTrigger>
-            <DialogContent className="max-w-xl" onPointerDownOutside={event => event.preventDefault()}
+            <DialogContent className="max-w-xl" footer={<Button type="button" variant="destructive-outline" size="sm"
+              disabled={clearing || state.busy || !state.conversations.length || state.conversations.some(item => !!item.activeRunId)}
+              onClick={() => void clearHistory()}>{clearing ? '正在清空…' : '清空会话历史'}</Button>} onPointerDownOutside={event => event.preventDefault()}
               header={<DialogHeader><DialogTitle>会话历史</DialogTitle><DialogDescription className="sr-only">切换或删除已保存会话</DialogDescription></DialogHeader>}>
               {historyError && <Alert variant="destructive"><AlertDescription>{historyError}</AlertDescription></Alert>}
               <div className="divide-y divide-border">
@@ -184,7 +204,7 @@ export function AssistantWorkbench() {
                   <button type="button" className="grid min-w-0 flex-1 gap-0.5 rounded-md p-2.5 text-left text-sm hover:bg-muted/40" onClick={() => { setHistoryOpen(false); void selectConversation(item.id) }}>
                     <strong className="wrap-anywhere">{item.title}</strong><small className="text-muted-foreground">{time(item.updatedAt)}{item.activeRunId && ' · 有活动运行'}</small>
                   </button>
-                  <Button type="button" variant="destructive-outline" size="icon" className="size-9 border-transparent bg-transparent" aria-label={`删除会话 ${item.title}`} disabled={state.busy || !!state.selecting || !!item.activeRunId}
+                  <Button type="button" variant="destructive-outline" size="icon" className="size-9 border-transparent bg-transparent" aria-label={`删除会话 ${item.title}`} disabled={clearing || state.busy || !!state.selecting || !!item.activeRunId}
                     onClick={() => void remove(item.id)}><Trash2 aria-hidden="true" /></Button>
                 </div>)}
                 {!state.conversations.length && <p className="text-sm text-muted-foreground">还没有对话记录。</p>}
@@ -197,8 +217,8 @@ export function AssistantWorkbench() {
         <Button type="button" variant="ghost" size="sm" className="rounded-none border-b-2 border-transparent px-1.5 aria-current:border-primary aria-current:text-primary" aria-current={tab === 'chat' ? 'page' : undefined} onClick={() => setTab('chat')}><MessageSquare aria-hidden="true" />对话</Button>
         <Button type="button" variant="ghost" size="sm" className="rounded-none border-b-2 border-transparent px-1.5 aria-current:border-primary aria-current:text-primary" aria-current={tab === 'results' ? 'page' : undefined} onClick={showPendingResults}><ClipboardCheck aria-hidden="true" />结果与操作 {pending.length ? `${pending.length} 待确认` : ''}</Button>
       </nav>
-      <div className={cn('grid min-w-0 overflow-hidden rounded-[0.625rem] border border-border bg-card md:grid-cols-[minmax(0,1.35fr)_minmax(20rem,1fr)]',
-        (state.status?.ready || !!state.detail?.runs.length) && 'md:h-[clamp(30rem,calc(100dvh-182px),68.75rem)]')}>
+      <div className={cn('grid min-w-0 overflow-hidden rounded-[0.625rem] border border-border bg-card md:grid-cols-[minmax(0,1.65fr)_minmax(15rem,1fr)]',
+        (state.status?.ready || !!state.detail?.runs.length) && 'md:h-[max(28rem,calc(100dvh-var(--sv-player-floor)-8.75rem))]')}>
         <ConversationPane className={cn('min-h-0', tab === 'chat' ? 'flex' : 'hidden md:flex')} onResults={showPendingResults} />
         <section className={cn('min-h-0 min-w-0 flex-col border-border md:flex md:border-l', tab === 'results' ? 'flex' : 'hidden')} aria-label="结果与操作">
           <header className="flex flex-wrap items-center justify-between gap-1.5 border-b border-border bg-muted/65 px-3 py-1.5 sm:px-4">

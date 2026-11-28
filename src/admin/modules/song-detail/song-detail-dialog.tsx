@@ -1,19 +1,33 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { AlertCircle, FileAudio, Play } from 'lucide-react'
+import { AlertCircle, FileAudio, LockKeyhole, Play, RotateCw, ZoomIn, ZoomOut } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { SelectionIndicator } from '@/components/ui/selection-indicator'
 import { SongCover } from '@/components/song-cover'
 import { mediaVerification } from '../background-tasks/share-imports'
 import { rolesSummary, type RolesSummary } from '../audio-processing/presentation'
 import { dimensionNames, type Dimension } from '../classification/types'
 import { songArtists, songLanguageNames, songTitle, songVersionNames, type MediaSong, type SongTag } from '../../songs-api'
 import { needsReview, reviewLabel } from '../../song-display'
-import { lyricText } from '../song-review/lyrics'
 import { detailsApi, embeddedState, readLyrics, type EmbeddedDetail, type Lyrics } from './api'
+import { SongLyrics } from './song-lyrics'
+import '../../song-library.css'
+import './song-detail.css'
+
+const FormalVersions = lazy(async () => ({ default: (await import('../formal-library')).FormalSongsView }))
+const SongReviewDialog = lazy(async () => ({ default: (await import('../song-review')).SongReviewDialog }))
+const panels = [
+  { id: 'overview', label: '概览、歌词与内嵌流' },
+  { id: 'versions', label: '版本与文件管理' },
+  { id: 'review', label: '多平台刮削对比' },
+  { id: 'audio', label: '原唱与伴奏' },
+] as const
+type Panel = (typeof panels)[number]['id']
+
 
 function durationLabel(seconds: number) {
   return (Number.isFinite(seconds) && seconds > 0) ? `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}` : ''
@@ -33,9 +47,15 @@ function timeLabel(value?: string | null) {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString('zh-CN', { dateStyle: 'short', timeStyle: 'short', hour12: false })
 }
 
-export function SongDetailDialog({ song, tags, reviewHref, opener, onClose, onPlay, onClassify }: {
-  song: MediaSong; tags: SongTag[]; reviewHref: string; opener?: HTMLButtonElement; onClose: () => void; onPlay: (button: HTMLButtonElement) => void; onClassify: () => void
+export function SongDetailDialog({ song, tags, opener, initialTab, onClose, onPlay, onClassify, onApplied }: {
+  song: MediaSong; tags: SongTag[]; opener?: HTMLElement; initialTab?: string; onClose: () => void
+  onPlay: () => void; onClassify: () => void; onApplied: (song: MediaSong) => void
 }) {
+  const [tab, setTab] = useState<Panel>(panels.find(panel => panel.id === initialTab)?.id ?? 'overview')
+  const [artworkOpen, setArtworkOpen] = useState(false)
+  const artworkTrigger = useRef<HTMLButtonElement>(null)
+  const reviewLeave = useRef<(() => Promise<boolean>) | null>(null)
+  const region = useId()
   const [embeddedRead, setEmbeddedRead] = useState<{ detail?: EmbeddedDetail; readFailed?: boolean; error?: string }>({})
   const [lyricsRecord, setLyrics] = useState<{ song: MediaSong; value: { lyrics?: Lyrics | null; warning?: boolean } }>()
   const [audio, setAudio] = useState<RolesSummary>()
@@ -63,7 +83,6 @@ export function SongDetailDialog({ song, tags, reviewHref, opener, onClose, onPl
   const actualLyrics = variant && Object.hasOwn(variant, 'lyrics') ? variant.lyrics
     : variant && Object.hasOwn(variant, 'lyricsAsset') ? lyrics?.lyrics
       : lyrics?.lyrics ?? currentEmbedded?.result?.lyrics
-  const text = actualLyrics ? lyricText({ ...actualLyrics, timing: actualLyrics.timing ?? 'none' }) : ''
   const qualifier = song.result.parseStatus === 'SKIPPED' ? '已跳过文件名识别' : song.result.needsReview ? '文件名待复核' : '文件名完整'
   const stateLabels: Record<string, string> = { FILE: '文件内嵌标签', SHARED: '共享曲库', PLATFORM: '平台信息', MANUAL: '人工整理', UPLOAD: '上传图片' }
   const origin = metadata?.stale ? '已有信息待重新核对' : [...new Set(Object.values(current?.origins ?? {}).map(value => stateLabels[value.kind ?? ''] ?? '已保存信息'))].join('、') || (song.result.parseStatus === 'SKIPPED' ? '文件内嵌标签' : '文件名解析')
@@ -141,38 +160,42 @@ export function SongDetailDialog({ song, tags, reviewHref, opener, onClose, onPl
   ]
   const displayedIdentityFacts = identityFacts.filter(([, value]) => !!value)
 
+  async function changeTab(next: Panel) {
+    if (tab === next || reviewLeave.current && !await reviewLeave.current()) return
+    setTab(next)
+  }
+
+  async function closeDetail() {
+    if (reviewLeave.current && !await reviewLeave.current()) return
+    dismissed.current = true
+    onClose()
+  }
+
+  function tabKeys(event: KeyboardEvent<HTMLDivElement>) {
+    const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End']
+    if (!keys.includes(event.key)) return
+    event.preventDefault()
+    const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button')]
+    const index = buttons.indexOf(document.activeElement as HTMLButtonElement)
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1
+      : (index + (event.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length
+    buttons[next]?.focus()
+  }
+
   return (
-    <Sheet open onOpenChange={open => {
-      if (!open) {
-        dismissed.current = true
-        onClose()
-      }
-    }}>
-      <SheetContent className="max-w-[680px]"
-        header={<SheetHeader>
-          <SheetTitle>歌曲详情</SheetTitle>
-          <SheetDescription className="sr-only">查看歌曲身份、音轨、歌词、分类及文件信息。</SheetDescription>
-        </SheetHeader>}
-        footer={<>
-          <Button asChild variant="outline"><Link to={reviewHref}>{needsReview(song) ? '核对信息' : '编辑信息'}</Link></Button>
-          <Button type="button" onClick={event => onPlay(event.currentTarget)}><Play aria-hidden="true" />播放</Button>
-        </>}
-        onCloseAutoFocus={event => {
-          if (!dismissed.current || !opener?.isConnected) return
-          event.preventDefault()
-          opener.focus({ preventScroll: true })
-        }}
-        onEscapeKeyDown={event => {
-          if (!confirmDeep) return
-          event.preventDefault()
-          setConfirmDeep(false)
-        }}>
-          {song.mediaVerification && <p role="status" className="text-sm text-muted-foreground">{mediaVerification(song.mediaVerification)}</p>}
-          <section aria-label="歌曲概览" className="grid min-w-0 grid-cols-[4rem_minmax(0,1fr)] items-start gap-3 sm:grid-cols-[5rem_minmax(0,1fr)]">
-            {embeddedArtwork && !embeddedCoverFailed ? <img src={embeddedArtwork} alt={`${title}的封面`} className="aspect-square w-full rounded-lg border border-border bg-muted/40 object-cover" onError={() => setEmbeddedCoverFailed(true)} /> :
-              <SongCover songId={song.id} title={title} variant="original" metadata={song.metadata ?? null} className="aspect-square size-auto w-full rounded-lg" />}
-            <div className="grid min-w-0 gap-1">
-              <h2 className="text-lg font-semibold wrap-anywhere">{title}</h2>
+    <Sheet open onOpenChange={open => { if (!open) void closeDetail() }}>
+      <SheetContent className="sv-song-workbench max-w-[780px]" scrollBody={{ className: 'px-4 sm:px-5' }}
+        header={<>
+          <SheetHeader>
+            <SheetDescription className="sr-only">单曲工作台</SheetDescription>
+          <section aria-label="歌曲概览" className="grid min-w-0 grid-cols-[3.25rem_minmax(0,1fr)] items-center gap-3 sm:grid-cols-[3.75rem_minmax(0,1fr)]">
+            <button ref={artworkTrigger} type="button" className="relative aspect-square w-full cursor-zoom-in overflow-hidden rounded-lg" aria-label="放大歌曲封面" onClick={() => setArtworkOpen(true)}>
+              {embeddedArtwork && !embeddedCoverFailed ? <img src={embeddedArtwork} alt="" className="size-full object-cover" onError={() => setEmbeddedCoverFailed(true)} /> :
+                <SongCover songId={song.id} title={title} metadata={song.metadata} className="size-full" />}
+              <ZoomIn className="pointer-events-none absolute right-1 bottom-1 size-4 rounded bg-black/55 p-0.5 text-white" aria-hidden="true" />
+            </button>
+            <div className="grid min-w-0 gap-0.5">
+              <SheetTitle className="text-lg">{title}</SheetTitle>
               <p className="text-sm text-muted-foreground wrap-anywhere">{songArtists(song).join('、') || '未知歌手'}</p>
               {album && !['未知专辑', 'Unknown Album'].includes(album) && <p className="text-sm wrap-anywhere">{album}</p>}
               <div className="flex flex-wrap gap-1.5">
@@ -186,26 +209,43 @@ export function SongDetailDialog({ song, tags, reviewHref, opener, onClose, onPl
               </div>
             </div>
           </section>
+          </SheetHeader>
+          <div role="tablist" aria-label="单曲工作台" className="sv-song-workbench-tabs" onKeyDown={tabKeys}>
+            {panels.map(panel => <button key={panel.id} type="button" id={region + '-tab-' + panel.id} role="tab"
+              tabIndex={panel.id === tab ? 0 : -1} aria-selected={panel.id === tab} aria-controls={region + '-panel-' + panel.id}
+              onClick={() => void changeTab(panel.id)}>
+              {panel.id === tab && <SelectionIndicator id={region + '-tabs'} underline />}{panel.label}
+            </button>)}
+          </div>
+        </>}
+        footer={<>
+          {tab !== 'review' && <Button type="button" variant="outline" onClick={() => void changeTab('review')}>{needsReview(song) ? '核对信息' : '编辑信息'}</Button>}
+          <Button type="button" onClick={onPlay}><Play aria-hidden="true" />播放</Button>
+        </>}
+        onCloseAutoFocus={event => {
+          if (!dismissed.current || !opener?.isConnected) return
+          event.preventDefault()
+          requestAnimationFrame(() => opener.focus({ preventScroll: true }))
+        }}
+        onEscapeKeyDown={event => {
+          if (!confirmDeep) return
+          event.preventDefault()
+          setConfirmDeep(false)
+        }}>
+        <div role="tabpanel" id={region + '-panel-' + tab} aria-labelledby={region + '-tab-' + tab} className="grid min-w-0 gap-3">
+          {tab === 'overview' && <>
+          {song.mediaVerification && <p role="status" className="text-sm text-muted-foreground">{mediaVerification(song.mediaVerification)}</p>}
           {metadata?.stale && <Alert><AlertCircle aria-hidden="true" /><AlertDescription>媒体属性需要重新核验，已保存的歌曲资料会保留。</AlertDescription></Alert>}
           {!!displayedIdentityFacts.length && <dl className="flex flex-wrap gap-x-5 gap-y-2 text-sm">{displayedIdentityFacts.map(([label, value]) =>
             <div className="flex gap-2" key={label}><dt className="text-muted-foreground">{label}</dt><dd>{value}</dd></div>)}</dl>}
-          <section className="grid min-w-0 gap-2 border-t border-border pt-2.5" aria-label="原唱与伴奏">
-            <div className="flex flex-wrap items-center justify-between"><h3 className="font-semibold">原唱与伴奏</h3><Button asChild variant="ghost" size="sm"><Link to={'/library/audio-processing?' + new URLSearchParams({ song: song.id })}>{audio?.tone === 'warning' && audio.tag ? '去处理' : '管理音轨'}</Link></Button></div>
-            <div className="flex flex-wrap items-center gap-2 text-sm">{audio?.tag && <Badge variant="secondary">{audio.tag}</Badge>}<span>{audio?.title ?? '正在读取音轨信息'}</span></div>
-            {audio?.hint && <p className="text-sm text-muted-foreground">{audio.hint}</p>}
-          </section>
-          <section className="grid min-w-0 gap-2 border-t border-border pt-2.5" aria-label="歌曲歌词">
-            <div className="flex items-baseline gap-2"><h3 className="font-semibold">歌词</h3>{text && ['milliseconds', 'lrc', 'mpeg-frames'].includes(actualLyrics?.timing ?? '') && <span className="text-xs text-muted-foreground">同步歌词</span>}</div>
-            {text ? <p className="max-h-48 overflow-auto rounded-md bg-muted p-3 text-sm leading-relaxed whitespace-pre-wrap wrap-anywhere" tabIndex={0} aria-label="歌词内容">{text}</p> :
-              <p className="text-sm text-muted-foreground">{lyrics?.warning ? '本机歌词资源暂时无法读取' : '暂无可显示的歌词'}</p>}
-          </section>
+          <SongLyrics songId={song.id} lyrics={actualLyrics} warning={lyrics?.warning} />
           <section className="grid min-w-0 gap-2 border-t border-border pt-2.5" aria-label="歌曲分类">
             <div className="flex items-center justify-between"><h3 className="font-semibold">分类标签</h3><Button type="button" variant="ghost" size="sm" onClick={onClassify}>编辑标签</Button></div>
             {classifications.length ? <div className="flex flex-wrap gap-2">{classifications.map(({ id, dimension, locked, tag }) => <Badge key={`${dimension}:${id}`} variant="secondary" data-dimension={tag?.active ? dimension : undefined} className="sv-song-tag"
-              title={`${dimensionNames[dimension as Dimension] ?? dimension}${locked ? ' · 已锁定' : ''}`}>{tag?.name ?? '标签信息未加载'}</Badge>)}</div> : <p className="text-sm text-muted-foreground">还没有分类标签</p>}
+              title={`${dimensionNames[dimension as Dimension] ?? dimension}${locked ? ' · 已锁定' : ''}`}>{locked && <LockKeyhole className="size-3" aria-label="已锁定" />}{tag?.name ?? '标签信息未加载'}</Badge>)}</div> : <p className="text-sm text-muted-foreground">还没有分类标签</p>}
           </section>
-          <details className="border-t border-border">
-            <summary className="py-3 font-semibold">文件与技术信息</summary>
+          <section className="border-t border-border pt-2.5" aria-label="文件与技术信息">
+            <h3 className="mb-2 font-semibold">文件与技术信息</h3>
             <div className="grid gap-3 pb-3 text-sm">
               <p className="flex items-start gap-2 text-muted-foreground wrap-anywhere"><FileAudio className="size-4 shrink-0" aria-hidden="true" /><span>{song.relativePath}</span></p>
               <dl className="grid gap-2 sm:grid-cols-2">{facts.map(([label, value]) => <div key={label} className="grid grid-cols-[5rem_minmax(0,1fr)] gap-1"><dt className="text-muted-foreground">{label}</dt><dd className="wrap-anywhere">{value}</dd></div>)}</dl>
@@ -225,13 +265,30 @@ export function SongDetailDialog({ song, tags, reviewHref, opener, onClose, onPl
                   </dl>}
                   <div className="flex flex-wrap gap-2">
                     <Button type="button" variant="outline" disabled={extracting} onClick={() => void extract(false)}>重新读取文件信息</Button>
-                    <Button ref={deepReadButton} type="button" variant="outline" disabled={extracting || embedded.state === 'RUNNING'} onClick={() => setConfirmDeep(true)}>深入读取文件信息</Button>
+                    <Button ref={deepReadButton} type="button" variant="outline" disabled={extracting || embedded.state === 'RUNNING'} onClick={() => setConfirmDeep(true)}>深入读取 128 MiB</Button>
                     <Button type="button" variant="outline" disabled={extracting} onClick={() => void readEmbedded()}>刷新状态</Button>
                   </div>
                 </section>
               )}
             </div>
-          </details>
+          </section>
+          </>}
+          {tab === 'versions' && <Suspense fallback={<p role="status">正在加载版本工作台…</p>}><FormalVersions mediaId={song.id} /></Suspense>}
+          {tab === 'review' && <Suspense fallback={<p role="status">正在加载资料对比…</p>}>
+            <SongReviewDialog songId={song.id} presentation="inline" leaveRef={reviewLeave} onClose={() => setTab('overview')} onApplied={onApplied} />
+          </Suspense>}
+          {tab === 'audio' && <>
+          <section className="grid min-w-0 gap-2 rounded-lg border border-border p-3" aria-label="原唱与伴奏">
+            <div className="flex flex-wrap items-center justify-between"><h3 className="font-semibold">原唱与伴奏</h3><Button asChild variant="ghost" size="sm"><Link to={'/library/audio-processing?' + new URLSearchParams({ song: song.id })}>{audio?.tone === 'warning' && audio.tag ? '去处理' : '管理音轨'}</Link></Button></div>
+            <div className="flex flex-wrap items-center gap-2 text-sm">{audio?.tag && <Badge variant="secondary">{audio.tag}</Badge>}<span>{audio?.title ?? '正在读取音轨信息'}</span></div>
+            {audio?.hint && <p className="text-sm text-muted-foreground">{audio.hint}</p>}
+          </section>
+          </>}
+        </div>
+        {artworkOpen && <ArtworkPreview title={title} opener={artworkTrigger.current} onClose={() => setArtworkOpen(false)}>
+          {embeddedArtwork && !embeddedCoverFailed ? <img className="max-h-[62dvh] max-w-full object-contain" src={embeddedArtwork} alt={title + '的封面'} /> :
+            <SongCover songId={song.id} title={title} metadata={song.metadata} variant="original" className="h-auto w-[min(62dvh,100%)] rounded-none [&_img]:aspect-square [&_img]:object-contain" />}
+        </ArtworkPreview>}
         <Dialog open={confirmDeep} onOpenChange={setConfirmDeep}>
           <DialogContent onCloseAutoFocus={event => {
             const trigger = deepReadButton.current
@@ -253,4 +310,25 @@ export function SongDetailDialog({ song, tags, reviewHref, opener, onClose, onPl
       </SheetContent>
     </Sheet>
   )
+}
+
+function ArtworkPreview({ title, opener, children, onClose }: { title: string; opener: HTMLButtonElement | null; children: ReactNode; onClose: () => void }) {
+  const [zoom, setZoom] = useState(1)
+  const [rotation, setRotation] = useState(0)
+  return <Dialog open onOpenChange={open => { if (!open) onClose() }}>
+    <DialogContent className="max-w-[720px]" scrollBody={{ className: 'p-2 sm:p-3' }}
+      onCloseAutoFocus={event => { if (opener?.isConnected) { event.preventDefault(); opener.focus({ preventScroll: true }) } }}
+      header={<DialogHeader><DialogTitle>{title} · 封面</DialogTitle><DialogDescription className="sr-only">封面原图预览</DialogDescription></DialogHeader>}
+      footer={<>
+        <Button type="button" variant="outline" size="icon" aria-label="缩小" disabled={zoom <= 1} onClick={() => setZoom(value => value - .25)}><ZoomOut aria-hidden="true" /></Button>
+        <Button type="button" variant="outline" size="icon" aria-label="放大" disabled={zoom >= 3} onClick={() => setZoom(value => value + .25)}><ZoomIn aria-hidden="true" /></Button>
+        <Button type="button" variant="outline" size="icon" aria-label="旋转 90 度" onClick={() => setRotation(value => value + 90)}><RotateCw aria-hidden="true" /></Button>
+      </>}>
+      <div className="max-h-[66dvh] overflow-auto rounded-lg bg-muted" tabIndex={0} aria-label="封面预览">
+        <div className="grid min-h-36 place-items-center p-4">
+          <div className="grid w-full place-items-center" style={{ transform: 'scale(' + zoom + ') rotate(' + rotation + 'deg)' }}>{children}</div>
+        </div>
+      </div>
+    </DialogContent>
+  </Dialog>
 }

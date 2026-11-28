@@ -259,3 +259,10 @@
     max-block-size: calc(100dvh - 1rem);
   }
 }
+
+.sv-song-review--inline { display: flex; flex-direction: column; min-width: 0; min-height: min(58dvh, 560px); }
+.sv-song-review--inline .sv-review-candidate-pane,
+.sv-song-review--inline .sv-review-field-pane { min-height: 280px; max-height: max(390px, 55dvh); }
+@media (min-width: 48rem) {
+  .sv-song-review--inline div:has(> .sv-review-candidate-pane, > .sv-review-field-pane) { grid-template-columns: minmax(215px, .85fr) minmax(0, 1.25fr); }
+}

@@ -8,7 +8,7 @@ import { media } from './api'
 import type { DirectoryLocation, DirectoryPage, MediaSource } from './types'
 import { TextInput, WorkbenchForm } from '@/components/workbench/fields'
 
-const field = 'min-h-11 min-w-0 rounded-md border border-border bg-background px-3 text-sm'
+const field = 'sv-field'
 const clearButton = 'absolute top-0 right-0 size-11'
 
 function breadcrumbs(path: string) {

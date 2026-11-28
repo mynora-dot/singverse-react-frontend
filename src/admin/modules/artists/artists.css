@@ -1,259 +1,56 @@
-.sv-artist-page {
-  --artist-control-border: #e2e8f0;
-  --artist-name: #0f172a;
-  --artist-muted: #64748b;
-  --artist-caption: #94a3b8;
-  --artist-pill-active: #e8f0fe;
-  --artist-accent-hover: #1d4ed8;
-  --artist-on-accent: #fff;
-  --artist-cover-placeholder: #e3e5e8;
-  max-inline-size: none;
-  gap: 16px;
+.sv-artist-page, .sv-artist-results { display: grid; min-width: 0; gap: 14px; }
+.sv-artist-search [data-slot="search-toolbar-row"] { gap: 8px; }
+.sv-artist-page .sv-artist-control { min-height: 36px; max-width: 100%; padding-inline-start: 9px; border: 1px solid var(--control-border); border-radius: var(--radius-control); background-color: var(--control-bg); font-size: 13px; color: var(--foreground); }
+.sv-artist-filters { display: flex; flex: none; align-items: center; gap: 8px; }
+.sv-artist-count-limit { display: flex; align-items: center; gap: 6px; color: var(--muted-foreground); font-size: 13px; white-space: nowrap; }
+.sv-artist-count-limit .sv-artist-control { width: 65px; }
+.sv-artist-toolbar { gap: 8px 12px; }
+.sv-artist-categories { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.sv-artist-pill { min-height: 34px; padding-inline: 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--card); color: var(--muted-foreground); font-size: 13px; }
+.sv-artist-pill[aria-pressed="true"] { border-color: transparent; background: var(--secondary); color: var(--primary); }
+.sv-artist-toolbar [data-slot="data-toolbar-actions"] { justify-content: flex-end; margin-inline-start: auto; font-size: 13px; }
+.sv-artist-select-page { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.sv-artist-total { padding-inline-start: 8px; border-inline-start: 1px solid var(--border); color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.sv-artist-total strong { color: var(--foreground); }
+.sv-artist-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 146px), 1fr)); gap: 12px; }
+.sv-artist-card { position: relative; display: grid; min-width: 0; justify-items: center; gap: 6px; padding: 12px 8px; border-radius: var(--radius-surface); transition: background-color 160ms, box-shadow 200ms var(--ease-out); }
+.sv-artist-card:is(:hover, :focus-within) { background: var(--panel); box-shadow: var(--surface-highlight), 0 6px 18px rgb(19 18 34 / 6%); }
+.sv-artist-card[data-selected] { background: var(--secondary); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--primary) 26%, transparent); }
+.sv-artist-cover { position: relative; width: min(100%, 110px); aspect-ratio: 1; }
+.sv-artist-skeleton { justify-self: center; border-radius: 50%; background: var(--muted); }
+.sv-artist-cover-button { display: grid; width: 100%; height: 100%; place-items: center; overflow: hidden; border-radius: 50%; background: linear-gradient(145deg, light-dark(#dce3fa, #2e3352), light-dark(#eeddf4, #453151));
+  color: light-dark(#43355e, #ede2ff); box-shadow: 0 3px 9px rgb(26 18 52 / 12%);
+  transition: translate 190ms var(--ease-out), box-shadow 190ms var(--ease-out); }
+.sv-artist-card:nth-child(3n+2) .sv-artist-cover-button { background: linear-gradient(145deg, light-dark(#d3ebe5, #254940), light-dark(#d9e4fa, #293d5b)); color: light-dark(#254e59, #d4f4ec); }
+.sv-artist-card:nth-child(3n+3) .sv-artist-cover-button { background: linear-gradient(145deg, light-dark(#f4e3d2, #493326), light-dark(#ebdff7, #423254)); color: light-dark(#5d3e53, #f9e9e5); }
+.sv-artist-card:is(:hover, :focus-within) .sv-artist-cover-button { translate: 0 -2px; box-shadow: 0 7px 16px rgb(26 18 52 / 16%); }
+.sv-artist-cover-button img { width: 100%; height: 100%; object-fit: cover; }
+.sv-artist-card-info { width: 100%; min-width: 0; text-align: center; }
+.sv-artist-name-line { display: flex; min-width: 0; align-items: center; justify-content: center; gap: 5px; }
+.sv-artist-card-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 620; }
+.sv-artist-card-name:hover { color: var(--primary); }
+.sv-artist-card-count { overflow: hidden; text-overflow: ellipsis; color: var(--muted-foreground); font-size: 12px; white-space: nowrap; }
+.sv-artist-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--warning); }
+.sv-artist-batch { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 9px; font-size: 13px; }
+.sv-artist-profile > [data-slot="dialog-fixed-header"] { min-height: 46px; }
+.sv-artist-hero { position: relative; display: flex; min-height: 150px; align-items: end; aspect-ratio: 16 / 9; max-height: 340px; overflow: hidden; border-radius: 13px; background: radial-gradient(ellipse at 80% 10%, #445d97, #172239 67%, #101726); color: #fff; }
+.sv-artist-hero > img, .sv-artist-hero::after { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.sv-artist-hero > img.is-blurred { transform: scale(1.12); filter: blur(18px); opacity: .72; }
+.sv-artist-hero::after { content: ''; background: linear-gradient(transparent 10%, #090e1bda); }
+.sv-artist-hero-content { position: relative; z-index: 1; display: flex; width: 100%; min-width: 0; align-items: end; gap: 12px; padding: clamp(12px, 3vw, 22px); }
+.sv-artist-hero-portrait { display: grid; flex: none; place-items: center; width: clamp(56px, 12vw, 90px); aspect-ratio: 1; align-self: center; overflow: hidden; border: 2px solid #ffffff70; border-radius: 50%; background: #dce3f9; color: #253962; font-size: 24px; font-weight: 750; }
+.sv-artist-hero-portrait img { width: 100%; height: 100%; object-fit: cover; }
+.sv-artist-hero-type { justify-self: start; min-height: 30px; max-width: 100%; padding-inline-start: 8px; border: 1px solid #ffffff55; border-radius: 7px; background-color: #0d1626; color: white; font-size: 12px; }
+@media (hover: hover) and (pointer: fine) {
+  .sv-artist-card:not([data-selected]):not(:hover):not(:focus-within) .sv-artist-select { opacity: 0; }
 }
-
-[data-theme='dark'] .sv-artist-page {
-  --artist-control-border: var(--border);
-  --artist-name: var(--foreground);
-  --artist-muted: var(--muted-foreground);
-  --artist-caption: var(--muted-foreground);
-  --artist-pill-active: var(--secondary);
-  --artist-accent-hover: color-mix(in srgb, var(--primary) 85%, var(--card));
-  --artist-on-accent: var(--primary-foreground);
-  --artist-cover-placeholder: var(--secondary);
-}
-
-.sv-artist-actions { min-block-size: 34px; }
-.sv-artist-actions [data-slot='page-actions-end'] { gap: 8px; }
-
-.sv-artist-actions button {
-  block-size: 34px;
-  padding-inline: 16px;
-  border-color: var(--admin-nav-line);
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.sv-artist-primary,
-.sv-artist-search button[type='submit'] {
-  background: var(--admin-nav-accent);
-  color: var(--artist-on-accent);
-}
-
-.sv-artist-primary:hover,
-.sv-artist-search button[type='submit']:hover { background: var(--artist-accent-hover); }
-
-.sv-artist-results {
-  display: grid;
-  min-inline-size: 0;
-  gap: 16px;
-}
-
-.sv-artist-search [data-slot='search-toolbar-row'] { gap: 12px; }
-
-.sv-artist-page .sv-artist-control,
-.sv-artist-search form {
-  block-size: 38px;
-  min-block-size: 0;
-  border: 1px solid var(--artist-control-border);
-  border-radius: 8px;
-  background-color: var(--card);
-}
-
-.sv-artist-page .sv-artist-control {
-  color: var(--artist-name);
-  font-size: 13px;
-  line-height: 18px;
-}
-
-.sv-artist-page select.sv-artist-control { padding-inline-start: 12px; }
-
-.sv-artist-search form { padding: 3px; }
-.sv-artist-search form > label { gap: 10px; padding-inline: 10px 4px; }
-.sv-artist-search form > label > svg { display: block; }
-
-.sv-artist-search form .sv-text-input {
-  block-size: 30px;
-  min-block-size: 0;
-  padding: 0;
-  color: var(--artist-name);
-  font-size: 13px;
-  line-height: 18px;
-}
-
-.sv-artist-search form .sv-text-input::placeholder { font-size: 13px; }
-
-.sv-artist-search form > button {
-  block-size: 30px;
-  min-block-size: 0;
-  border-radius: 6px;
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.sv-artist-search form button[type='submit'] { padding-inline: 16px; }
-
-.sv-artist-filters { display: flex; flex: none; align-items: center; gap: 12px; }
-.sv-artist-cover-filter { inline-size: 136px; }
-
-.sv-artist-count-limit {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--artist-muted);
-  font-size: 13px;
-  line-height: 18px;
-  white-space: nowrap;
-}
-
-.sv-artist-count-limit .sv-artist-control { inline-size: 80px; padding: 0 8px; }
-
-.sv-artist-toolbar { gap: 8px 16px; }
-.sv-artist-categories { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-
-.sv-artist-pill {
-  block-size: 30px;
-  padding-inline: 14px;
-  border-radius: 9999px;
-  color: var(--artist-muted);
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.sv-artist-pill[aria-pressed='true'] {
-  background: var(--artist-pill-active);
-  color: var(--admin-nav-accent);
-}
-
-.sv-artist-toolbar [data-slot='data-toolbar-actions'] {
-  justify-content: flex-end;
-  gap: 8px 12px;
-  margin-inline-start: auto;
-  font-size: 13px;
-}
-
-.sv-artist-select-page { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
-.sv-artist-select-page input { accent-color: var(--admin-nav-accent); }
-
-.sv-artist-total {
-  padding-inline-start: 12px;
-  border-inline-start: 1px solid var(--admin-nav-line);
-  color: var(--artist-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.sv-artist-total strong { color: var(--artist-name); }
-.sv-artist-page .sv-artist-sort { inline-size: 112px; block-size: 34px; }
-
-.sv-artist-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
-  margin-block-start: 4px;
-}
-
-.sv-artist-card {
-  min-inline-size: 0;
-  overflow: hidden;
-  border: 1px solid var(--admin-nav-line);
-  border-radius: 12px;
-  background: var(--card);
-}
-
-.sv-artist-card[data-selected] {
-  border-color: var(--admin-nav-accent);
-  box-shadow: 0 0 0 1px var(--admin-nav-accent);
-}
-
-.sv-artist-cover {
-  position: relative;
-  aspect-ratio: 4 / 4.6;
-  background: var(--artist-cover-placeholder);
-}
-
-.sv-artist-skeleton { border-radius: 12px; background: var(--muted); }
-
-.sv-artist-cover-button {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  inline-size: 100%;
-  block-size: 100%;
-  place-items: center;
-  color: var(--admin-nav-accent);
-}
-
-.sv-artist-cover-button:focus-visible { outline-offset: -3px; }
-.sv-artist-cover-button img { inline-size: 100%; block-size: 100%; object-fit: cover; }
-
-.sv-artist-card-badge {
-  position: absolute;
-  inset-inline-end: 10px;
-  inset-block-end: 10px;
-  padding: 3px 8px;
-  background: rgb(15 23 42 / 72%);
-  color: #fff;
-  backdrop-filter: blur(8px);
-  font-size: 11px;
-  line-height: 1.2;
-  white-space: nowrap;
-}
-
-.sv-artist-card-info { padding: 12px 14px 14px; }
-
-.sv-artist-card-name,
-.sv-artist-card-count,
-.sv-artist-card-caption {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.sv-artist-card-name {
-  display: block;
-  inline-size: 100%;
-  color: var(--artist-name);
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 20px;
-  text-align: start;
-}
-
-.sv-artist-card-name:hover { color: var(--admin-nav-accent); }
-
-.sv-artist-card-count {
-  margin-block-start: 4px;
-  color: var(--artist-muted);
-  font-size: 12.5px;
-  line-height: 18px;
-}
-
-.sv-artist-card-caption {
-  margin-block-start: 2px;
-  color: var(--artist-caption);
-  font-size: 11.5px;
-  line-height: 16px;
-}
-
-@media (width < 640px) {
-  .sv-artist-pill { padding-inline: 8px; }
-  .sv-artist-toolbar [data-slot='data-toolbar-actions'] { column-gap: 8px; }
-  .sv-artist-total { padding-inline-start: 8px; }
-  .sv-artist-search form .sv-text-input, .sv-artist-count-limit .sv-artist-control { font-size: 16px; }
-  .sv-artist-count-limit .sv-artist-control::placeholder { font-size: 13px; }
-}
-
-@media (640px <= width < 1024px) {
-  .sv-artist-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-
 @media (width < 1024px) {
-  .sv-artist-search [data-slot='search-toolbar-row'] { flex-wrap: wrap; gap: 8px; }
-  .sv-artist-filters { flex-basis: 100%; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+  .sv-artist-search [data-slot="search-toolbar-row"] { flex-wrap: wrap; }
+  .sv-artist-filters { flex-basis: 100%; flex-wrap: wrap; gap: 6px; }
   .sv-artist-filters:not([data-open]) { display: none; }
-  .sv-artist-cover-filter { flex: 1 0 136px; }
 }
-
-@media (width >= 1024px) {
-  .sv-artist-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (width <= 480px) {
+  .sv-artist-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+  .sv-artist-card { padding-inline: 4px; }
+  .sv-artist-cover { width: 80%; }
 }

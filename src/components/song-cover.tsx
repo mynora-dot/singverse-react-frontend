@@ -26,7 +26,7 @@ export function SongCover({ songId, title = '未命名歌曲', fallbackOnly = fa
   const url = `/api/v1/metadata/songs/${encodeURIComponent(songId)}/cover${query.size ? '?' + query : ''}`
   const [failed, setFailed] = useState('')
   return (
-    <span className={cn('block size-12 shrink-0 overflow-hidden rounded-lg bg-muted', className)}>
+    <span data-slot="song-cover" className={cn('block size-12 shrink-0 overflow-hidden rounded-lg bg-muted', className)}>
       {songId && !fallbackOnly && (metadata === undefined || !!cover) && failed !== url
         ? <img src={url} alt={`${title}的封面`} loading="lazy" decoding="async" width="48" height="48" className="size-full object-cover" onError={() => setFailed(url)} />
         : <span role="img" aria-label="暂无歌曲封面" className="grid size-full place-items-center overflow-hidden">

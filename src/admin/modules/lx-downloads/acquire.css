@@ -1,0 +1,18 @@
+.sv-lx-config { align-items: center; gap: 8px 14px; padding: 7px 10px; }
+.sv-lx-config > :first-child { flex: 1 1 370px; gap: 6px 12px; }
+.sv-lx-config > :last-child { max-width: 100%; margin-inline-start: auto; }
+.sv-lx-config-block { display: flex; flex: 1 1 150px; align-items: center; justify-content: space-between; min-width: 0; gap: 3px; padding-inline-end: 7px; border-inline-end: 1px solid var(--border); }
+.sv-lx-config-block > div { display: grid; min-width: 0; gap: 0; }
+.sv-lx-config-block :is(strong,code,small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sv-lx-config-block small, .sv-lx-config-block code { color: var(--muted-foreground); font-size: 11px; }
+.sv-lx-config-block code { border-radius: 4px; padding-inline: 3px; background: var(--muted); }
+.sv-lx-mode { overflow-x: auto; scrollbar-width: thin; }
+.sv-lx-mode > button { padding-inline: 8px; font-size: 12px; }
+.sv-lx-mode button:focus-visible { outline-offset: -2px; }
+@media (width <= 600px) {
+  .sv-lx-config-block:first-child { flex-basis: 125px; }
+  .sv-lx-config-block { padding-inline-end: 0; border: 0; }
+  .sv-lx-config-block button { width: 32px; padding: 0; }
+  .sv-lx-config-block button span { display: none; }
+  .sv-lx-config > :last-child { flex-wrap: nowrap; margin-inline-start: 0; }
+}

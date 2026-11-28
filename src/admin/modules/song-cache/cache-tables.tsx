@@ -9,7 +9,7 @@ import { bytes, completeness, date, deletionBlocked, format, lifecycles, pageSiz
 
 export const muted = 'text-sm text-muted-foreground wrap-anywhere'
 export const flex = 'flex flex-wrap items-center gap-2'
-export const input = 'min-h-11 min-w-0 rounded-md border border-input bg-card px-3 text-sm'
+export const input = 'sv-field'
 
 export function CachePageNav({ label, total, page, disabled, setPage }: { label: string; total: number; page: number; disabled: boolean; setPage: (page: number) => void }) {
   const pages = Math.ceil(total / pageSize)

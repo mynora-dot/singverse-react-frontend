@@ -1,10 +1,8 @@
-import { Headphones, SlidersHorizontal } from 'lucide-react'
+import { Headphones, SlidersHorizontal, WandSparkles } from 'lucide-react'
 import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { AdminPage, DataPanel, DataToolbar, SearchToolbar } from '@/components/admin'
-import { PageActions } from '@/components/ui/page-header'
 import type { MediaSong } from '@/admin/songs-api'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ApiError } from '@/lib/auth'
 import { artists } from './api'
@@ -385,13 +383,12 @@ export function ArtistsView() {
 
   return (
     <AdminPage aria-label="歌手" className="sv-artist-page">
-      <PageActions title="歌手" className="sv-artist-actions">
-        <Button type="button" size="sm" variant="outline" onClick={() => setSettings(true)}>背景图来源</Button>
-        <Button type="button" size="sm" className="sv-artist-primary" disabled={!total && !selected.size} onClick={() => openArtwork()}>获取歌手封面</Button>
-      </PageActions>
+      <ArtworkProgress batchId={batchId} refresh={batchAttempt} onChanged={refreshAfterArtwork} onArtist={id => void openById(id)} actions={<>
+        <Button type="button" size="sm" variant="outline" onClick={() => setSettings(true)}>Fanart.tv 背景图来源</Button>
+        <Button type="button" size="sm" disabled={!total && !selected.size} onClick={() => openArtwork()}><WandSparkles aria-hidden="true" />批量获取歌手封面</Button>
+      </>} />
       <ErrorAlert error={listError}><Button variant="outline" size="sm" onClick={refreshList}>重新读取</Button></ErrorAlert>
       {notice && <p className="text-sm text-primary" role="status">{notice}</p>}
-      <ArtworkProgress batchId={batchId} refresh={batchAttempt} onChanged={refreshAfterArtwork} onArtist={id => void openById(id)} />
       <div className="sv-artist-results">
         <SearchToolbar compact className="sv-artist-search" label="搜索歌手库" placeholder="歌手、别名或拼音" clearLabel="清除搜索" maxLength={200}
           value={query} onChange={setQuery} onSubmit={submit} filters={<>
@@ -431,12 +428,6 @@ export function ArtistsView() {
             {hasFilters && <Button type="button" size="sm" variant="ghost" className="sv-artist-pill" onClick={clearFilters}>重置</Button>}
           </div>
         </DataToolbar>
-        {selected.size > 0 && <div className="flex flex-wrap items-center gap-1.5 rounded-[0.625rem] bg-secondary px-2.5 py-1 text-sm">
-          <span className="mr-auto">已选 <strong>{selected.size}</strong> 位 · 跨页保留</span>
-          <Button variant="outline" size="sm" onClick={() => openArtwork()}>批量获取封面</Button>
-          <Button variant="outline" size="sm" onClick={openCategories}>标注歌手类型</Button>
-          <Button variant="ghost" size="sm" onClick={() => setSelected(new Map())}>取消选择</Button>
-        </div>}
         {loading && !profiles.length ? <div className="sv-artist-grid" role="status" aria-label="正在读取歌手">
           {Array.from({ length: 5 }, (_, index) => <div key={index} className="sv-artist-cover sv-artist-skeleton motion-safe:animate-pulse" />)}
         </div> : !profiles.length && !listError ? <DataPanel empty={<>
@@ -456,23 +447,31 @@ export function ArtistsView() {
                   {avatar || backdrop ? <img src={avatar || backdrop} loading="lazy" alt={avatar ? `${artist.name}封面` : ''} onError={() => failImage(avatar || backdrop)} />
                     : <span className="text-3xl font-semibold sm:text-4xl" aria-hidden="true">{artist.name.slice(0, 2)}</span>}
                 </button>
-                <label className="absolute top-1 left-1 z-10 grid size-11 cursor-pointer place-items-center">
-                  <span className="grid size-7 place-items-center rounded-lg border border-border/80 bg-card/85 shadow-sm backdrop-blur-xs transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 group-has-[:checked]:border-primary group-has-[:checked]:bg-card group-has-[:checked]:opacity-100">
+                <label className="sv-artist-select absolute top-0 left-0 z-10 grid size-11 cursor-pointer place-items-center">
+                  <span className="grid size-7 place-items-center rounded-lg border border-border/80 bg-card/90 shadow-sm backdrop-blur-xs group-has-[:checked]:border-primary">
                     <input type="checkbox" className="size-4 accent-primary" aria-label={`选择歌手 ${artist.name}`}
                       checked={checked} onChange={event => toggleArtists([artist], event.target.checked)} />
                   </span>
                 </label>
-                <Badge variant="secondary" className="sv-artist-card-badge">{artistTypes[artist.type] || '待分类'}</Badge>
               </div>
               <div className="sv-artist-card-info">
-                <button type="button" className="sv-artist-card-name" onClick={() => openArtist(artist)} title={artist.name}>{artist.name}</button>
-                <p className="sv-artist-card-count">{artist.count || 0} 首歌曲</p>
-                <p className="sv-artist-card-caption" title={sourceStatus}>{sourceStatus}</p>
+                <div className="sv-artist-name-line">
+                  <button type="button" className="sv-artist-card-name" onClick={() => openArtist(artist)} title={artist.name}>{artist.name}</button>
+                  {([artist.portraitFetchState, artist.backgroundFetchState, artist.fetchState].includes('NEEDS_REVIEW') || !avatar) &&
+                    <span className="sv-artist-dot" role="img" aria-label={sourceStatus} title={sourceStatus} />}
+                </div>
+                <p className="sv-artist-card-count">{artistTypes[artist.type] || '待分类'} · {artist.count || 0} 首</p>
               </div>
             </article>
           })}
         </section>}
         <Pages page={page} size={pageSize} total={total} busy={loading} onPage={setPage} />
+        {selected.size > 0 && <div className="sv-artist-batch sv-admin-batch-dock sv-panel" role="region" aria-label="歌手批量操作">
+          <span className="mr-auto">已选 <strong>{selected.size}</strong> 位 · 跨页保留</span>
+          <Button variant="outline" size="sm" onClick={() => openArtwork()}>批量获取封面</Button>
+          <Button variant="outline" size="sm" onClick={openCategories}>标注歌手类型</Button>
+          <Button variant="ghost" className="text-primary" size="sm" onClick={() => setSelected(new Map())}>取消选择</Button>
+        </div>}
       </div>
 
       {profile && <ArtistProfile artist={profile} songs={songs} page={songPage} total={songTotal} loading={songsLoading} busy={busy} error={detailError} songsError={songsError}

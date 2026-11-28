@@ -49,8 +49,8 @@ function DownloadsApp() {
       <SiteHeader>
         <Button asChild variant="ghost"><a href="/">管理中心</a></Button>
       </SiteHeader>
-      <main id="main-content" tabIndex={-1} className="mx-auto grid w-full max-w-[1080px] gap-3 px-4 py-4 sm:gap-4 sm:px-6">
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">客户端下载</h1>
+      <main id="main-content" tabIndex={-1} className="mx-auto grid w-full max-w-[1140px] gap-4 px-4 py-6 sm:px-7 sm:py-8">
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">家庭客户端安装包</h1>
         <ClientDownloads />
       </main>
     </>

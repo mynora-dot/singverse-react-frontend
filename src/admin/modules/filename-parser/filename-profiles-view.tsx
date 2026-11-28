@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, Copy, Plus, Settings2, X } from 'lucide-react'
-import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react'
+import { useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { Alert, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -11,6 +11,7 @@ import { Switch } from '@/components/ui/switch'
 import { ApiError } from '@/lib/auth'
 import { cn } from '@/lib/utils'
 import { parserProfiles } from './api'
+import { readPreferredFilenameProfile, setPreferredFilenameProfile } from './profile-preference'
 import { definitionsPath, profilesPath } from './filename-parser-view'
 import { RuleEditor, type RuleEditorOptions } from './rule-editor'
 import { PreviewDiagnostics, PreviewSummary } from './rule-preview'
@@ -56,7 +57,8 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
   const [notice, setNotice] = useState('')
   const [conflict, setConflict] = useState(false)
   const [memberError, setMemberError] = useState<MemberError>()
-  const [filename, setFilename] = useState('周杰伦-晴天.mkv')
+  const [filename, setFilename] = useState('周杰伦 - 晴天 [4K原伴双轨].mkv')
+  const [preferred, setPreferred] = useState(readPreferredFilenameProfile)
   const [preview, setPreview] = useState<Preview>()
   const [parsing, setParsing] = useState(false)
   const [parseError, setParseError] = useState('')
@@ -222,13 +224,16 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
     await navigate({ pathname: profilesPath, search: query.toString(), hash: location.hash }, { replace: true })
   }
   async function choose(id: string) {
-    if (!editable || !id || id === selectedId || !workspace || !await discard()) return
+    if (!editable || !id || !workspace) return false
+    if (id === selectedId) return true
+    if (!await discard()) return false
     const saved = workspace.profiles.find(item => item.id === id)
-    if (!saved) return
+    if (!saved) return false
     select(saved)
     setRequestedError('')
     setManageOpener(undefined)
     await syncRoute(id)
+    return true
   }
   async function startDraft(copy: boolean) {
     if (!editable || !workspace || workspace.profiles.length >= 100) return
@@ -263,7 +268,7 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
     if (!hasRule(reverse.id) && draft.entries.length >= 100) { setError('方案最多包含 100 个格式，请先移除一个格式。'); return }
     changeEntries([{ ruleId: reverse.id, enabled: true }, ...draft.entries.filter(item => item.ruleId !== reverse.id)])
     setReverseHelp(false)
-    setNotice('反向格式已启用并移到最前，请重新试解析。')
+    setNotice('反向规则已移到最前')
   }
   function changeFilename(value: string) {
     if (filename === value) return
@@ -332,6 +337,7 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
         invalidateResult()
         invalidateDetection()
       }
+      if (preferred === profile.id && setPreferredFilenameProfile('default')) setPreferred('default')
       setNotice('方案已删除。')
     })
   }
@@ -355,6 +361,13 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
       if (parseRequest.current === controller) { parseRequest.current = null; setParsing(false) }
     }
   }
+
+  const parseCurrent = useEffectEvent(() => { void parse() })
+  useEffect(() => {
+    if (!editable || conflict || !filename.trim()) return
+    const timer = window.setTimeout(parseCurrent, 350)
+    return () => window.clearTimeout(timer)
+  }, [editable, conflict, filename, workspace?.revision, draft.entries])
 
   async function detect() {
     if (!workspace || detectRequest.current || !editable || conflict || !filename.trim()) return
@@ -479,7 +492,7 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
           </label>
         </div>
         <WorkbenchForm aria-label="文件名试解析" className="grid min-w-0 gap-1.5" onSubmit={event => { event.preventDefault(); void parse() }}>
-          <label htmlFor="parser-filename" className="sr-only text-sm font-medium md:not-sr-only">试一个文件名</label>
+          <label htmlFor="parser-filename" className="sr-only text-sm font-medium md:not-sr-only">文件名实时试算</label>
           <div className="flex min-w-0 items-center gap-2">
             <TextInput id="parser-filename" className={profileField} value={filename} maxLength={1024} aria-label="文件名"
               placeholder="例如 周杰伦-晴天.mkv" disabled={busy} onChange={event => changeFilename(event.currentTarget.value)} />
@@ -500,7 +513,7 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
         </PreviewSummary>}
         {reverseHelp && <div className="flex flex-wrap items-center gap-2 py-2.5 text-sm">
           <p>连字符两侧都可能是名称。若文件名是“歌名-歌手”，请启用反向格式并移到最前，再试解析。</p>
-          <Button variant="outline" disabled={!editable || !reverse} onClick={preferReverse}>启用反向并移到最前</Button>
+          <Button variant="outline" disabled={!editable || !reverse} onClick={preferReverse}>启用反向规则并移到最前</Button>
           <Button variant="ghost" onClick={() => setReverseHelp(false)}>收起</Button>
         </div>}
         </section>}
@@ -612,8 +625,16 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
           onClick={() => { void load(true) }}>{loading ? '正在读取解析方案…' : '加载最新配置，保留草稿'}</Button>}
         <ul className="divide-y divide-border">{workspace.profiles.map(item => <li key={item.id} className="flex flex-wrap items-center gap-2 py-2.5">
           <div className="min-w-0 flex-1"><strong className="wrap-anywhere">{item.name}</strong>
-            <p className="text-sm text-muted-foreground">{item.entries.length} 个格式{item.id === 'default' && ' · 默认方案'}{item.id === selectedId && ' · 当前方案'}</p></div>
-          <Button variant="outline" disabled={!editable || item.id === selectedId} onClick={() => { void choose(item.id) }}>使用</Button>
+            <p className="text-sm text-muted-foreground">{item.entries.length} 个格式{item.id === preferred && ' · 新来源默认'}{item.id === selectedId && ' · 当前方案'}</p></div>
+          <Button variant="ghost" size="sm" disabled={!editable || preferred === item.id} onClick={() => {
+            if (setPreferredFilenameProfile(item.id)) setPreferred(item.id)
+            else setError('此浏览器无法保存首选方案')
+          }}>设为新来源默认</Button>
+          <Button variant="outline" size="sm" disabled={!editable} onClick={async () => {
+            if (!await choose(item.id)) return
+            setManageOpener(undefined)
+            requestAnimationFrame(() => document.querySelector<HTMLInputElement>('input[aria-label="方案名称"]')?.focus())
+          }}>重命名</Button>
           <Button variant="destructive-outline" disabled={!editable || conflict || item.id === 'default'} aria-label={'删除方案 ' + item.name}
             onClick={() => { void remove(item) }}>{item.id === 'default' ? '不可删除' : '删除方案'}</Button>
         </li>)}</ul>

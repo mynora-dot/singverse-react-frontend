@@ -9,7 +9,7 @@ export function songLibraryLens(query: URLSearchParams) {
   const lens = bookmarkValue(query, 'lens')
   if (lens === 'songs' || lens === 'formal') return lens
 
-  const hasFileFilters = ['q', 'status', 'tagIds', 'unclassified', 'size', 'sort', 'detailSongId', 'reviewSongId'].some(key => query.has(key))
+  const hasFileFilters = ['q', 'status', 'tagIds', 'unclassified', 'size', 'sort', 'view', 'detailSongId', 'reviewSongId'].some(key => query.has(key))
   const hasCatalogFilters = ['search', 'sourceId', 'page'].some(key => query.has(key))
   return !hasFileFilters && hasCatalogFilters ? 'formal' : 'songs'
 }

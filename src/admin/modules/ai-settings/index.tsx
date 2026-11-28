@@ -301,12 +301,12 @@ export function AiSettingsView() {
       )}
       {data && featurePage && !assistantPage && (
         <>
-          <Card className="gap-3 rounded-[0.625rem] py-4 shadow-none">
+          <Card className="sv-setting-group gap-3 py-4">
             <CardHeader className="px-3 sm:px-4"><CardTitle>歌曲分类</CardTitle></CardHeader>
             <CardContent className="min-w-0 px-3 sm:px-4">
               <WorkbenchForm className="grid min-w-0 gap-3" onSubmit={(event: FormEvent) => { event.preventDefault(); saveFeature(classification) }}>
-                <label className="flex min-h-10 cursor-pointer items-center gap-2.5"><Switch aria-label="启用歌曲 AI 分类" checked={classification.enabled} disabled={featureBusy} onChange={event => setClassification({ ...classification, enabled: event.target.checked })} />启用歌曲 AI 分类</label>
-                <label className="grid gap-1.5 text-sm">分类使用的模型服务<select className={fieldClass} aria-label="分类模型服务" value={classification.modelServiceId ?? ''} disabled={featureBusy}
+                <label className="sv-setting-row flex cursor-pointer items-center gap-2.5"><Switch aria-label="启用歌曲 AI 分类" checked={classification.enabled} disabled={featureBusy} onChange={event => setClassification({ ...classification, enabled: event.target.checked })} />启用歌曲 AI 分类</label>
+                <label className="sv-setting-row sv-setting-control text-sm">分类使用的模型服务<select className={fieldClass} aria-label="分类模型服务" value={classification.modelServiceId ?? ''} disabled={featureBusy}
                   onChange={event => setClassification({ ...classification, modelServiceId: event.target.value || null })}>
                   <option value="">选择已启用的模型服务</option>{enabledModels.map(item => <option key={item.id} value={item.id}>{item.name} · {item.model}</option>)}
                 </select></label>
@@ -328,16 +328,16 @@ export function AiSettingsView() {
       )}
       {data && assistantPage && (
         <>
-          <Card className="gap-3 rounded-[0.625rem] py-3 shadow-none">
+          <Card className="sv-setting-group gap-3 py-3">
             <CardContent className="min-w-0 px-3 sm:px-4">
               <WorkbenchForm className="grid min-w-0 gap-3" onSubmit={(event: FormEvent) => { event.preventDefault(); saveFeature(assistant) }}>
-                <label className="flex min-h-10 cursor-pointer items-center gap-2.5"><Switch aria-label="启用 AI 助手" checked={assistant.enabled} disabled={featureBusy} onChange={event => setAssistant({ ...assistant, enabled: event.target.checked })} />启用 AI 助手</label>
-                <div className="grid min-w-0 gap-2 md:grid-cols-2">
-                <label className="grid min-w-0 gap-1.5 text-sm">助手模型<select className={fieldClass} value={assistant.modelServiceId ?? ''} disabled={featureBusy}
+                <label className="sv-setting-row flex cursor-pointer items-center gap-2.5"><Switch aria-label="启用 AI 助手" checked={assistant.enabled} disabled={featureBusy} onChange={event => setAssistant({ ...assistant, enabled: event.target.checked })} />启用 AI 助手</label>
+                <div className="grid min-w-0">
+                <label className="sv-setting-row sv-setting-control text-sm">助手模型<select className={fieldClass} value={assistant.modelServiceId ?? ''} disabled={featureBusy}
                   onChange={event => setAssistant({ ...assistant, modelServiceId: event.target.value || null })}>
                   <option value="">选择支持工具调用的模型</option>{enabledModels.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
                 </select></label>
-                <label className="grid gap-1.5 text-sm">搜索服务（可选）<select className={fieldClass} aria-label="助手搜索服务" value={assistant.searchServiceId ?? ''} disabled={featureBusy}
+                <label className="sv-setting-row sv-setting-control text-sm">搜索服务（可选）<select className={fieldClass} aria-label="助手搜索服务" value={assistant.searchServiceId ?? ''} disabled={featureBusy}
                   onChange={event => setAssistant({ ...assistant, searchServiceId: event.target.value || null })}>
                   <option value="">不使用联网搜索</option>{enabledSearches.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
                 </select></label>
