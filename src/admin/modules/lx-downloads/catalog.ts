@@ -41,7 +41,7 @@ export function useDownloadCatalog(status: Status | undefined) {
   const [previewing, setPreviewing] = useState(false)
   const [previewError, setPreviewError] = useState('')
   const [previewSelected, setPreviewSelected] = useState<string[]>([])
-  const supported = Object.keys(platforms).filter(code => status?.activeSource?.capabilities[code]?.length)
+  const supported = searchPlatforms.filter(code => status?.activeSource?.capabilities[code]?.length)
   const searchAbort = useAbortOnUnmount()
   const previewAbort = useAbortOnUnmount()
   const statesAbort = useAbortOnUnmount()
@@ -76,7 +76,10 @@ export function useDownloadCatalog(status: Status | undefined) {
       setSearchResult(undefined)
     }
     const failures = new Map(previous?.errors.map(error => [error.platform, error]))
-    const codes = [...nextPages.current].filter(([code, page]) => page > 0 && failures.has(code) === (mode === 'retry')).map(([code]) => code)
+    const retrying = mode === 'retry'
+    const codes = [...nextPages.current]
+      .filter(([code, page]) => page > 0 && failures.has(code) === retrying)
+      .map(([code]) => code)
     if (!codes.length) return
     const base = mode === 'new' ? [] : searchTracks
     const responses = new Map<string, SearchResult>()
@@ -106,13 +109,19 @@ export function useDownloadCatalog(status: Status | undefined) {
           failures.set(code, failure)
         }
         if (controller.signal.aborted) return
-        const received = codes.flatMap(code => responses.has(code) ? [responses.get(code)!] : [])
+        const received = codes.map(code => responses.get(code)).filter(response => response !== undefined)
         const tracks = mergeTracks(base, received.flatMap(value => value.tracks))
+        const hasMore = [...nextPages.current].some(([code, next]) => {
+          const requestSettled = !codes.includes(code) || responses.has(code)
+          return requestSettled && next > 0 && !failures.has(code)
+        })
         setSearchTracks(current => applyStates(tracks, new Map(current.map(track => [track.id, track]))))
         setSearchResult({
-          tracks, errors: [...failures.values()], warnings: [...new Set([...(previous?.warnings ?? []), ...received.flatMap(value => value.warnings)])],
+          tracks,
+          errors: [...failures.values()],
+          warnings: [...new Set([...(previous?.warnings ?? []), ...received.flatMap(value => value.warnings)])],
           page: Math.max(previous?.page ?? 1, ...received.map(value => value.page)),
-          hasMore: [...nextPages.current].some(([code, next]) => next > 0 && !failures.has(code) && (!codes.includes(code) || responses.has(code))),
+          hasMore
         })
         setProgress({ completed: responses.size, total: codes.length })
       }))

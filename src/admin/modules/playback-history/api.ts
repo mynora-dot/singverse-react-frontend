@@ -30,7 +30,7 @@ export interface PopularSong {
   completedCount: number
   lastPlayedAt: string
 }
-export interface PlaybackSummary { totalPlays: number; effectivePlays: number; playedSongs: number; playedMs: number }
+interface PlaybackSummary { totalPlays: number; effectivePlays: number; playedSongs: number; playedMs: number }
 export interface Page<T> { items: T[]; page: number; size: number; totalElements: number }
 interface PlaybackQuery { q?: string; period?: Period; songId?: string; page?: number; size?: number }
 function query(input: PlaybackQuery) {

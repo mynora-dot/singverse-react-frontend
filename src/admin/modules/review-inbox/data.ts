@@ -6,7 +6,7 @@ import type { Item, Task } from '../classification/types'
 import { formalLibrary, type DifferenceItem, type FormalDocument } from '../formal-library/api'
 import { defaultFilters, metadataBatches, type MetadataItem } from '../metadata-batches/api'
 
-export type MetadataReview = { kind: 'metadata'; batchId: string; threshold: number; item: MetadataItem }
+type MetadataReview = { kind: 'metadata'; batchId: string; threshold: number; item: MetadataItem }
 export type ClassificationReview = { kind: 'classification'; taskId: string; model: string; item: Item }
 export type AudioReview = { kind: 'audio'; song: AudioRow }
 export type FormalReview = { kind: 'formal'; document: FormalDocument; differences: DifferenceItem[] }

@@ -108,13 +108,10 @@ body {
   background-attachment: local;
 }
 
-.lg-text { color: var(--lg-text); }
 .lg-muted { color: var(--lg-muted); }
 .lg-accent-bg { background: var(--lg-accent); color: #ffffff; }
 .lg-accent-soft { background: var(--lg-accent-soft); color: var(--lg-accent-text); }
 .lg-accent-text { color: var(--lg-accent-text); }
-.lg-pill-active { background: var(--lg-pill-active); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08); }
-.lg-divider { border-color: var(--lg-border-outer); }
 
 .glass-card {
   background: var(--lg-surface);

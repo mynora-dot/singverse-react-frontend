@@ -42,7 +42,6 @@
   white-space: nowrap;
 }
 .sv-media-spec.is-video { background: var(--mv-surface); color: var(--mv); }
-.sv-media-spec.is-lossless { background: color-mix(in oklab, var(--success-surface) 75%, transparent); color: var(--success); }
 
 .sv-player-dock :is(.sv-player-icon, .sv-player-action), .sv-player-stage :is(.sv-player-icon, .sv-player-action) {
   display: inline-flex;
