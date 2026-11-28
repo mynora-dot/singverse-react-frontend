@@ -441,7 +441,7 @@ export function MetadataBatchesView() {
       actions={<Button type="button" size="sm" disabled={!canStart} title={startReason} onClick={openStart}><Play aria-hidden="true" />开始补齐资料</Button>}>
       {selectionPreview ? <div className={group}><span className={muted}>匹配范围</span><strong>曲库所选 {selectedIds.length} 首歌曲</strong><Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => { setSourceId(''); updateRoute({ songIds: undefined }) }}>改为选择来源</Button></div>
         : <label className="flex min-w-0 items-center gap-1.5 text-xs sm:text-sm"><span className="sr-only shrink-0 sm:not-sr-only">匹配范围</span><select className="min-h-8 w-26 min-w-0 rounded-md border border-border bg-card px-1.5 text-xs sm:w-48 sm:px-2 sm:text-sm" aria-label="匹配歌曲来源" title="用于下一次匹配，不改变当前批次" value={sourceId} disabled={sourceLoading || busy} onChange={event => setSourceId(event.target.value)}><option value="">全部媒体来源</option>{sources.map(source => <option key={source.id} value={source.id}>{source.name}</option>)}</select></label>}
-      <Button asChild variant="ghost" size="sm" className="h-8 gap-1 px-1.5 text-xs [@media(pointer:coarse)]:h-8 sm:px-2 sm:text-sm"><Link title={settingsSummary + '，间隔 ' + intervalSummary} to={'/system/music-platforms?' + new URLSearchParams({ returnTo: location.pathname + location.search + location.hash })}><Settings className="hidden sm:block" aria-hidden="true" />{config ? config.enabled ? `已启用 ${config.providers.length} 个平台` : '平台未启用' : '音乐平台设置'}<ArrowRight className="size-3" aria-hidden="true" /></Link></Button>
+      <Button asChild variant="ghost" size="sm" className="h-8 gap-1 px-1.5 text-xs [@media(pointer:coarse)]:h-11 sm:px-2 sm:text-sm"><Link title={settingsSummary + '，间隔 ' + intervalSummary} to={'/system/music-platforms?' + new URLSearchParams({ returnTo: location.pathname + location.search + location.hash })}><Settings className="hidden sm:block" aria-hidden="true" />{config ? config.enabled ? `已启用 ${config.providers.length} 个平台` : '平台未启用' : '音乐平台设置'}<ArrowRight className="size-3" aria-hidden="true" /></Link></Button>
       {config && <span className="text-xs text-muted-foreground sm:text-sm">匹配阈值 <strong>{thresholdLabel}</strong></span>}
     </StatusStrip>
     {configError && <ReadError error={configError} action="重新读取配置" retry={retryConfiguration} />}
@@ -466,7 +466,7 @@ export function MetadataBatchesView() {
           <div className="grid min-w-0 items-center gap-0.5 sm:gap-1 lg:grid-cols-[auto_minmax(0,1fr)] lg:gap-3">
           <DataToolbar className="items-center gap-x-2">
             <div className="flex min-w-0 flex-wrap items-center gap-0.5 sm:gap-1" role="group" aria-label="歌曲处理状态">
-              {primary.map(entry => <Button type="button" key={entry.status} variant={status === entry.status ? 'secondary' : 'ghost'} size="sm" className="h-8 rounded-full px-1.5 text-xs [@media(pointer:coarse)]:h-8 sm:px-2.5 sm:text-sm" data-status={entry.status || 'ALL'} aria-pressed={status === entry.status} disabled={busy || loading} onClick={() => selectStatus(entry.status)}>{entry.label} {entry.value ?? 0}</Button>)}
+              {primary.map(entry => <Button type="button" key={entry.status} variant={status === entry.status ? 'secondary' : 'ghost'} size="sm" className="h-8 rounded-full px-1.5 text-xs [@media(pointer:coarse)]:h-11 sm:px-2.5 sm:text-sm" data-status={entry.status || 'ALL'} aria-pressed={status === entry.status} disabled={busy || loading} onClick={() => selectStatus(entry.status)}>{entry.label} {entry.value ?? 0}</Button>)}
               <select className={field} aria-label="更多歌曲状态" value={extraStatus} disabled={busy || loading} onChange={event => selectStatus(event.target.value)}><option value="" disabled>更多</option>{extras.map(entry => <option value={entry.status} key={entry.status}>{entry.label}{entry.value !== undefined && `（${entry.value}）`}</option>)}</select>
             </div>
           </DataToolbar>
@@ -499,7 +499,7 @@ export function MetadataBatchesView() {
           </div>
         </section>
       </div>
-    ) : !selectionPreview && !loading && !state.error && <DataPanel empty={<><h2 className="font-semibold">暂无匹配批次</h2><Button type="button" disabled={!canStart} onClick={openStart}>开始匹配</Button><Link className="text-sm text-primary hover:underline" to="/library/songs">返回全部歌曲</Link></>} />}
+    ) : !selectionPreview && !loading && !state.error && <DataPanel empty={<><h2 className="font-semibold">还没有匹配批次</h2><p>从媒体来源或已选歌曲开始，候选资料会集中在这里核对。</p><Button type="button" variant="outline" disabled={!canStart} onClick={openStart}>开始匹配</Button><Link className="text-sm text-primary hover:underline" to="/library/songs">返回全部歌曲</Link></>} />}
     <Dialog open={startOpen} onOpenChange={open => { if (!open && !busy) setStartOpen(false) }}>
       <DialogContent showCloseButton={!busy} onInteractOutside={event => { if (busy) event.preventDefault() }} aria-describedby={undefined}
         header={<DialogHeader><DialogTitle>开始匹配歌曲资料</DialogTitle></DialogHeader>}

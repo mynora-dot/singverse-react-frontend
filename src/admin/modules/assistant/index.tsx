@@ -190,8 +190,7 @@ export function AssistantWorkbench() {
 
   return (
     <AdminPage className="gap-3 sm:gap-4">
-      <div className={cn('grid min-w-0 overflow-hidden rounded-2xl border border-border bg-card md:grid-cols-[minmax(0,1.65fr)_minmax(15rem,1fr)] md:grid-rows-[auto_minmax(0,1fr)]',
-        (state.status?.ready || !!state.detail?.runs.length) && 'md:h-[max(28rem,calc(100dvh-var(--sv-player-floor)-6.75rem))]')}>
+      <div className="grid min-w-0 overflow-hidden rounded-2xl border border-border bg-card md:h-[max(28rem,calc(100dvh-var(--sv-player-floor)-6.75rem))] md:grid-cols-[minmax(0,1.65fr)_minmax(15rem,1fr)] md:grid-rows-[auto_minmax(0,1fr)]">
         <header className="sv-inline-tools border-b border-border px-3 py-2 md:col-span-full sm:px-4">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <h2 className="flex items-center gap-2 font-semibold"><MessageSquare className="size-4 text-primary" aria-hidden="true" />与助手对话</h2>

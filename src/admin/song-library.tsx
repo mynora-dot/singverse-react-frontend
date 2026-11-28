@@ -380,7 +380,7 @@ export function SongLibrary({ searchParams, lenses, addSource }: { searchParams:
           {!loading && !error && page?.items.length === 0 && <div className="grid justify-items-start gap-2 p-5 text-muted-foreground">
             {page.totalElements > 0 ? <><p>这一页已经没有歌曲</p><Button type="button" variant="outline" onClick={() => applyFilter()}>返回第一页</Button></> :
               filtered ? <><p>未找到符合条件的歌曲</p><Button type="button" variant="outline" onClick={clearFilters}>清除筛选</Button></> :
-                <><p>暂无歌曲</p><Button asChild><Link to="/library/media">前往添加来源</Link></Button></>}
+                <><p>曲库还是空的</p><p className="text-sm">添加本地文件夹或导入资料包，歌曲会出现在这里。</p><Button asChild variant="outline"><Link to="/library/media">前往添加来源</Link></Button></>}
           </div>}
           {items.length > 0 && <SongTable items={items} tags={tagIndex} sources={sourceLabels} selection={selection} actions={actions} loading={loading}
             visible={visibleColumns} compact={compact} offset={pageIndex * (page?.size ?? pageSize)} pathSearch={!!filters.get('q')} />}

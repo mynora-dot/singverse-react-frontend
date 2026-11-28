@@ -308,14 +308,14 @@ export function SongCacheView() {
               <header className="flex min-w-0 flex-wrap items-center gap-x-1.5">
                 <h2 id="cache-policy-title" className="text-sm font-semibold">回收策略</h2>
                 <p className="text-xs text-muted-foreground">{policyLabel(result.settings.policy)}</p>
-                <Button type="button" variant="ghost" size="sm" className="h-8 px-1 text-xs [@media(pointer:coarse)]:h-8 lg:px-2" disabled={busy}
+                <Button type="button" variant="ghost" size="sm" className="h-8 px-1 text-xs [@media(pointer:coarse)]:h-11 lg:px-2" disabled={busy}
                   aria-label="缓存设置" title="缓存设置" aria-expanded={settingsExpanded} aria-controls="cache-settings" onClick={toggleSettings}>
                   <Settings2 className="size-4" aria-hidden="true" /><span className="hidden md:inline">缓存设置</span>
                 </Button>
               </header>
               <div className="flex min-w-0 flex-wrap items-center gap-1">
-                <Button type="button" size="sm" className="h-8 px-1.5 text-xs [@media(pointer:coarse)]:h-8 sm:px-2 sm:text-sm" disabled={cleanupDisabled || !!policyDisabled} title={policyDisabled || undefined} onClick={() => clear('POLICY')}>按策略回收</Button>
-                <Button type="button" variant="destructive-outline" size="sm" className="h-8 px-1.5 text-xs [@media(pointer:coarse)]:h-8 sm:px-2 sm:text-sm" disabled={cleanupDisabled} onClick={() => clear('CLEAR')}>清理缓存</Button>
+                <Button type="button" size="sm" className="h-8 px-1.5 text-xs [@media(pointer:coarse)]:h-11 sm:px-2 sm:text-sm" disabled={cleanupDisabled || !!policyDisabled} title={policyDisabled || undefined} onClick={() => clear('POLICY')}>按策略回收</Button>
+                <Button type="button" variant="destructive-outline" size="sm" className="h-8 px-1.5 text-xs [@media(pointer:coarse)]:h-11 sm:px-2 sm:text-sm" disabled={cleanupDisabled} onClick={() => clear('CLEAR')}>清理缓存</Button>
               </div>
               {!usagePending && statisticsPending && <p className={muted} role="status">正在准备播放评分统计…</p>}
             </section>

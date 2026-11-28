@@ -200,7 +200,7 @@ export function ComputeOverview({ connected, capabilities, onConnect, onGuard, r
         </div>
         <div id="audio-plan-panel" className="grid min-w-0 gap-2" role="tabpanel" aria-labelledby={'plan-' + profile}>
           {!audio ? <><h3 className="font-semibold">{connected ? '此服务未提供伴奏处理' : '尚未连接'}</h3>
-            <Button className="justify-self-start" onClick={onConnect}>查看连接设置</Button></>
+            <Button variant="outline" className="justify-self-start" onClick={onConnect}>查看连接设置</Button></>
             : nodeError ? <><h3 className="font-semibold">暂时无法读取准备情况</h3><p role="status" className="text-sm">{nodeError}</p>
               <Button disabled={nodeLoading} className="justify-self-start" onClick={() => { void reloadNode(true) }}>重新读取</Button></>
               : !node ? <p role="status" className="text-sm text-muted-foreground">正在读取伴奏准备情况…</p> : plan && <>

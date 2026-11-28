@@ -357,7 +357,7 @@ export function MediaLibraryView() {
     <section className="sv-source-library grid min-w-0 gap-3" aria-label="歌曲来源" aria-busy={loading}>
       {loading && !sources.length && <DataPanel loading loadingLabel="正在读取来源…" />}
       {loaded && !loading && !sources.length && !error && <DataPanel empty={<>
-        <FolderOpen className="size-8 text-muted-foreground" aria-hidden="true" /><p>暂无歌曲来源</p><Button onClick={() => open({ type: 'LOCAL' })}>添加来源</Button>
+        <FolderOpen className="size-8 text-muted-foreground" aria-hidden="true" /><p className="font-medium text-foreground">从第一份音乐收藏开始</p><p>添加本地文件夹，或从更多操作导入 WebDAV 资料包。</p><Button variant="outline" onClick={() => open({ type: 'LOCAL' })}>添加来源</Button>
       </>} />}
       <div className="sv-source-grid">{sources.map(source => {
         const View = source.type === 'LOCAL' ? LocalSourceCard : WebDavSourceCard

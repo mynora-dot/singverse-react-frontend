@@ -7,7 +7,7 @@ import './living.css'
 
 type Television = { deviceId: string; deviceName: string; acceptingRequests: boolean }
 
-export function LivingTelevisionStatus() {
+export function LivingTelevisionStatus({ detailed = false }: { detailed?: boolean }) {
   const [devices, setDevices] = useState<Television[]>()
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
@@ -24,11 +24,25 @@ export function LivingTelevisionStatus() {
   }, 15_000, String(attempt))
   const label = failed ? '电视状态暂不可用' : !devices ? '正在读取客厅状态…' : devices.length === 0
     ? '暂无开场电视' : devices.length === 1 ? devices[0].deviceName + ' 在线' : devices.length + ' 台电视在线'
+  const retry = failed && <button type="button" onClick={() => setAttempt(value => value + 1)}>重试</button>
+  if (detailed) {
+    const accepting = devices?.filter(device => device.acceptingRequests).length ?? 0
+    const tone = failed || (devices?.length && !accepting) ? 'warning' : accepting ? 'success' : 'neutral'
+    const hint = failed || !devices ? '' : devices.length === 0 ? '电视端开场后即可点歌'
+      : accepting === 0 ? '点歌已暂停' : devices.length === 1 ? '可以点歌' : accepting + ' 台可点歌'
+    return <div className="sv-living-status-detail" data-tone={tone}>
+      <div role="status">
+        <strong title={label}><i aria-hidden="true" />{label}</strong>
+        {hint && <small>{hint}</small>}
+      </div>
+      {retry}
+    </div>
+  }
   return <div className="sv-living-status" role="status">
     <Monitor size={16} aria-hidden="true" />
     {!!devices?.length && !failed && <i aria-hidden="true" />}
     <span title={label}>{label}</span>
-    {failed && <button type="button" onClick={() => setAttempt(value => value + 1)}>重试</button>}
+    {retry}
   </div>
 }
 

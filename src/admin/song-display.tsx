@@ -185,7 +185,7 @@ export function SongCards({ items, tags, selection, actions, loading, wide }: Di
             <div className="relative">
               <button type="button" className={cn('sv-song-card-cover relative block w-full overflow-hidden rounded-xl', wide ? 'sv-song-frame' : 'aspect-square', wide && !video && 'sv-song-frame--audio')}
                 aria-label={`查看 ${title} 的详情`} onClick={event => actions.detail(song, event.currentTarget)}>
-                <SongCover songId={song.id} title={title} variant="original" metadata={song.metadata ?? null} trimLetterbox={!wide && video}
+                <SongCover songId={song.id} title={title} variant="original" metadata={song.metadata ?? null} ambient={wide && !video} trimLetterbox={video}
                   className={cn('sv-song-card-artwork rounded-none', wide && !video ? 'aspect-square h-full w-auto' : 'aspect-square size-full')} />
               </button>
               {playerSong.specs && <span className={cn('sv-media-spec sv-song-grid-spec', video && 'is-video')}>{playerSong.specs}</span>}
@@ -200,7 +200,7 @@ export function SongCards({ items, tags, selection, actions, loading, wide }: Di
               </label>}
             </div>
             <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1">
-              <button type="button" className="block min-w-0 truncate rounded-sm text-left text-sm font-semibold hover:text-primary sm:text-base"
+              <button type="button" className="block min-w-0 truncate rounded-sm text-left text-sm font-semibold hover:text-primary sm:text-base [@media(pointer:coarse)]:min-h-11"
                 title={title} onClick={event => actions.detail(song, event.currentTarget)}>{title}</button>
               <SongEdit song={song} href={actions.review(song)} className="sv-song-card-edit size-7 [@media(pointer:coarse)]:size-11" />
               <p className="col-span-full flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">

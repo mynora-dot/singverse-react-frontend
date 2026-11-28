@@ -242,6 +242,18 @@
   block-size: 36px;
 }
 
+@media (pointer: coarse) {
+  .sv-song-review .sv-review-search-form :is(.sv-text-input, button[data-slot='button']) {
+    block-size: 44px;
+    min-block-size: 44px;
+  }
+
+  .sv-review-platform-pill { min-block-size: 44px; }
+  .sv-review-cover-trigger { min-inline-size: 44px; min-block-size: 44px; }
+  .sv-review-ordinary-row .sv-review-cover-picker-button { min-block-size: 44px; }
+  .sv-song-review > [data-slot='dialog-fixed-footer'] [data-slot='button'] { block-size: 44px; }
+}
+
 @media (max-width: 36rem) {
   .sv-song-review { --review-gutter: 16px; }
   .sv-review-search-bar { grid-template-columns: minmax(0, 1fr); }

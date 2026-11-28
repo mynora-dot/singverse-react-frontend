@@ -164,6 +164,9 @@
 }
 
 @media (pointer: coarse) {
+  html[data-entry="admin"] :is(button, summary) { min-inline-size: 44px; min-block-size: 44px; }
+  html[data-entry="admin"] input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="hidden"]) { min-block-size: 44px; }
+  html[data-entry="admin"] select:not([multiple]) { min-block-size: 44px; }
   .sv-table--stacked tbody :is(button, a)[data-slot="button"],
   .sv-workbench-form label:has(> input:is([type="checkbox"], [type="radio"])),
   [data-slot="data-pagination"] :is(input, select) { min-block-size: 44px; }

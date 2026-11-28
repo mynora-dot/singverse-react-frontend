@@ -1,5 +1,5 @@
-import { ArrowUpRight, ChevronDown, FileStack, KeyRound, LoaderCircle, LogOut, Menu, Search, Settings, Sparkles } from 'lucide-react'
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from 'react'
+import { ArrowUpRight, ChevronDown, FileStack, KeyRound, LoaderCircle, LogOut, Menu, Mic, PanelLeftClose, PanelLeftOpen, Settings, Sparkles } from 'lucide-react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
 import { Link, Outlet, useLocation, useNavigate, useNavigation, useOutletContext } from 'react-router'
 import { ThemeToggle } from '@/components/site-header'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -9,6 +9,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTr
 import { authRequest, type Account } from '@/lib/auth'
 import { disableAutomaticLogin } from '@/lib/login-preferences'
 import { CenterNavigation, SettingsLayout } from './center-navigation'
+import { GlobalSearch, type SearchScope } from './global-search'
 import { updateAssistantSettings } from './modules/ai-settings/assistant-settings'
 import { resetAssistant } from './modules/assistant/state'
 import { backgroundTasks } from './modules/background-tasks/api'
@@ -139,8 +140,8 @@ function CacheShortcut({ cache }: { cache?: CachePage }) {
   const gib = (value: number) => (value / 1024 ** 3).toLocaleString('zh-CN', { maximumFractionDigits: 1 })
   const total = cache?.settings.maxBytes
   const used = cache && cache.usageReady !== false ? cache.usageBytes : undefined
-  return <Link className="sv-admin-cache" to="/library/cache">
-    <span><FileStack aria-hidden="true" />高速缓存池</span>
+  return <Link className="sv-admin-cache" to="/library/cache" title="高速缓存池">
+    <span className="sv-admin-cache-name"><FileStack aria-hidden="true" /><span className="sv-admin-cache-label">高速缓存池</span></span>
     {used !== undefined && total !== undefined && total > 0
       ? <><small>{gib(used)} / {gib(total)} GiB</small><Progress aria-label="缓存容量用量" max={total} value={Math.min(total, Math.max(0, used))} /></>
       : <ArrowUpRight aria-hidden="true" />}
@@ -150,11 +151,45 @@ function CacheShortcut({ cache }: { cache?: CachePage }) {
 function NavigationLinks({ active, count, onChoose }: { active: string; count: number; onChoose?: () => void }) {
   return <>{navigationGroups.map(group => <section className="sv-admin-nav-group" key={group.id} aria-label={group.label}>
     <h2>{group.label}</h2>
-    {group.children.map(({ path, label, icon: Icon }) => <Link key={path} className="sv-admin-nav-link" to={path} onClick={onChoose}
+    {group.children.map(({ path, label, icon: Icon }) => <Link key={path} className="sv-admin-nav-link" to={path} onClick={onChoose} data-tooltip={label}
       aria-current={active === path ? 'page' : undefined}>
-      <Icon aria-hidden="true" /><span>{label}</span>{path === reviewInboxPath && <TaskCountBadge count={count} />}
+      <Icon aria-hidden="true" /><span className="sv-admin-nav-label">{label}</span>{path === reviewInboxPath && <TaskCountBadge count={count} />}
     </Link>)}
   </section>)}</>
+}
+
+function SidebarNavigation({ active, count, collapsed }: { active: string; count: number; collapsed: boolean }) {
+  const [tooltip, setTooltip] = useState<{ label: string; top: number }>()
+  const [showTooltip, setShowTooltip] = useState(false)
+
+  useEffect(() => {
+    setShowTooltip(false)
+    const hide = () => setShowTooltip(false)
+    if (collapsed) window.addEventListener('resize', hide)
+    return () => window.removeEventListener('resize', hide)
+  }, [collapsed])
+
+  function reveal(target: EventTarget) {
+    if (!collapsed || !(target instanceof Element)) return
+    const link = target.closest<HTMLElement>('a[data-tooltip]')
+    const label = link?.dataset.tooltip
+    if (!link || !label) { setShowTooltip(false); return }
+    const bounds = link.getBoundingClientRect()
+    setTooltip({ label, top: bounds.top + bounds.height / 2 })
+    setShowTooltip(true)
+  }
+
+  return <>
+    <nav id="sv-admin-sidebar-navigation" className="sv-admin-nav" aria-label="主导航"
+      onPointerOver={event => { if (event.pointerType !== 'touch') reveal(event.target) }}
+      onPointerLeave={() => setShowTooltip(false)} onScroll={() => setShowTooltip(false)}
+      onFocus={event => reveal(event.target)} onBlur={() => setShowTooltip(false)}
+      onKeyDown={event => { if (event.key === 'Escape') setShowTooltip(false) }}>
+      <NavigationLinks active={active} count={count} onChoose={() => setShowTooltip(false)} />
+    </nav>
+    {tooltip && <span className="sv-admin-tooltip" aria-hidden="true"
+      data-open={collapsed && showTooltip || undefined} style={{ top: tooltip.top }}>{tooltip.label}</span>}
+  </>
 }
 
 function MobileNavigation({ active, count, onAssistant, onLogout, signingOut }: {
@@ -195,7 +230,8 @@ export function AdminShell({ account }: { account: Account }) {
   const { location: nextLocation } = useNavigation()
   const section = navigationContext(location.pathname)
   const main = useRef<HTMLElement>(null)
-  const searchInput = useRef<HTMLInputElement>(null)
+  const collapseButton = useRef<HTMLButtonElement>(null)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [serverTaskCount, setTaskCount] = useState(0)
   const [reviewCount, setReviewCount] = useState<ReviewCount>()
   const [cache, setCache] = useState<CachePage>()
@@ -215,10 +251,7 @@ export function AdminShell({ account }: { account: Account }) {
   const identitySearch = songQuery ? bookmarkValue(songQuery, 'search') ?? '' : ''
   const pathSearch = listFilters?.get('q') ?? ''
   const locationSearch = identitySearch || pathSearch
-  const locationScope = !identitySearch && pathSearch ? 'path' : 'identity'
-  const [search, setSearch] = useState(locationSearch)
-  const [searchScope, setSearchScope] = useState<'identity' | 'path'>(locationScope)
-  const shortcutHint = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K'
+  const locationScope: SearchScope = !identitySearch && pathSearch ? 'path' : 'identity'
   const mainQuery = new URLSearchParams(location.search)
   mainQuery.delete('detailSongId')
   mainQuery.delete('detailTab')
@@ -226,20 +259,16 @@ export function AdminShell({ account }: { account: Account }) {
 
   useLayoutEffect(() => { main.current?.scrollTo(0, 0) }, [location.pathname, scrollKey, location.hash])
   useEffect(() => {
-    setSearch(locationSearch)
-    setSearchScope(locationScope)
-  }, [locationSearch, locationScope])
-  useEffect(() => {
-    function focusSearch(event: globalThis.KeyboardEvent) {
-      if (event.defaultPrevented || event.isComposing || event.altKey ||
-        !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k' || !searchInput.current?.getClientRects().length) return
+    function toggleSidebar(event: globalThis.KeyboardEvent) {
+      if (event.defaultPrevented || event.isComposing || event.altKey || event.repeat ||
+        !(event.metaKey || event.ctrlKey) || event.key !== '\\' || !collapseButton.current?.getClientRects().length) return
       if (document.querySelector('[data-slot="dialog-content"][data-state="open"], dialog:modal')) return
       event.preventDefault()
-      searchInput.current.focus({ preventScroll: true })
-      searchInput.current.select()
+      if (document.activeElement?.closest('.sv-admin-brand')) collapseButton.current.focus({ preventScroll: true })
+      setSidebarCollapsed(value => !value)
     }
-    document.addEventListener('keydown', focusSearch)
-    return () => document.removeEventListener('keydown', focusSearch)
+    document.addEventListener('keydown', toggleSidebar)
+    return () => document.removeEventListener('keydown', toggleSidebar)
   }, [])
   useEffect(() => {
     if (lastAccount.current !== account.username) clearPackageUploads()
@@ -273,10 +302,9 @@ export function AdminShell({ account }: { account: Account }) {
     }))
   }, 30_000, !sessionChecksSuspended && section.path === '/library/downloads' ? account.username + ':' + location.pathname : undefined)
 
-  function submitSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  function submitSearch(search: string, scope: SearchScope) {
     const params = new URLSearchParams(filters ?? undefined)
-    const byPath = searchScope === 'path'
+    const byPath = scope === 'path'
     params.delete('page')
     params.delete('search')
     params.delete('q')
@@ -307,23 +335,28 @@ export function AdminShell({ account }: { account: Account }) {
   const outlet = <Suspense fallback={<p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 motion-safe:animate-spin" aria-hidden="true" />正在加载…</p>}>
     <Outlet context={{ account, setReviewCount, suspendSessionChecks } satisfies AdminSession} />
   </Suspense>
-  return <div className="sv-admin-shell">
+  const CollapseIcon = sidebarCollapsed ? PanelLeftOpen : PanelLeftClose
+  const collapseLabel = sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'
+  return <div className="sv-admin-shell" data-sidebar-collapsed={sidebarCollapsed || undefined}>
     <AdminPlayerProvider key={account.username}>
       <a className="sr-only z-50 rounded-md bg-card p-3 focus:not-sr-only focus:fixed focus:top-3 focus:left-3" href="#main-content"
         onClick={event => { event.preventDefault(); main.current?.focus() }}>跳转到主要内容</a>
-      <aside className="sv-admin-side">
+      <aside className="sv-admin-side" data-collapsed={sidebarCollapsed || undefined}>
         <div className="sv-admin-brand-row">
           <Link to={overviewEntry.path} className="sv-admin-brand" aria-label="SingVerse 家庭音乐中心首页">
-            <img src="/assets/brand/logo-mark.svg" width="32" height="32" alt="" /><span>SingVerse<span className="text-primary">.</span></span>
+            <img src="/assets/brand/logo-mark.svg" width="26" height="26" alt="" /><span>SingVerse<span className="text-primary">.</span></span>
           </Link>
           <span className="sv-admin-online" aria-label="NAS 已连接"><i aria-hidden="true" />NAS</span>
+          <button ref={collapseButton} className="sv-admin-collapse" type="button" aria-label={collapseLabel} title={collapseLabel}
+            aria-keyshortcuts={'Meta+\\ Control+\\'} aria-expanded={!sidebarCollapsed} aria-controls="sv-admin-sidebar-navigation"
+            onClick={() => setSidebarCollapsed(value => !value)}><CollapseIcon aria-hidden="true" /></button>
         </div>
-        <nav className="sv-admin-nav" aria-label="主导航"><NavigationLinks active={active} count={taskCount} /></nav>
+        <SidebarNavigation active={active} count={taskCount} collapsed={sidebarCollapsed} />
         <div className="sv-admin-sidebar-footer">
           <CacheShortcut cache={cache} />
           <div className="sv-admin-tools">
-            <button className="sv-admin-tool" type="button" aria-expanded={assistantOpen} onClick={() => setAssistantOpen(true)}><Sparkles aria-hidden="true" />助手</button>
-            <Link className="sv-admin-tool" to={settingsPath} aria-current={active === settingsPath ? 'page' : undefined}><Settings aria-hidden="true" />设置</Link>
+            <button className="sv-admin-tool" type="button" aria-expanded={assistantOpen} title="助手" onClick={() => setAssistantOpen(true)}><Sparkles aria-hidden="true" /><span>助手</span></button>
+            <Link className="sv-admin-tool" to={settingsPath} title="设置" aria-current={active === settingsPath ? 'page' : undefined}><Settings aria-hidden="true" /><span>设置</span></Link>
             <ThemeToggle />
             <AccountMenu account={account} disabled={signingOut} onLogout={() => void logout()} />
           </div>
@@ -332,17 +365,11 @@ export function AdminShell({ account }: { account: Account }) {
       <div className="sv-admin-workspace">
         <header className="sv-admin-topbar" data-scrolled={mainScrolled || undefined}>
           <MobileNavigation active={active} count={taskCount} onAssistant={() => setAssistantOpen(true)} signingOut={signingOut} onLogout={() => void logout()} />
-          <h1 title={section.label}>{section.label}</h1>
-          <form role="search" aria-label="曲库快捷搜索" className="sv-admin-search-form" onSubmit={submitSearch}>
-            <select aria-label="搜索范围" data-variant="borderless" value={searchScope} onChange={event => setSearchScope(event.currentTarget.value === 'path' ? 'path' : 'identity')}>
-              <option value="identity">曲库</option><option value="path">路径</option>
-            </select>
-            <input ref={searchInput} type="search" aria-keyshortcuts="Meta+K Control+K" maxLength={200} value={search} onChange={event => setSearch(event.currentTarget.value)}
-              aria-label={searchScope === 'path' ? '搜索文件路径' : '搜索歌曲或歌手'} placeholder={searchScope === 'path' ? '文件名或路径' : '搜索歌曲或歌手'} />
-            <button type="submit" aria-label="搜索"><Search aria-hidden="true" /></button>
-            <kbd aria-hidden="true">{shortcutHint}</kbd>
-          </form>
-          <a className="sv-admin-party-link" href="/party/" target="_blank" rel="noopener">亲友点歌<ArrowUpRight aria-hidden="true" /></a>
+          <h1 className="sr-only">{section.label}</h1>
+          <GlobalSearch account={account.username} locationSearch={locationSearch} locationScope={locationScope} onSearch={submitSearch} />
+          <a className="sv-admin-party-link" href="/party/" target="_blank" rel="noopener" aria-label="亲友点歌">
+            <span>亲友点歌</span><ArrowUpRight className="sv-admin-party-arrow" aria-hidden="true" /><Mic className="sv-admin-party-mic" aria-hidden="true" />
+          </a>
         </header>
         <main id="main-content" ref={main} tabIndex={-1} className="sv-admin-main" onScroll={event => setMainScrolled(event.currentTarget.scrollTop > 0)}>
           {error && <Alert variant="destructive" className="mb-4"><AlertDescription>{error}</AlertDescription></Alert>}

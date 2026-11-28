@@ -38,7 +38,7 @@ export function TrackPicker({ capabilities, tracks, selected, selectionTracks, d
         <label className="flex min-h-8 items-center gap-1.5 text-xs sm:text-sm"><input ref={checkbox} type="checkbox" className="size-4 accent-primary" checked={all} disabled={disabled || !available.length} onChange={event => toggle(available, event.target.checked)} />{selectionTracks ? '选择当前显示歌曲' : '选择已读取歌曲'}</label>
         <span className="text-xs text-muted-foreground" aria-live="polite">已选 {selectedTracks.length} 首{hidden > 0 && `（${hidden} 首在筛选结果外）`}</span>
       </div>
-      <Button type="button" size="sm" className="ml-auto h-8 [@media(pointer:coarse)]:h-8" disabled={disabled || !selectedTracks.length} onClick={event => onDownload(selectedTracks, event.currentTarget)}>下载已选 ({selectedTracks.length})</Button>
+      <Button type="button" size="sm" className="ml-auto h-8 [@media(pointer:coarse)]:h-11" disabled={disabled || !selectedTracks.length} onClick={event => onDownload(selectedTracks, event.currentTarget)}>下载已选 ({selectedTracks.length})</Button>
     </div>}>
     <div className={`hidden gap-2 border-b border-border bg-muted/70 px-3 py-1.5 text-xs font-medium text-muted-foreground lg:grid lg:gap-3 ${columns}`} aria-hidden="true">
       <span /><span>歌曲 / 歌手</span><span>专辑</span><span>时长</span><span>平台</span><span className="text-right">操作</span>

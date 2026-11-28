@@ -3,6 +3,15 @@
 .sv-living-status span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sv-living-status i { width: 7px; height: 7px; flex: none; border-radius: 50%; background: #34d399; }
 .sv-living-status button { text-decoration: underline; }
+.sv-living-status-detail { display: flex; min-width: 0; align-items: center; gap: 6px; }
+.sv-living-status-detail > div { display: grid; min-width: 0; gap: 2px; }
+.sv-living-status-detail strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 650; }
+.sv-living-status-detail small { color: var(--muted-foreground); font-size: 12px; }
+.sv-living-status-detail i { display: inline-block; width: 7px; height: 7px; margin-inline-end: 6px; border-radius: 50%; background: var(--muted-foreground); vertical-align: 1px; }
+.sv-living-status-detail[data-tone="success"] i { background: var(--success); }
+.sv-living-status-detail[data-tone="warning"] i { background: var(--warning); }
+.sv-living-status-detail button { flex: none; padding: 5px; border-radius: 5px; color: var(--primary); font-size: 12px; }
+.sv-living-status-detail button:hover { background: var(--secondary); }
 .sv-metric-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .sv-metric-strip > :is(a, div) {
   display: grid; align-content: start; gap: 3px; min-width: 0; padding: 12px 13px; border-radius: 14px;

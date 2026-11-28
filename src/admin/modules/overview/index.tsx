@@ -1,10 +1,13 @@
-import { ArrowRight, ArrowUpRight, Clock3, Cpu, Disc3, Download, Heart, LibraryBig, ListChecks, Mic, Play, Plus, Sparkles, Video } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, Clock3, Cpu, Disc3, Download, Heart, LibraryBig, ListChecks, Mic, Monitor, Play, Plus, QrCode, Sparkles } from 'lucide-react'
+import { QRCodeCanvas } from '@rc-component/qrcode'
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { AdminPage, StatusDot } from '@/components/admin'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Progress } from '@/components/ui/progress'
 import { SongCover } from '@/components/song-cover'
+import { reachableOrigin } from '@/downloads/api'
 import { useAdminAccount } from '../../admin-shell'
 import { reviewInboxPath } from '../../navigation'
 import { toPlayerSong, useAdminPlayer } from '../../player/admin-player'
@@ -65,6 +68,32 @@ function TaskPreview({ taskRead, snapshot }: { taskRead: Resource<TaskPage> & { 
   </Section>
 }
 
+function PartyQr() {
+  const origin = window.location.origin
+  const url = new URL('/party/', origin).href
+  return <Dialog>
+    <DialogTrigger asChild>
+      <Button type="button" variant="outline" size="icon" className="sv-overview-qr-button" aria-label="手机扫码点歌" title="手机扫码点歌">
+        <QrCode aria-hidden="true" />
+      </Button>
+    </DialogTrigger>
+    <DialogContent className="sv-admin-compact-dialog max-w-[390px]" header={<DialogHeader>
+      <DialogTitle>手机扫码点歌</DialogTitle>
+      <DialogDescription>扫码打开亲友点歌页。亲友首次加入场次时，请扫描电视上显示的邀请二维码。</DialogDescription>
+    </DialogHeader>}>
+      <figure className="grid justify-items-center gap-3 text-center">
+        <QRCodeCanvas value={url} size={192} level="M" marginSize={4} role="img" aria-label="亲友点歌页二维码" className="rounded-lg border border-border" />
+        <figcaption className="min-w-0 wrap-anywhere text-sm text-primary">
+          <a href={url} target="_blank" rel="noopener" className="rounded-sm underline-offset-4 hover:underline">{url}</a>
+        </figcaption>
+      </figure>
+      {!reachableOrigin(origin) && <p className="text-center text-sm text-muted-foreground">
+        当前使用本机地址。请通过手机可访问的 NAS 地址打开管理端后扫码。
+      </p>}
+    </DialogContent>
+  </Dialog>
+}
+
 export function OverviewView() {
   const account = useAdminAccount()
   const { play } = useAdminPlayer()
@@ -82,8 +111,8 @@ export function OverviewView() {
   const recent = recentSongs?.slice(0, 3)
   const failedSource = sources?.failedTotal === 1 ? sources.failed[0] : undefined
   const todos = [
-    account.defaultPassword && { label: '仍在使用默认密码', to: '/system/parameters', urgent: true },
-    !!sources?.failedTotal && { label: fmt(sources.failedTotal) + ' 个来源扫描失败', to: failedSource ? '/library/media?' + new URLSearchParams({ source: failedSource.id }) : '/library/media', urgent: true },
+    account.defaultPassword && { label: '仍在使用默认密码', to: '/system/parameters', tone: 'danger' },
+    !!sources?.failedTotal && { label: fmt(sources.failedTotal) + ' 个来源扫描失败', to: failedSource ? '/library/media?' + new URLSearchParams({ source: failedSource.id }) : '/library/media', tone: 'warning' },
     !!library?.reviewSongs && { label: fmt(library.reviewSongs) + ' 首文件名待复核', to: '/library/songs?status=REVIEW' },
     !!review?.metadataBatch?.review && { label: fmt(review.metadataBatch.review) + ' 首资料待核对', to: '/library/songs/metadata?' + new URLSearchParams({ batch: review.metadataBatch.id, status: 'REVIEW' }) },
     !!review?.classification.reviewItems && { label: fmt(review.classification.reviewItems) + ' 条分类待确认', to: '/library/classification?' + new URLSearchParams({ task: review.classification.latestTaskId }) },
@@ -112,10 +141,10 @@ export function OverviewView() {
               const video = !isAudioSong(current)
               const title = songTitle(song)
               return <article key={song.id} className="sv-overview-recent-card">
-                <button className="sv-overview-cover" data-audio={!video || undefined} type="button" aria-label={'播放 ' + title} onClick={() => play(current)}>
+                <button className="sv-overview-cover" data-audio={!video || undefined} type="button" aria-label={'立即点唱 ' + title} onClick={() => play(current)}>
                   <SongCover songId={song.id} title={title} metadata={song.metadata} ambient={!video} className={video ? 'size-full rounded-none' : 'h-full w-auto aspect-square rounded-none'} />
                   {(current.specs || video) && <span className={'sv-media-spec ' + (video ? 'is-video' : '')}>{current.specs || 'MV'}</span>}
-                  <span className="sv-overview-play"><Play size={16} fill="currentColor" aria-hidden="true" /></span>
+                  <span className="sv-overview-play"><Play fill="currentColor" aria-hidden="true" />立即点唱</span>
                 </button>
                 <div className="sv-overview-caption">
                   <Link to={detailLink(song.id)} onClick={event => setOpener(event.currentTarget)} className="truncate rounded-sm text-sm font-semibold hover:text-primary" title={title}>{title}</Link>
@@ -128,16 +157,17 @@ export function OverviewView() {
       </Section>
       <Section title="客厅大屏与亲友点歌">
         <div className="sv-overview-living">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="sv-overview-living-icon"><Video size={20} aria-hidden="true" /></div>
-            <LivingTelevisionStatus />
+          <div className="sv-overview-living-status">
+            <div className="sv-overview-living-icon"><Monitor size={20} aria-hidden="true" /></div>
+            <LivingTelevisionStatus detailed />
+            <PartyQr />
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button asChild size="sm" className="gap-1.5 px-2.5 text-xs">
-              <a href="/party/" target="_blank" rel="noopener"><Mic className="size-3.5" aria-hidden="true" />打开亲友点歌<ArrowUpRight className="size-3.5" aria-hidden="true" /></a>
+          <div className="sv-overview-living-actions">
+            <Button asChild size="sm">
+              <a href="/party/" target="_blank" rel="noopener"><Mic aria-hidden="true" />打开亲友点歌<ArrowUpRight aria-hidden="true" /></a>
             </Button>
-            <Button asChild size="sm" variant="outline" className="gap-1.5 border-border bg-card/85 px-2.5 text-xs text-foreground hover:bg-card">
-              <Link to="/library/playback-history">客厅状态<ArrowRight className="size-3.5" aria-hidden="true" /></Link>
+            <Button asChild size="sm" variant="outline">
+              <Link to="/library/playback-history">客厅状态<ArrowRight aria-hidden="true" /></Link>
             </Button>
           </div>
         </div>
@@ -154,14 +184,20 @@ export function OverviewView() {
     </div>
     {data && (!library || !sources || !readiness || !review || !playback) && <Retry text="部分概览数据暂时无法读取" retry={overview.retry} />}
     {!!todos.length && <nav className="sv-overview-todos" aria-label="待处理事项">
-      {todos.map(todo => <Link key={todo.to} data-urgent={'urgent' in todo || undefined} to={todo.to}><i aria-hidden="true" />{todo.label}<ArrowRight aria-hidden="true" /></Link>)}
+      {todos.map(todo => <Link key={todo.to} data-tone={todo.tone} to={todo.to}><i aria-hidden="true" />{todo.label}<ArrowRight aria-hidden="true" /></Link>)}
     </nav>}
+    <nav className="sv-overview-shortcuts" aria-label="曲库快捷操作">
+      <Link to="/library/media?add=LOCAL"><Plus aria-hidden="true" />添加来源</Link>
+      <Link to="/library/downloads"><Download aria-hidden="true" />在线搜歌</Link>
+      <Link to="/library/playlists?create=1"><LibraryBig aria-hidden="true" />创建歌单</Link>
+      <Link to={reviewInboxPath}><ListChecks aria-hidden="true" />整理曲库</Link>
+    </nav>
     <div className="sv-overview-bottom">
       <Section title="家庭常唱排行" to="/library/playback-history">
         {popular.error && <Retry text={popular.error} retry={popular.retry} />}
         {byId.error && <p role="alert" className="text-sm text-destructive">{byId.error}</p>}
         {!popular.data && !popular.error && <p className="text-sm text-muted-foreground" role="status">正在读取热唱排行…</p>}
-        {popular.data?.length === 0 && <p className="text-sm text-muted-foreground">近 30 天暂无点唱</p>}
+        {popular.data?.length === 0 && <p className="sv-overview-rank-empty">近 30 天暂无点唱记录</p>}
         {!!popularItems.length && <ol className="sv-overview-ranking">{popularItems.map((song, index) => <li className="sv-overview-line" key={song.songId}>
           <span className="sv-overview-rank">{index + 1}</span><SongCover songId={song.songId} title={song.title} className="size-9 rounded-[9px]" />
           <Link className="min-w-0 grow hover:text-primary" to={detailLink(song.songId)} onClick={event => setOpener(event.currentTarget)}>
@@ -171,12 +207,6 @@ export function OverviewView() {
           <Button type="button" size="icon" variant="ghost" aria-label={'播放 ' + song.title} disabled={byId.loadingId === song.songId}
             onClick={() => void byId.playById(song.songId)}><Play aria-hidden="true" /></Button>
         </li>)}</ol>}
-        <nav className="sv-overview-shortcuts" aria-label="曲库快捷操作">
-          <Link to="/library/media?add=LOCAL"><Plus aria-hidden="true" />添加来源</Link>
-          <Link to="/library/downloads"><Download aria-hidden="true" />在线搜歌</Link>
-          <Link to="/library/playlists?create=1"><LibraryBig aria-hidden="true" />创建歌单</Link>
-          <Link to={reviewInboxPath}><ListChecks aria-hidden="true" />整理曲库</Link>
-        </nav>
       </Section>
       <div className="sv-overview-side">
         <Section title="共享歌单与红心" to="/library/playlists">

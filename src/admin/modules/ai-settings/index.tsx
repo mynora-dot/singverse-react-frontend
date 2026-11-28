@@ -275,7 +275,11 @@ export function AiSettingsView() {
               <option value="">尚未选择</option>{enabledSearches.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}
             </select>
           </label>}
-          {!services.length && <DataPanel empty={kind === 'MODEL' ? '暂无模型服务' : '暂无搜索服务'} />}
+          {!services.length && <DataPanel empty={<>
+            {kind === 'MODEL' ? <Sparkles className="size-7 text-primary" aria-hidden="true" /> : <Search className="size-7 text-primary" aria-hidden="true" />}
+            <h2 className="font-semibold text-foreground">{kind === 'MODEL' ? '连接你的模型服务' : '连接搜索服务'}</h2>
+            <p>{kind === 'MODEL' ? '添加兼容的模型服务后，即可用于歌曲分类与 AI 助手。' : '启用搜索服务后，AI 助手可以查询最新资料。'}</p>
+          </>} />}
           <div className="grid min-w-0 gap-3 md:grid-cols-2">
             {services.map(service => <Card key={service.id} className="min-w-0 gap-2.5 rounded-[0.625rem] py-3 shadow-none">
               <CardHeader className="flex flex-wrap items-start justify-between px-3 sm:px-4">

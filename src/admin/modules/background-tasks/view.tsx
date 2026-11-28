@@ -321,10 +321,11 @@ export function BackgroundTasksView({ id }: { id?: string } = {}) {
           </DataToolbar>
           <DataPanel aria-busy={loading} loading={loading && !list && !localUploads.length} loadingLabel="正在读取后台任务…"
             empty={!loading && !error && !list?.items.length && !localUploads.length && <>
-              <p>{usingFilters ? '没有符合筛选条件的任务' : filter.view === 'ACTIVE' ? '当前没有未完成的任务' : '暂无任务历史'}</p>
+              <p>{usingFilters ? '没有符合筛选条件的任务' : filter.view === 'ACTIVE' ? '所有任务都已完成' : '暂无任务历史'}</p>
+              {!usingFilters && filter.view === 'ACTIVE' && <p className="text-xs">下载、扫描和整理任务运行时会显示在这里。</p>}
               {usingFilters && <Button type="button" variant="outline" onClick={clearFilters}>清除筛选</Button>}
             </>}
-            pagination={listTotal !== undefined && <div className="flex flex-wrap items-center justify-between gap-2 text-muted-foreground">
+            pagination={listTotal !== undefined && (listTotal > 0 || !!localUploads.length) && <div className="flex flex-wrap items-center justify-between gap-2 text-muted-foreground">
               <span>共 {listTotal.toLocaleString()} 个批次</span><TaskPagination page={filter.page} total={listTotal} onChange={page => change({ page: page ? String(page) : undefined })} />
             </div>}>
             {!!localUploads.length && <LocalUploads items={localUploads} />}
@@ -334,7 +335,7 @@ export function BackgroundTasksView({ id }: { id?: string } = {}) {
       ) : detail ? (
         <TaskDetailView detail={detail} filters={{ status: itemStatus, type: itemType, page: currentPage, canPage: canPageEntries, onChange: change }} toChild={childPath} refresh={refresh} loading={loading} entriesCurrent={matchesQuery} />
       ) : loading && <p className="py-8 text-center text-sm text-muted-foreground" role="status">正在读取任务详情…</p>}
-      {observed && <p className="text-xs text-muted-foreground">最近读取：{date(observed)}{error && ' · 读取失败，等待重试'}</p>}
+      {observed && (priorRows || error) && <p className="text-xs text-muted-foreground">最近读取：{date(observed)}{error && ' · 读取失败，等待重试'}</p>}
     </AdminPage>
   )
 }

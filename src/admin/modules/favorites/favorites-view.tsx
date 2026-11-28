@@ -221,7 +221,7 @@ export function FavoritesView({ embedded = false, onCount }: { embedded?: boolea
     <AdminPage aria-label="收藏管理" className="gap-3 sm:gap-3">
       <header className="sv-inline-tools">
         <h2 className="font-semibold">{embedded ? '家庭红心收藏明细' : '家庭红心收藏'}</h2>
-        <Button type="button" size="sm" onClick={event => openAdd(event.currentTarget)} disabled={busy}><Plus aria-hidden="true" />添加歌曲</Button>
+        <Button type="button" variant={embedded ? 'outline' : 'default'} size="sm" onClick={event => openAdd(event.currentTarget)} disabled={busy}><Plus aria-hidden="true" />添加歌曲</Button>
       </header>
       {byId.error && <Alert variant="destructive"><AlertTitle>{byId.error}</AlertTitle></Alert>}
       {readError && (
@@ -270,7 +270,7 @@ export function FavoritesView({ embedded = false, onCount }: { embedded?: boolea
               ? <Button variant="outline" onClick={() => { setQuery(''); changeFilter({ q: '', availability: 'ALL' }) }}>查看全部收藏</Button>
               : <Button variant="outline" onClick={event => openAdd(event.currentTarget)}><Plus aria-hidden="true" />添加第一首歌</Button>)}
           </>}
-          pagination={<div className="flex flex-wrap items-center justify-between gap-2 text-muted-foreground">
+          pagination={(!!items.length || loading) && <div className="flex flex-wrap items-center justify-between gap-2 text-muted-foreground">
             <span>{loading ? '正在刷新…' : lastRead ? `最近读取 ${lastRead}` : '等待服务器响应'}</span>
             <Pagination label="收藏分页" page={filter.page} total={page?.totalElements ?? 0} disabled={busy || loading} onChange={page => changeFilter({ page })} />
           </div>}>

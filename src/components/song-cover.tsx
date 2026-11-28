@@ -15,9 +15,11 @@ interface SongCoverProps {
   trimLetterbox?: boolean
 }
 
-function squareVideoCrop(image: HTMLImageElement): CSSProperties | undefined {
+function letterboxCrop(image: HTMLImageElement): CSSProperties | undefined {
   const { naturalWidth, naturalHeight } = image
   if (!naturalWidth || !naturalHeight) return
+  const frame = image.parentElement
+  const aspect = frame?.clientWidth && frame.clientHeight ? frame.clientWidth / frame.clientHeight : 1
   const width = 48
   const height = 96
   const canvas = document.createElement('canvas')
@@ -45,16 +47,16 @@ function squareVideoCrop(image: HTMLImageElement): CSSProperties | undefined {
   // Reframe only opaque, nearly symmetric bars on both sides of the image.
   if (!top || !bottom || top === limit || bottom === limit || Math.abs(top - bottom) > 4) return
 
-  const scale = Math.max(1 / naturalWidth, height / (naturalHeight * (height - top - bottom)))
+  const scale = Math.max(aspect / naturalWidth, height / (naturalHeight * (height - top - bottom)))
+  const drawnWidth = naturalWidth * scale / aspect
   const drawnHeight = naturalHeight * scale
   return {
     position: 'absolute',
     maxWidth: 'none',
-    width: `${naturalWidth * scale * 100}%`,
+    width: `${drawnWidth * 100}%`,
     height: `${drawnHeight * 100}%`,
     top: `${(1 - drawnHeight + (bottom - top) * drawnHeight / height) * 50}%`,
-    left: '50%',
-    translate: '-50% 0',
+    left: `${(1 - drawnWidth) * 50}%`,
   }
 }
 
@@ -80,7 +82,7 @@ export function SongCover({ songId, title = '未命名歌曲', fallbackOnly = fa
         {showImage
           ? <img key={url + (trimLetterbox ? ':square-video' : '')} src={url} alt={`${title}的封面`} loading="lazy" decoding="async" width="48" height="48"
             className="size-full object-cover" style={trimLetterbox && crop?.url === url ? crop.style : undefined} onError={() => setFailed(url)}
-            onLoad={trimLetterbox ? event => setCrop({ url, style: squareVideoCrop(event.currentTarget) }) : undefined} />
+            onLoad={trimLetterbox ? event => setCrop({ url, style: letterboxCrop(event.currentTarget) }) : undefined} />
           : <span role="img" aria-label="暂无歌曲封面" className="grid size-full place-items-center overflow-hidden">
               <span className="grid aspect-square w-5/6 translate-x-[12%] translate-y-[8%] place-items-center rounded-full bg-[repeating-radial-gradient(circle_at_center,var(--border)_0px,var(--border)_1px,transparent_1px,transparent_4px)]">
                 <span className="grid aspect-square w-2/5 place-items-center rounded-full border border-border bg-muted text-xs font-medium text-muted-foreground">{Array.from(title)[0] || '♪'}</span>

@@ -45,13 +45,13 @@ export function SearchToolbar({
             className={cn('w-full min-w-0 rounded-sm px-0 py-0 text-base !outline-none focus-visible:outline-none placeholder:text-xs sm:text-sm sm:placeholder:text-sm [&::-webkit-search-cancel-button]:hidden', compact || inline ? 'min-h-8' : 'min-h-9')}
             onChange={event => onChange(event.target.value)} />
         </label>
-        {clearVisible && <Button type="button" variant="ghost" size="icon" className={cn('shrink-0 text-muted-foreground', compact && 'size-8 [@media(pointer:coarse)]:size-9')} disabled={disabled}
+        {clearVisible && <Button type="button" variant="ghost" size="icon" className={cn('shrink-0 text-muted-foreground', compact && 'size-8 [@media(pointer:coarse)]:size-11')} disabled={disabled}
           aria-label={clearLabel} title={clearLabel} onClick={() => {
             input.current?.focus({ preventScroll: true })
             if (onClear) onClear()
             else onChange('')
           }}><X aria-hidden="true" /></Button>}
-        {!inline && submitLabel && <Button type="submit" size={compact ? 'sm' : 'default'} className={cn('px-2 sm:px-4', compact && 'h-8 [@media(pointer:coarse)]:h-9')} disabled={disabled || submitDisabled}>{submitLabel}</Button>}
+        {!inline && submitLabel && <Button type="submit" variant="ghost" size={compact ? 'sm' : 'default'} className={cn('px-2 text-muted-foreground hover:text-primary sm:px-4', compact && 'h-8 [@media(pointer:coarse)]:h-11')} disabled={disabled || submitDisabled}>{submitLabel}</Button>}
       </form>
       {filters}
     </div>
