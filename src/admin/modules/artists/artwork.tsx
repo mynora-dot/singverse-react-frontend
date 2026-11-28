@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import { StatusDot, StatusStrip } from '@/components/admin'
 import { ArrowUpRight } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
@@ -115,7 +114,6 @@ export function ArtworkDialog({ open, selectedIds, single, filter, total, onClos
 }
 
 interface ArtworkProgressProps {
-  actions?: ReactNode
   batchId?: string
   refresh: number
   onChanged: () => void
@@ -126,7 +124,7 @@ export function ArtworkProgress(props: ArtworkProgressProps) {
   return <ArtworkProgressPanel key={props.batchId} {...props} />
 }
 
-function ArtworkProgressPanel({ batchId, refresh, onChanged, onArtist, actions }: ArtworkProgressProps) {
+function ArtworkProgressPanel({ batchId, refresh, onChanged, onArtist }: ArtworkProgressProps) {
   const [record, setRecord] = useState<ArtworkBatch | null>(null)
   const [expanded, setExpanded] = useState(!!batchId)
   const [page, setPage] = useState(1)
@@ -164,19 +162,14 @@ function ArtworkProgressPanel({ batchId, refresh, onChanged, onArtist, actions }
     return () => { request.abort(); clearTimeout(timer) }
   }, [attempt, batchId, page, refresh])
 
-  if (!error && !record) return actions ? <div className="flex flex-wrap justify-end gap-2">{actions}</div> : null
+  if (!error && !record) return null
   const percent = record?.total ? Math.floor(record.completed / record.total * 100) : 0
   return <section className="grid min-w-0 gap-2" aria-label="封面获取进度">
-    <StatusStrip actions={<>
-      {record && <Button variant="ghost" size="sm" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? '收起结果' : '查看结果'}</Button>}
-      {actions}
-    </>}>
-      {record && <>
-        <StatusDot tone={record.status === 'RUNNING' ? 'neutral' : 'success'}>{record.status === 'RUNNING' ? '正在获取封面' : '最近抓图批次'}</StatusDot>
-        <span>{artworkPlatforms[record.provider]} · {record.completed} / {record.total} 位</span>
-        <small className="text-muted-foreground">{record.counts.APPLIED || 0} 已获取 · {record.counts.REVIEW || 0} 待确认 · {record.counts.FAILED || 0} 失败</small>
-      </>}
-    </StatusStrip>
+    {record && <StatusStrip actions={<Button variant="ghost" size="sm" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? '收起结果' : '查看结果'}</Button>}>
+      <StatusDot tone={record.status === 'RUNNING' ? 'neutral' : 'success'}>{record.status === 'RUNNING' ? '正在获取封面' : '最近抓图批次'}</StatusDot>
+      <span>{artworkPlatforms[record.provider]} · {record.completed} / {record.total} 位</span>
+      <small className="text-muted-foreground">{record.counts.APPLIED || 0} 已获取 · {record.counts.REVIEW || 0} 待确认 · {record.counts.FAILED || 0} 失败</small>
+    </StatusStrip>}
     {record && <>
       {record.status === 'RUNNING' && <Progress className="w-full" value={record.completed} max={record.total || 1} aria-label={`封面获取进度 ${percent}%`} />}
       {expanded && <div className="grid gap-2">

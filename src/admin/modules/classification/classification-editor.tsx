@@ -205,10 +205,10 @@ export function ClassificationEditor({ songIds, onClose, onChanged }: Classifica
             </Button>
           </article>
         ))}
-        <div className="flex gap-2 py-2">
+        {(historyPage > 0 || history.length >= 20) && <div className="flex gap-2 py-2">
           <Button variant="outline" size="sm" disabled={busy || historyPage === 0} onClick={() => setHistoryPage(value => value - 1)}>上一页</Button>
           <Button variant="outline" size="sm" disabled={busy || history.length < 20} onClick={() => setHistoryPage(value => value + 1)}>下一页</Button>
-        </div>
+        </div>}
       </details>}
     </Modal>
     {confirm && <Confirm value={confirm} onClose={() => setConfirm(null)} />}

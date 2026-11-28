@@ -1,25 +1,37 @@
-import { CircleCheck, Clock, TriangleAlert } from 'lucide-react'
+import { CircleCheck, Info } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { songLanguageNames, songVersionNames } from '@/admin/songs-api'
 import type { RulePreview } from './types'
 
 const statuses = { DISABLED: '已停用', NO_MATCH: '未匹配', PARTIAL: '部分捕获', AMBIGUOUS: '存在歧义', MATCHED: '完整匹配' }
+const versionLabels: Record<string, string> = { ...songVersionNames, INSTRUMENTAL: '纯音乐', DUET: '对唱', KARAOKE: '卡拉 OK' }
 
-export function PreviewSummary({ value, stale, children }: { value?: RulePreview; stale: boolean; children?: ReactNode }) {
-  const selected = value?.selectedRule
-  const index = value?.attempts.findIndex(attempt => attempt.id === selected?.id) ?? -1
-  const StatusIcon = stale ? Clock : selected ? CircleCheck : TriangleAlert
-  return <div className="grid min-w-0 grid-cols-2 items-center gap-3 rounded-lg bg-muted p-4 md:grid-cols-3" aria-live="polite">
-    <div className="col-span-2 grid gap-2 md:col-span-1">
-      <p className="flex items-center gap-2 text-sm font-medium">{value && <StatusIcon className="size-4 shrink-0" aria-hidden="true" />}
-        {!value ? '尚未试解析' : stale ? '结果已过期，请重新试解析' : selected ? '已提取歌名和歌手' : '未提取到完整的歌名和歌手'}</p>
-      {selected && <p className="text-xs text-muted-foreground wrap-anywhere">{stale ? '上次命中' : '命中'}{index >= 0 ? `第 ${index + 1} 项` : '格式'}：{selected.name}</p>}
-      {stale && value && <p className="text-xs text-muted-foreground wrap-anywhere">上次文件名：{value.result.originalFilename}</p>}
+export function PreviewSummary({ value, emptyFormats, children }: { value?: RulePreview; emptyFormats?: string; children?: ReactNode }) {
+  const result = value?.result
+  const message = emptyFormats || (value && !value.selectedRule ? '当前格式未能完整提取歌名和歌手' : '')
+  const tags = result ? [
+    result.language !== 'UNKNOWN' && songLanguageNames[result.language],
+    result.versionType !== 'UNKNOWN' && versionLabels[result.versionType],
+    result.songCode,
+    ...result.qualityTags,
+  ].filter(Boolean) : []
+  return <div className="sv-profile-preview" data-matched={(!message && !!value?.selectedRule) || undefined} data-empty={!!emptyFormats || undefined}>
+    <div className="sv-profile-result" role="status">
+      {message ? <>
+        <span className="sv-profile-result-icon"><Info className="size-5" aria-hidden="true" /></span>
+        <p className="text-sm">{message}</p>
+      </> : value?.selectedRule && result ? <>
+        <span className="sv-profile-result-icon" title="识别成功">
+          <CircleCheck className="size-5" aria-hidden="true" /><span className="sr-only">识别成功</span>
+        </span>
+        <dl className="sv-profile-output">
+          <div><dt>歌手</dt><dd data-testid="parsed-artists">{result.artists.join('、')}</dd></div>
+          <div><dt>歌名</dt><dd data-testid="parsed-title">{result.title}</dd></div>
+          {!!tags.length && <div><dt>附加信息</dt><dd>{tags.join(' · ')}</dd></div>}
+        </dl>
+      </> : <p className="sv-profile-preview-wait">正在识别文件名…</p>}
     </div>
-    <div className="grid gap-1"><span className="text-xs text-muted-foreground">{stale ? '上次歌名' : '歌名'}</span>
-      <strong data-testid="parsed-title" className="text-lg wrap-anywhere">{value?.result.title || (value ? '未确定' : '—')}</strong></div>
-    <div className="grid gap-1"><span className="text-xs text-muted-foreground">{stale ? '上次歌手' : '歌手'}</span>
-      <strong data-testid="parsed-artists" className="text-lg wrap-anywhere">{value?.result.artists.join('、') || (value ? '未确定' : '—')}</strong></div>
-    {children && <div className="col-span-full flex flex-wrap gap-2">{children}</div>}
+    {children && <div className="sv-profile-preview-actions">{children}</div>}
   </div>
 }
 

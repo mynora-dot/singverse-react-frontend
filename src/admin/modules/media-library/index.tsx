@@ -5,7 +5,6 @@ import { ActionsMenu } from '@/components/actions-menu'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { AdminPage, DataPanel } from '@/components/admin'
-import { PageActions } from '@/components/ui/page-header'
 import './source-library.css'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useVisiblePolling } from '../../use-visible-polling'
@@ -336,21 +335,26 @@ export function MediaLibraryView() {
   }
 
   return <AdminPage>
-    <PageActions title="歌曲来源" context={sources.length > 1 && <span className="text-sm text-muted-foreground" aria-label={`已读取 ${sources.length} 个歌曲来源${more ? '，可继续读取' : ''}`}>{sources.length} 个来源</span>}>
-      <Button type="button" size="sm" onClick={() => open({ type: 'LOCAL' })}><Plus aria-hidden="true" />添加媒体库来源</Button>
-      <ActionsMenu label="歌曲来源的更多操作" triggerClassName="size-9">
-        <Button variant="ghost" className="justify-start" disabled={loading} onClick={() => { void load(); refreshProfiles() }}><RefreshCw aria-hidden="true" />刷新</Button>
-        <Button variant="ghost" className="justify-start" onClick={() => open({ type: 'WEBDAV', forImport: true })}><Upload aria-hidden="true" />导入资料包</Button>
-        <Button asChild variant="ghost" className="justify-start"><Link to={recognition}><WandSparkles aria-hidden="true" />文件名识别</Link></Button>
-      </ActionsMenu>
-    </PageActions>
+    <div className="sv-inline-tools">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <p className="text-sm text-muted-foreground" role="status">{loading && !sources.length ? '正在读取来源…' : `已接入 ${sources.length}${more ? '+' : ''} 个来源`}</p>
+        <Button asChild variant="ghost" size="sm" className="text-primary"><Link to={recognition}><WandSparkles aria-hidden="true" />文件名识别方案</Link></Button>
+      </div>
+      <div className="flex items-center gap-2">
+        <ActionsMenu label="歌曲来源的更多操作">
+          <Button variant="ghost" className="justify-start" disabled={loading} onClick={() => { void load(); refreshProfiles() }}><RefreshCw aria-hidden="true" />刷新</Button>
+          <Button variant="ghost" className="justify-start" onClick={() => open({ type: 'WEBDAV', forImport: true })}><Upload aria-hidden="true" />导入资料包</Button>
+        </ActionsMenu>
+        <Button type="button" onClick={() => open({ type: 'LOCAL' })}><Plus aria-hidden="true" />添加媒体库来源</Button>
+      </div>
+    </div>
     {notice && <Alert role="status"><AlertTitle>{notice}</AlertTitle><AlertDescription>
       <Button size="sm" variant="ghost" onClick={() => setNotice('')}>关闭提示</Button>
     </AlertDescription></Alert>}
     {error && <Alert variant="destructive"><AlertTitle>{error}</AlertTitle><AlertDescription>
       <Button size="sm" variant="outline" onClick={() => { void load() }}>重试</Button>
     </AlertDescription></Alert>}
-    <section className="grid min-w-0 gap-3" aria-label="歌曲来源" aria-busy={loading}>
+    <section className="sv-source-library grid min-w-0 gap-3" aria-label="歌曲来源" aria-busy={loading}>
       {loading && !sources.length && <DataPanel loading loadingLabel="正在读取来源…" />}
       {loaded && !loading && !sources.length && !error && <DataPanel empty={<>
         <FolderOpen className="size-8 text-muted-foreground" aria-hidden="true" /><p>暂无歌曲来源</p><Button onClick={() => open({ type: 'LOCAL' })}>添加来源</Button>

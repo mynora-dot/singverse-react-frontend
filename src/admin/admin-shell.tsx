@@ -206,6 +206,7 @@ export function AdminShell({ account }: { account: Account }) {
   const [sessionChecksSuspended, suspendSessionChecks] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   const [assistantOpen, setAssistantOpen] = useState(false)
+  const [mainScrolled, setMainScrolled] = useState(false)
   const [error, setError] = useState('')
   const songQuery = location.pathname === '/library/songs' ? new URLSearchParams(location.search) : null
   const browsingSongs = songQuery !== null && songLibraryLens(songQuery) === 'songs'
@@ -329,7 +330,7 @@ export function AdminShell({ account }: { account: Account }) {
         </div>
       </aside>
       <div className="sv-admin-workspace">
-        <header className="sv-admin-topbar">
+        <header className="sv-admin-topbar" data-scrolled={mainScrolled || undefined}>
           <MobileNavigation active={active} count={taskCount} onAssistant={() => setAssistantOpen(true)} signingOut={signingOut} onLogout={() => void logout()} />
           <h1 title={section.label}>{section.label}</h1>
           <form role="search" aria-label="曲库快捷搜索" className="sv-admin-search-form" onSubmit={submitSearch}>
@@ -343,7 +344,7 @@ export function AdminShell({ account }: { account: Account }) {
           </form>
           <a className="sv-admin-party-link" href="/party/" target="_blank" rel="noopener">亲友点歌<ArrowUpRight aria-hidden="true" /></a>
         </header>
-        <main id="main-content" ref={main} tabIndex={-1} className="sv-admin-main">
+        <main id="main-content" ref={main} tabIndex={-1} className="sv-admin-main" onScroll={event => setMainScrolled(event.currentTarget.scrollTop > 0)}>
           {error && <Alert variant="destructive" className="mb-4"><AlertDescription>{error}</AlertDescription></Alert>}
           {active === '/library/playlists' && <CenterNavigation label="歌单与收藏" tabs={collectionsTabs} />}
           {active === '/library/downloads' && <CenterNavigation label="加歌与片源" tabs={acquireTabs} counts={acquireCounts} />}

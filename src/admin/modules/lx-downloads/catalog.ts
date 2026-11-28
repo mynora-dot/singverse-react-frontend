@@ -3,6 +3,8 @@ import { lx, message, platforms, type Preview, type SearchResult, type Status, t
 import type { VersionFilter } from './presentation'
 
 const mergeTracks = (old: Track[], extra: Track[]) => [...new Map([...old, ...extra].map(track => [track.id, track])).values()]
+const searchPlatforms = Object.keys(platforms)
+type SearchMode = 'new' | 'more' | 'retry'
 const applyStates = (tracks: Track[], states: Map<string, Track>) => tracks.map(track => {
   const next = states.get(track.id)
   return next ? { ...track, inLibrary: next.inLibrary, downloading: next.downloading, songId: next.songId } : track
@@ -50,39 +52,33 @@ export function useDownloadCatalog(status: Status | undefined) {
   const ready = !!status?.ready
 
   useEffect(() => {
-    if (platform !== 'all' && !supported.includes(platform)) setPlatform('all')
-  }, [platform, status])
-
-  useEffect(() => {
     if (previousKey.current === key) return
     previousKey.current = key
-    for (const pending of [searchAbort, previewAbort, statesAbort]) {
+    for (const pending of [previewAbort, statesAbort]) {
       pending.current?.abort()
       pending.current = null
     }
-    setSearching(false)
     setPreviewing(false)
-    const capabilities = status?.activeSource?.capabilities
-    const hasMore = [...nextPages.current].some(([code, page]) => page > 0 && !!capabilities?.[code]?.length)
-    setSearchResult(current => current && current.hasMore !== hasMore ? { ...current, hasMore } : current)
-  }, [key, status, searchAbort, previewAbort, statesAbort])
+  }, [key, previewAbort, statesAbort])
 
-  async function search(query: string, more = false) {
-    const keyword = more ? requestedQuery.current : query.trim()
-    if (!ready || searchAbort.current || !keyword) return
-    if (!more) {
+  async function search(query: string, mode: SearchMode = 'new', selectedPlatform = platform) {
+    const previous = mode === 'new' ? undefined : searchResult
+    const keyword = mode === 'new' ? query.trim() : requestedQuery.current
+    if (searchAbort.current || !keyword) return
+    if (mode === 'new') {
       requestedQuery.current = keyword
       setSearchedQuery(keyword)
-      nextPages.current = new Map((platform === 'all' ? supported : [platform]).map(code => [code, 1]))
+      nextPages.current = new Map((selectedPlatform === 'all' ? searchPlatforms : [selectedPlatform]).map(code => [code, 1]))
       setResultFilter('')
       setVersion('all')
       setSearchTracks([])
       setSearchSelected([])
       setSearchResult(undefined)
     }
-    const codes = [...nextPages.current].filter(([code, page]) => page > 0 && supported.includes(code)).map(([code]) => code)
+    const failures = new Map(previous?.errors.map(error => [error.platform, error]))
+    const codes = [...nextPages.current].filter(([code, page]) => page > 0 && failures.has(code) === (mode === 'retry')).map(([code]) => code)
     if (!codes.length) return
-    const base = more ? searchTracks : []
+    const base = mode === 'new' ? [] : searchTracks
     const responses = new Map<string, SearchResult>()
     const controller = new AbortController()
     searchAbort.current = controller
@@ -96,20 +92,27 @@ export function useDownloadCatalog(status: Status | undefined) {
           const result = await lx.search(keyword, code, page, controller.signal)
           if (controller.signal.aborted) return
           responses.set(code, result)
-          if (!result.errors.some(error => error.platform === code)) nextPages.current.set(code, result.hasMore ? page + 1 : 0)
+          const failure = result.errors.find(error => error.platform === code)
+          if (failure) {
+            failures.set(code, failure)
+          } else {
+            failures.delete(code)
+            nextPages.current.set(code, result.hasMore ? page + 1 : 0)
+          }
         } catch (error) {
           if (controller.signal.aborted) return
-          responses.set(code, { tracks: [], errors: [{ platform: code, message: message(error) }], warnings: [], page, hasMore: false })
+          const failure = { platform: code, message: message(error) }
+          responses.set(code, { tracks: [], errors: [failure], warnings: [], page, hasMore: false })
+          failures.set(code, failure)
         }
         if (controller.signal.aborted) return
         const received = codes.flatMap(code => responses.has(code) ? [responses.get(code)!] : [])
         const tracks = mergeTracks(base, received.flatMap(value => value.tracks))
         setSearchTracks(current => applyStates(tracks, new Map(current.map(track => [track.id, track]))))
-        const failures = [...new Map(received.flatMap(value => value.errors).map(error => [error.platform, error])).values()]
         setSearchResult({
-          tracks, errors: failures, warnings: [...new Set(received.flatMap(value => value.warnings))],
-          page: Math.max(1, ...received.map(value => value.page)),
-          hasMore: codes.some(code => responses.has(code) && (nextPages.current.get(code) || 0) > 0),
+          tracks, errors: [...failures.values()], warnings: [...new Set([...(previous?.warnings ?? []), ...received.flatMap(value => value.warnings)])],
+          page: Math.max(previous?.page ?? 1, ...received.map(value => value.page)),
+          hasMore: [...nextPages.current].some(([code, next]) => next > 0 && !failures.has(code) && (!codes.includes(code) || responses.has(code))),
         })
         setProgress({ completed: responses.size, total: codes.length })
       }))

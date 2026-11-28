@@ -21,6 +21,7 @@ type SearchToolbarProps = {
   inputControls?: string
   maxLength?: number
   compact?: boolean
+  inline?: boolean
   scope?: ReactNode
   filters?: ReactNode
   chips?: ReactNode
@@ -29,17 +30,19 @@ type SearchToolbarProps = {
 
 export function SearchToolbar({
   label, searchLabel = '页面搜索', placeholder, value, onChange, onSubmit, submitLabel = '搜索', clearLabel = '清除关键词', clearVisible = Boolean(value),
-  onClear, disabled, submitDisabled, inputType = 'search', inputControls, maxLength, compact = false, scope, filters, chips, className,
+  onClear, disabled, submitDisabled, inputType = 'search', inputControls, maxLength, compact = false, inline = false, scope, filters, chips, className,
 }: SearchToolbarProps) {
   const input = useRef<HTMLInputElement>(null)
-  return <div data-slot="search-toolbar" className={cn('grid min-w-0 gap-2', className)}>
+  return <div data-slot="search-toolbar" className={cn('grid min-w-0 gap-2', inline && 'sv-inline-search-toolbar', className)}>
     <div data-slot="search-toolbar-row" className="relative flex min-w-0 items-center gap-2 sm:gap-3">
-      <form role="search" aria-label={searchLabel} className={cn('sv-search-capsule flex min-w-0 flex-1 items-center p-1', compact && 'px-1 py-0.5')} onSubmit={onSubmit}>
+      <form role="search" aria-label={searchLabel} className={cn('sv-search-capsule flex min-w-0 items-center', inline ? 'sv-inline-search' : 'flex-1 p-1', compact && !inline && 'px-1 py-0.5')} onSubmit={onSubmit}>
         {scope}
+        {inline && submitLabel && <Button type="submit" size="icon" variant="ghost" aria-label={submitLabel} title={submitLabel}
+          disabled={disabled || submitDisabled}><Search aria-hidden="true" /></Button>}
         <label className={cn('flex min-w-0 flex-1 items-center gap-2 px-2 sm:px-3', scope && 'border-l border-border')}>
-          <Search className="hidden size-4 shrink-0 text-muted-foreground min-[400px]:block" aria-hidden="true" />
+          {(!inline || !submitLabel) && <Search className="hidden size-4 shrink-0 text-muted-foreground min-[400px]:block" aria-hidden="true" />}
           <TextInput ref={input} type={inputType} variant="borderless" aria-label={label} aria-controls={inputControls} placeholder={placeholder} value={value} disabled={disabled} maxLength={maxLength}
-            className={cn('w-full min-w-0 rounded-sm px-0 py-0 text-base !outline-none focus-visible:outline-none placeholder:text-xs sm:text-sm sm:placeholder:text-sm [&::-webkit-search-cancel-button]:hidden', compact ? 'min-h-8' : 'min-h-9')}
+            className={cn('w-full min-w-0 rounded-sm px-0 py-0 text-base !outline-none focus-visible:outline-none placeholder:text-xs sm:text-sm sm:placeholder:text-sm [&::-webkit-search-cancel-button]:hidden', compact || inline ? 'min-h-8' : 'min-h-9')}
             onChange={event => onChange(event.target.value)} />
         </label>
         {clearVisible && <Button type="button" variant="ghost" size="icon" className={cn('shrink-0 text-muted-foreground', compact && 'size-8 [@media(pointer:coarse)]:size-9')} disabled={disabled}
@@ -48,7 +51,7 @@ export function SearchToolbar({
             if (onClear) onClear()
             else onChange('')
           }}><X aria-hidden="true" /></Button>}
-        {submitLabel && <Button type="submit" size={compact ? 'sm' : 'default'} className={cn('px-2 sm:px-4', compact && 'h-8 [@media(pointer:coarse)]:h-9')} disabled={disabled || submitDisabled}>{submitLabel}</Button>}
+        {!inline && submitLabel && <Button type="submit" size={compact ? 'sm' : 'default'} className={cn('px-2 sm:px-4', compact && 'h-8 [@media(pointer:coarse)]:h-9')} disabled={disabled || submitDisabled}>{submitLabel}</Button>}
       </form>
       {filters}
     </div>

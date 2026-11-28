@@ -14,6 +14,12 @@
 .sv-overview-heading svg, .sv-overview-shortcuts svg { width: 14px; height: 14px; flex: none; }
 .sv-overview-recent-body { display: grid; align-content: start; min-width: 0; gap: 8px; }
 .sv-overview-recent-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); min-width: 0; gap: 12px; }
+.sv-overview-recent-card { display: grid; min-width: 0; align-content: start; gap: 8px; }
+.sv-overview-caption { display: grid; min-width: 0; gap: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  .sv-overview-recent-card { transition: translate 180ms var(--ease-out); }
+  .sv-overview-recent-card:is(:hover, :focus-within) { translate: 0 -2px; }
+}
 .sv-overview-cover {
   position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 9; overflow: hidden;
   border-radius: 14px; background: radial-gradient(ellipse at 40% 0%, #30314a, #161722 73%); color: #fff;
@@ -63,6 +69,7 @@
 .sv-overview-living .sv-living-status { color: var(--muted-foreground); }
 
 .sv-overview-readiness { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; }
+.sv-overview .sv-metric-strip > * { min-height: 80px; grid-template-rows: auto 1fr; align-items: center; }
 .sv-overview-readiness a { display: inline-flex; align-items: center; gap: 4px; min-height: 26px; }
 .sv-overview-readiness a:hover { color: var(--primary); }
 .sv-overview-readiness svg { width: 14px; height: 14px; }
@@ -88,6 +95,7 @@
   .sv-overview-ranking .sv-overview-line:not(:is(:hover, :focus-within)) [data-slot="button"] { opacity: 0; }
 }
 .sv-overview-shortcuts { display: flex; flex-wrap: wrap; gap: 6px; margin-block-start: 8px; padding-block-start: 8px; border-block-start: 1px solid var(--border); }
+.sv-overview-side { display: grid; min-width: 0; grid-template-rows: 1fr auto; gap: 16px; }
 @container overview (width >= 680px) {
   .sv-overview-top { grid-template-columns: minmax(0, 1.7fr) minmax(270px, 1fr); row-gap: 8px; }
   @supports (grid-template-rows: subgrid) {

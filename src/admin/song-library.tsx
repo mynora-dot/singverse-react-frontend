@@ -1,17 +1,17 @@
-import { ChevronLeft, ChevronRight, CircleAlert, Columns3, Grid2X2, List, ListChecks, LoaderCircle, RectangleHorizontal, X } from 'lucide-react'
-import { lazy, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ChevronLeft, ChevronRight, CircleAlert, Grid2X2, List, ListChecks, RectangleHorizontal } from 'lucide-react'
+import { lazy, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useNavigation } from 'react-router'
-import { AdminPage, DataPanel } from '@/components/admin'
+import { AdminPage, DataPanel, FilterChip } from '@/components/admin'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { TextInput } from '@/components/workbench/fields'
 import { SelectionIndicator } from '@/components/ui/selection-indicator'
-import { cn } from '@/lib/utils'
 import { NumberedPages } from '@/components/admin/numbered-pages'
 import { detailsApi } from './modules/song-detail/api'
 import { toPlayerSong, useAdminPlayer } from './player/admin-player'
 import { columns, defaultColumns, SongCards, SongTable, type Column } from './song-display'
+import { SongColumnsMenu, SongLibraryToolbar, SongResultCount } from './song-library-controls'
 import { recognitionLabels, SongLibraryFilters } from './song-library-filters'
 import { bookmarkValue, pendingSongListFilters, songListFilters } from './song-library-query'
 import { listSongTags, listSongs, listSourceOptions, songPageIndex, sourceOptionLabel, type MediaSong, type SongPage } from './songs-api'
@@ -40,7 +40,7 @@ function useChoices<T>(load: (signal: AbortSignal) => Promise<T[]>) {
   return { values, error, ready, retry: () => setAttempt(value => value + 1) }
 }
 
-export function SongLibrary({ searchParams }: { searchParams: string }) {
+export function SongLibrary({ searchParams, lenses, addSource }: { searchParams: string; lenses: ReactNode; addSource: ReactNode }) {
   const navigate = useNavigate()
   const { hash } = useLocation()
   const { location: nextLocation } = useNavigation()
@@ -73,11 +73,12 @@ export function SongLibrary({ searchParams }: { searchParams: string }) {
   const [pagination, setPagination] = useState<{ scope: string; total: number }>()
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
-  const viewParam = bookmarkValue(currentQuery, 'view')
+  const pendingQuery = pendingFilters && nextLocation ? new URLSearchParams(nextLocation.search) : undefined
+  const viewParam = bookmarkValue(pendingQuery ?? currentQuery, 'view')
   const view = viewParam === 'list' || viewParam === 'covers' ? viewParam : 'wide'
 
   function setView(next: 'list' | 'covers' | 'wide') {
-    const params = new URLSearchParams(searchParams)
+    const params = new URLSearchParams(pendingQuery ?? currentQuery)
     params.set('view', next)
     updateLocation(params, false)
   }
@@ -95,8 +96,6 @@ export function SongLibrary({ searchParams }: { searchParams: string }) {
   const batchSelectAll = useRef<HTMLInputElement>(null)
   const batchExit = useRef<HTMLButtonElement>(null)
   const returnBatchFocus = useRef(false)
-  const columnsMenu = useRef<HTMLDetailsElement>(null)
-  const columnsTrigger = useRef<HTMLElement>(null)
   const resultsId = useId()
   const listedDetailId = useRef<string | null>(null)
   const detailRequest = useRef<AbortController | null>(null)
@@ -115,7 +114,6 @@ export function SongLibrary({ searchParams }: { searchParams: string }) {
   const allSelected = items.length > 0 && items.every(song => selection?.has(song.id))
   const paginationTotal = page?.totalElements ?? (pagination?.scope === paginationScope ? pagination.total : 0)
   const totalPages = Math.max(1, Math.ceil(paginationTotal / (page?.size ?? pageSize)))
-
   useEffect(() => {
     const controller = new AbortController()
     const { signal } = controller
@@ -151,16 +149,6 @@ export function SongLibrary({ searchParams }: { searchParams: string }) {
     const target = batchMode ? (selectAll?.disabled ? batchExit.current : selectAll) : batchEntry.current
     target?.focus({ preventScroll: true })
   }, [batchMode])
-  useEffect(() => {
-    function dismissColumns(event: PointerEvent) {
-      if (columnsMenu.current?.open && event.target instanceof Node && !columnsMenu.current.contains(event.target)) {
-        columnsMenu.current.open = false
-      }
-    }
-    document.addEventListener('pointerdown', dismissColumns)
-    return () => document.removeEventListener('pointerdown', dismissColumns)
-  }, [])
-
   useEffect(() => {
     const listedId = listedDetailId.current
     listedDetailId.current = null
@@ -282,8 +270,10 @@ export function SongLibrary({ searchParams }: { searchParams: string }) {
     },
   }
   const filterChips: { key: string; label: string; dimension?: string; clear: Record<string, string> }[] = []
-  const selectedSearch = controls.get('search') || controls.get('q')
-  if (selectedSearch) filterChips.push({ key: 'keyword', label: selectedSearch, clear: { search: '', q: '' } })
+  const selectedSearch = controls.get('search')
+  const selectedPath = controls.get('q')
+  if (selectedSearch) filterChips.push({ key: 'keyword', label: selectedSearch, clear: { search: '' } })
+  if (selectedPath) filterChips.push({ key: 'path', label: '路径 · ' + selectedPath, clear: { q: '' } })
   if (sourceId) filterChips.push({ key: 'source', label: sourceLabels[sourceId] ?? '当前来源', clear: { sourceId: '' } })
   if (status !== 'ALL') filterChips.push({ key: 'status', label: recognitionLabels[status as keyof typeof recognitionLabels] ?? '当前识别状态', clear: { status: '' } })
   for (const id of tagsSelected) {
@@ -293,8 +283,41 @@ export function SongLibrary({ searchParams }: { searchParams: string }) {
   if (unclassified) filterChips.push({ key: 'unclassified', label: '仅未分类', clear: { unclassified: '' } })
   const selectedParams = selection?.size ? '?' + new URLSearchParams({ songIds: [...selection].join(',') }) : ''
 
+  const paginationControls = paginationTotal > 0 && <nav aria-label="歌曲分页" className="flex flex-wrap items-center gap-x-3 gap-y-2">
+    <div className="mr-auto flex flex-wrap items-center gap-x-3 gap-y-1">
+      <label className="flex items-center gap-1.5 text-sm">每页
+        <select aria-label="每页歌曲数" className="sv-field px-2" value={pageSize} disabled={loading}
+          onChange={event => applyFilter({ size: event.target.value === '20' ? '' : event.target.value })}>
+          {[20, 50, 100].map(size => <option key={size} value={size}>{size}</option>)}
+        </select>首
+      </label>
+      {page && items.length > 0 && (page.page > 0 || page.totalElements > items.length) && <span className="text-xs text-muted-foreground">第 {page.page * page.size + 1}–{page.page * page.size + items.length} 首</span>}
+    </div>
+    {totalPages > 1 && <>
+      <form className="flex items-center gap-1" onSubmit={event => {
+        event.preventDefault()
+        const value = Number(jumpPage)
+        if (Number.isInteger(value) && value >= 1 && value <= totalPages) applyFilter({}, value)
+      }}>
+        <TextInput aria-label="跳至页码" className="h-9 w-14 rounded-md px-2 text-sm [@media(pointer:coarse)]:h-11" type="number" min={1} max={totalPages} value={jumpPage} onChange={event => setJumpPage(event.target.value)} />
+        <Button type="submit" variant="ghost" size="sm" className="max-sm:px-2" disabled={loading || !jumpPage}>跳转</Button>
+      </form>
+      <div className="flex w-full min-w-0 items-center justify-center gap-1 sm:w-auto sm:gap-2">
+        <Button type="button" variant="outline" size="sm" aria-label="上一页" className="max-sm:min-w-11 max-sm:px-0"
+          disabled={loading || pageIndex === 0} onClick={() => applyFilter({}, pageIndex)}>
+          <ChevronLeft aria-hidden="true" /><span className="hidden sm:inline">上一页</span>
+        </Button>
+        <NumberedPages page={pageIndex + 1} pages={totalPages} loading={loading} jump={5} onPage={number => applyFilter({}, number)} />
+        <Button type="button" variant="outline" size="sm" aria-label="下一页" className="max-sm:min-w-11 max-sm:px-0"
+          disabled={loading || pageIndex + 1 >= totalPages} onClick={() => applyFilter({}, pageIndex + 2)}>
+          <span className="hidden sm:inline">下一页</span><ChevronRight aria-hidden="true" />
+        </Button>
+      </div>
+    </>}
+  </nav>
+
   return (
-    <AdminPage className="gap-2 sm:gap-2">
+    <AdminPage className="sv-song-library gap-2">
       <h1 className="sr-only">歌曲</h1>
       {returnBatch && <Alert><AlertDescription><Button asChild variant="ghost"><Link to={'/library/songs/metadata?' + batchParams}>返回批次</Link></Button></AlertDescription></Alert>}
       {error && <Alert variant="destructive"><CircleAlert aria-hidden="true" /><AlertTitle>曲库读取失败</AlertTitle><AlertDescription>
@@ -308,118 +331,60 @@ export function SongLibrary({ searchParams }: { searchParams: string }) {
       </Alert>}
       <section className="grid min-w-0 gap-1.5" aria-labelledby={resultsId}>
         <h2 id={resultsId} className="sr-only">搜索结果</h2>
-        <div role="group" className="sv-library-quick-filters" aria-label="歌曲快捷筛选">
-          <button type="button" aria-pressed={status === 'ALL' && !unclassified} onClick={() => applyFilter({ status: '', unclassified: '' })}>全部</button>
-          <button type="button" aria-pressed={status === 'REVIEW'} onClick={() => applyFilter({ status: status === 'REVIEW' ? '' : 'REVIEW' })}>待复核</button>
-          <button type="button" aria-pressed={unclassified} onClick={() => applyFilter({ unclassified: unclassified ? '' : 'true' })}>仅未分类</button>
-        </div>
         <SongLibraryFilters sources={sources} labels={sourceLabels} tags={tags} sourceId={sourceId} status={status}
           selectedTags={tagsSelected} unclassified={unclassified} onChange={applyFilter}>
-          {filterTrigger => (
-            <section className="sv-song-toolbar" aria-label="歌曲工具栏">
-                <div className="sv-song-toolbar-start">
-                  <p role="status" className="sv-song-toolbar-result">
-                    {loading ? <><LoaderCircle className="mr-1.5 inline-block size-3.5 align-text-bottom motion-safe:animate-spin" aria-hidden="true" />正在读取曲库…</>
-                      : page ? <>共 <strong className="tabular-nums">{page.totalElements.toLocaleString('zh-CN')}</strong> 首歌曲</> : error ? '读取失败' : '暂无结果'}
-                  </p>
-                  {!batchMode && <Button ref={batchEntry} type="button" variant="ghost" size="sm" onClick={toggleBatchMode}>
-                    <ListChecks aria-hidden="true" />批量操作
-                  </Button>}
-                </div>
-                <div className="sv-song-toolbar-controls">
-                  <select className="sv-song-toolbar-sort" aria-label="歌曲排序" title="歌曲排序" disabled={loading}
-                    value={controls.get('sort') ?? 'SCANNED_DESC'}
-                    onChange={event => applyFilter({ sort: event.target.value === 'SCANNED_DESC' ? '' : event.target.value })}>
-                    <option value="SCANNED_DESC">最近扫描</option><option value="UPDATED_DESC">最新更新</option>
-                  </select>
-                  {filterTrigger}
-                  <div className="sv-segmented sv-song-toolbar-views" role="group" aria-label="歌曲显示方式">
-                    <Button type="button" variant="ghost" size="icon"
-                      aria-label="列表" title="列表" aria-pressed={view === 'list'} onClick={() => setView('list')}>
-                      {view === 'list' && <SelectionIndicator id={resultsId + '-view'} />}<List aria-hidden="true" /><span>列表</span></Button>
-                    <Button type="button" variant="ghost" size="icon"
-                      aria-label="封面" title="封面" aria-pressed={view === 'covers'} onClick={() => setView('covers')}>
-                      {view === 'covers' && <SelectionIndicator id={resultsId + '-view'} />}<Grid2X2 aria-hidden="true" /><span>封面</span></Button>
-                    <Button type="button" variant="ghost" size="icon"
-                      aria-label="MV 宽屏墙" title="MV 宽屏墙" aria-pressed={view === 'wide'} onClick={() => setView('wide')}>
-                      {view === 'wide' && <SelectionIndicator id={resultsId + '-view'} />}<RectangleHorizontal aria-hidden="true" /><span>MV 宽屏墙</span></Button>
-                    {view === 'list' && <details ref={columnsMenu} className="sv-song-columns" onKeyDown={event => {
-                      if (event.key === 'Escape' && event.currentTarget.open) {
-                        event.preventDefault()
-                        event.stopPropagation()
-                        event.currentTarget.open = false
-                        columnsTrigger.current?.focus()
-                      }
-                    }}>
-                      <summary ref={columnsTrigger} aria-label="显示列" title="显示列" className="list-none [&::-webkit-details-marker]:hidden">
-                        <Columns3 className="size-4" aria-hidden="true" />
-                      </summary>
-                      <div className="absolute right-0 z-30 mt-2 grid w-[min(100vw-2rem,15rem)] gap-0.5 rounded-lg border border-border bg-card p-2 shadow-lg">
-                        <label className="flex min-h-11 cursor-pointer items-center gap-2 border-b border-border px-2 text-sm">
-                          <input type="checkbox" className="size-4 accent-primary" checked={compact} onChange={event => setCompact(event.target.checked)} />紧凑显示
-                        </label>
-                        {columns.map(column => <label key={column.id} className="flex min-h-11 cursor-pointer items-center gap-2 px-2 text-sm">
-                          <input type="checkbox" className="size-4 accent-primary" checked={visibleColumns.includes(column.id)}
-                            onChange={event => setVisibleColumns(current => event.target.checked ? [...current, column.id] : current.filter(id => id !== column.id))} />{column.name}
-                        </label>)}
-                        <Button type="button" variant="ghost" size="sm" onClick={() => setVisibleColumns(defaultColumns)}>恢复默认列</Button>
-                      </div>
-                    </details>}
-                  </div>
-                </div>
-            </section>
-          )}
+          {filterTrigger => <SongLibraryToolbar lenses={lenses} shortcuts={
+            <div role="group" className="sv-library-quick-filters" aria-label="歌曲快捷筛选">
+              <button type="button" aria-pressed={status === 'ALL' && !unclassified} onClick={() => applyFilter({ status: '', unclassified: '' })}>全部</button>
+              <button type="button" aria-pressed={status === 'REVIEW'} onClick={() => applyFilter({ status: status === 'REVIEW' ? '' : 'REVIEW' })}>待复核</button>
+              <button type="button" aria-pressed={unclassified} onClick={() => applyFilter({ unclassified: unclassified ? '' : 'true' })}>仅未分类</button>
+            </div>
+          }>
+            <SongResultCount loading={loading} count={page?.totalElements} error={error} />
+            <select className="sv-song-toolbar-sort" aria-label="歌曲排序" title="歌曲排序" disabled={loading}
+              value={controls.get('sort') ?? 'SCANNED_DESC'}
+              onChange={event => applyFilter({ sort: event.target.value === 'SCANNED_DESC' ? '' : event.target.value })}>
+              <option value="SCANNED_DESC">最近扫描</option><option value="UPDATED_DESC">最新更新</option>
+            </select>
+            {filterTrigger}
+            <div className="sv-segmented sv-song-toolbar-views" role="group" aria-label="歌曲显示方式">
+              <Button type="button" variant="ghost" size="icon"
+                aria-label="列表" title="列表" aria-pressed={view === 'list'} onClick={() => setView('list')}>
+                {view === 'list' && <SelectionIndicator id={resultsId + '-view'} />}<List aria-hidden="true" /><span>列表</span></Button>
+              <Button type="button" variant="ghost" size="icon"
+                aria-label="封面" title="封面" aria-pressed={view === 'covers'} onClick={() => setView('covers')}>
+                {view === 'covers' && <SelectionIndicator id={resultsId + '-view'} />}<Grid2X2 aria-hidden="true" /><span>封面</span></Button>
+              <Button type="button" variant="ghost" size="icon"
+                aria-label="MV 宽屏墙" title="MV 宽屏墙" aria-pressed={view === 'wide'} onClick={() => setView('wide')}>
+                {view === 'wide' && <SelectionIndicator id={resultsId + '-view'} />}<RectangleHorizontal aria-hidden="true" /><span>MV</span></Button>
+            </div>
+            {view === 'list' && <SongColumnsMenu columns={columns} visible={visibleColumns} defaults={defaultColumns} onChange={setVisibleColumns}
+              compact={compact} onCompactChange={setCompact} />}
+            {!batchMode && <Button ref={batchEntry} type="button" variant="ghost" size="sm" className="sv-song-tool-button"
+              aria-label="批量操作" title="批量操作" onClick={toggleBatchMode}>
+              <ListChecks aria-hidden="true" /><span>批量操作</span>
+            </Button>}
+            {addSource}
+          </SongLibraryToolbar>}
         </SongLibraryFilters>
         {filterChips.length > 0 && <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="当前筛选条件">
-          {filterChips.map(chip => <Button key={chip.key} type="button" variant="ghost" size="sm" className="h-auto min-h-8 max-w-full rounded-full p-0"
-            aria-label={`移除筛选 ${chip.label}`} onClick={() => applyFilter(chip.clear)}>
-            <span data-dimension={chip.dimension} className={cn('inline-flex min-h-8 min-w-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs', chip.dimension ? 'sv-song-tag' : 'border-border bg-secondary/60 text-foreground')}>
-              <span className="truncate">{chip.label}</span><X className="size-3 shrink-0" aria-hidden="true" />
-            </span>
-          </Button>)}
+          {filterChips.map(chip => <FilterChip key={chip.key} label={chip.label} dimension={chip.dimension} onRemove={() => applyFilter(chip.clear)}>{chip.label}</FilterChip>)}
           <Button type="button" variant="ghost" size="sm" className="h-8 px-2 text-xs text-primary" onClick={clearFilters}>重置筛选</Button>
         </div>}
         {status === 'REVIEW' && <Button asChild variant="ghost" className="justify-self-start"><Link to="/library/media">管理文件名识别方案</Link></Button>}
-        <DataPanel aria-busy={loading} loading={loading && !items.length} loadingLabel="等待曲库数据"
-          pagination={paginationTotal > 0 && <nav aria-label="歌曲分页" className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <div className="mr-auto flex flex-wrap items-center gap-x-3 gap-y-1">
-              <label className="flex items-center gap-1.5 text-sm">每页
-                <select aria-label="每页歌曲数" className="sv-field px-2" value={pageSize} disabled={loading}
-                  onChange={event => applyFilter({ size: event.target.value === '20' ? '' : event.target.value })}>
-                  {[20, 50, 100].map(size => <option key={size} value={size}>{size}</option>)}
-                </select>首
-              </label>
-              {page && items.length > 0 && (page.page > 0 || page.totalElements > items.length) && <span className="text-xs text-muted-foreground">第 {page.page * page.size + 1}–{page.page * page.size + items.length} 首</span>}
-            </div>
-            <form className="flex items-center gap-1" onSubmit={event => {
-              event.preventDefault()
-              const value = Number(jumpPage)
-              if (Number.isInteger(value) && value >= 1 && value <= totalPages) applyFilter({}, value)
-            }}>
-              <TextInput aria-label="跳至页码" className="h-9 w-14 rounded-md px-2 text-sm [@media(pointer:coarse)]:h-11" type="number" min={1} max={totalPages} value={jumpPage} onChange={event => setJumpPage(event.target.value)} />
-              <Button type="submit" variant="ghost" size="sm" className="max-sm:px-2" disabled={loading || !jumpPage}>跳转</Button>
-            </form>
-            <div className="flex w-full min-w-0 items-center justify-center gap-1 sm:w-auto sm:gap-2">
-              <Button type="button" variant="outline" size="sm" aria-label="上一页" className="max-sm:min-w-11 max-sm:px-0"
-                disabled={loading || pageIndex === 0} onClick={() => applyFilter({}, pageIndex)}>
-                <ChevronLeft aria-hidden="true" /><span className="hidden sm:inline">上一页</span>
-              </Button>
-              <NumberedPages page={pageIndex + 1} pages={totalPages} loading={loading} jump={5} onPage={number => applyFilter({}, number)} />
-              <Button type="button" variant="outline" size="sm" aria-label="下一页" className="max-sm:min-w-11 max-sm:px-0"
-                disabled={loading || pageIndex + 1 >= totalPages} onClick={() => applyFilter({}, pageIndex + 2)}>
-                <span className="hidden sm:inline">下一页</span><ChevronRight aria-hidden="true" />
-              </Button>
-            </div>
-          </nav>}>
+        {view !== 'list' && items.length > 0 ? <div aria-busy={loading} className="grid min-w-0 gap-3">
+          <SongCards items={items} tags={tagIndex} selection={selection} actions={actions} loading={loading} wide={view === 'wide'} />
+          {paginationControls}
+        </div> : <DataPanel className={view === 'list' ? 'sv-track-panel' : undefined} aria-busy={loading} loading={loading && !items.length} loadingLabel="等待曲库数据"
+          pagination={paginationControls}>
           {!loading && !error && page?.items.length === 0 && <div className="grid justify-items-start gap-2 p-5 text-muted-foreground">
             {page.totalElements > 0 ? <><p>这一页已经没有歌曲</p><Button type="button" variant="outline" onClick={() => applyFilter()}>返回第一页</Button></> :
               filtered ? <><p>未找到符合条件的歌曲</p><Button type="button" variant="outline" onClick={clearFilters}>清除筛选</Button></> :
                 <><p>暂无歌曲</p><Button asChild><Link to="/library/media">前往添加来源</Link></Button></>}
           </div>}
-          {items.length > 0 && (view !== 'list'
-            ? <SongCards items={items} tags={tagIndex} selection={selection} actions={actions} loading={loading} wide={view === 'wide'} />
-            : <SongTable items={items} tags={tagIndex} sources={sourceLabels} selection={selection} actions={actions} loading={loading} visible={visibleColumns} compact={compact} />)}
-        </DataPanel>
+          {items.length > 0 && <SongTable items={items} tags={tagIndex} sources={sourceLabels} selection={selection} actions={actions} loading={loading}
+            visible={visibleColumns} compact={compact} offset={pageIndex * (page?.size ?? pageSize)} pathSearch={!!filters.get('q')} />}
+        </DataPanel>}
         {selection && <section className="sv-song-toolbar sv-song-batch-dock sv-admin-batch-dock sv-panel" data-batch aria-label="歌曲批量操作">
                 <div className="sv-song-batch-selection">
                   <label>

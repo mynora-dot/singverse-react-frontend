@@ -126,30 +126,36 @@ function SongsRoute() {
   const indicator = useId()
   const query = new URLSearchParams(search)
   const lens = songLibraryLens(query)
+  if (lens === 'formal' && bookmarkValue(query, 'q')) {
+    query.set('lens', 'songs')
+    return <Navigate replace to={{ pathname: '/library/songs', search: query.toString(), hash }} />
+  }
   if (lens === 'formal' && query.has('lens') && bookmarkValue(query, 'lens') !== 'formal') {
     query.set('lens', 'formal')
     return <Navigate replace to={{ pathname: '/library/songs', search: query.toString(), hash }} />
   }
   const review = bookmarkValue(query, 'reviewSongId')
   const detail = review || bookmarkValue(query, 'detailSongId')
+  const lenses = <nav aria-label="曲库视角" className="sv-segmented sv-library-lenses">
+    {(['formal', 'songs'] as const).map(nextLens => {
+      const params = songListFilters(query)
+      const view = bookmarkValue(query, 'view')
+      if (view) params.set('view', view)
+      if (lens !== nextLens) params.delete('page')
+      if (nextLens === 'formal') params.delete('q')
+      params.set('lens', nextLens)
+      return <Link key={nextLens} to={{ pathname: '/library/songs', search: params.toString(), hash }} aria-current={lens === nextLens ? 'page' : undefined}>
+        {lens === nextLens && <SelectionIndicator id={indicator} />}
+        {nextLens === 'formal' ? '歌曲与版本聚合' : '按底层文件'}
+      </Link>
+    })}
+  </nav>
+  const addSource = <Button asChild size="sm" className="sv-song-add-source">
+    <Link to="/library/media?add=LOCAL" aria-label="添加来源" title="添加来源"><Plus aria-hidden="true" /><span>添加来源</span></Link>
+  </Button>
   return <>
-    <div className="sv-library-lenses">
-      <nav aria-label="曲库视角" className="sv-segmented">
-        {(['formal', 'songs'] as const).map(nextLens => {
-          const params = songListFilters(query)
-          const view = bookmarkValue(query, 'view')
-          if (view) params.set('view', view)
-          if (lens !== nextLens) params.delete('page')
-          params.set('lens', nextLens)
-          return <Link key={nextLens} to={{ pathname: '/library/songs', search: params.toString(), hash }} aria-current={lens === nextLens ? 'page' : undefined}>
-            {lens === nextLens && <SelectionIndicator id={indicator} />}
-            {nextLens === 'formal' ? '歌曲与版本聚合' : '按底层文件'}
-          </Link>
-        })}
-      </nav>
-      <Button asChild size="sm"><Link to="/library/media?add=LOCAL"><Plus aria-hidden="true" />添加来源</Link></Button>
-    </div>
-    {lens === 'formal' ? <FormalSongsView searchParams={search.slice(1)} /> : <SongLibrary searchParams={search.slice(1)} />}
+    {lens === 'formal' ? <FormalSongsView searchParams={search.slice(1)} lenses={lenses} addSource={addSource} />
+      : <SongLibrary searchParams={search.slice(1)} lenses={lenses} addSource={addSource} />}
     {lens === 'formal' && detail && <SongDetailRoute songId={detail} initialTab={review ? 'review' : bookmarkValue(query, 'detailTab')} onClose={() => {
       query.delete(review ? 'reviewSongId' : 'detailSongId')
       query.delete('detailTab')

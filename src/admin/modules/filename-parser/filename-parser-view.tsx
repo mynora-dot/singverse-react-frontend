@@ -128,10 +128,7 @@ export function FilenameParserView({ embedded, onProfile, onGuard, ref }: RuleVi
   const profileLinkTarget = { pathname: profilesPath, search: location.search }
   return <AdminPage className={embedded ? 'max-w-none' : undefined}>
     {!embedded && <WorkbenchNavigationGuard callback={guard ? canLeave : undefined} />}
-    <PageActions title={embedded ? '规则库' : '自定义规则'} context={!embedded && <nav aria-label="面包屑导航" className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-      <Link className="hover:text-primary" to="/library/media">歌曲来源</Link><span aria-hidden="true">/</span>
-      <Link className="hover:text-primary" to={profileLinkTarget}>文件名识别</Link><span aria-hidden="true">/</span><span aria-current="page">自定义规则</span>
-    </nav>}>
+    <PageActions title={embedded ? '规则库' : '自定义规则'} context={<h2 className="font-semibold">{embedded ? '规则库' : '自定义规则'}</h2>}>
       {embedded ? addRule : <>
         <Button variant="ghost" size="sm" asChild><Link aria-label="返回文件名识别" to={profileLinkTarget}><ArrowLeft aria-hidden="true" />返回识别</Link></Button>
         {addRule}
@@ -144,7 +141,7 @@ export function FilenameParserView({ embedded, onProfile, onGuard, ref }: RuleVi
     {(error || conflict) && <Button type="button" variant="outline" size="sm" className="justify-self-start" disabled={loading || busy}
       onClick={() => { void load() }}>加载最新规则库，保留编辑内容</Button>}
     <section className="grid min-w-0 gap-1.5" aria-label="文件名规则列表">
-      <SearchToolbar label="搜索文件名规则" placeholder="规则名称或表达式" maxLength={200} value={keyword} onChange={setKeyword}
+      <SearchToolbar inline label="搜索文件名规则" placeholder="规则名称或表达式" maxLength={200} value={keyword} onChange={setKeyword}
         onClear={() => { setKeyword(''); setQuery('') }} onSubmit={event => { event.preventDefault(); setQuery(keyword.trim().toLocaleLowerCase()) }} />
       <DataToolbar><h2 className="font-semibold">规则列表</h2><span className="text-sm text-muted-foreground">共 {visibleRules.length} 条</span></DataToolbar>
       <DataPanel loading={loading && !workspace} loadingLabel="正在读取规则库…"

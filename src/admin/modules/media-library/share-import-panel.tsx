@@ -21,7 +21,7 @@ const supersededItems = (job?: ShareImportJob) => job
 const display = (value: unknown) => Array.isArray(value) ? value.join('、') : typeof value === 'string' ? value : '—'
 const field = 'm-1 min-h-10 min-w-0 rounded-md border border-border bg-background px-2 text-sm'
 
-export function ShareImportPanel({ source, jobId, summary, activity, loadJobs, onUpdated, onActive, onSongs, onMaintenance, heading, toolbar }: {
+export function ShareImportPanel({ source, jobId, summary, activity, loadJobs, onUpdated, onActive, onSongs, onMaintenance, heading, notices, toolbar }: {
   source: MediaSource
   jobId?: string
   summary?: EmbeddedSummary
@@ -32,6 +32,7 @@ export function ShareImportPanel({ source, jobId, summary, activity, loadJobs, o
   onSongs: () => void
   onMaintenance: (target: HTMLButtonElement) => void
   heading: ReactNode
+  notices?: ReactNode
   toolbar: (props: { choose: (target: HTMLButtonElement) => void; selected: boolean; disabled: boolean }) => ReactNode
 }) {
   const uploads = useSyncExternalStore(subscribePackageUploads, getPackageUploads, getPackageUploads)
@@ -295,8 +296,8 @@ export function ShareImportPanel({ source, jobId, summary, activity, loadJobs, o
     {!status && jobId && job?.id && <Button size="sm" variant="ghost" className="justify-self-start" aria-expanded={open} onClick={() => setOpen(!open)}>
       {open ? '收起详情' : '查看任务详情'}</Button>}
     {(status || transfer?.error) && <div ref={statusLine} tabIndex={-1} className="grid min-w-0 gap-2">
-      {status && <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" role="status">
-        <span className="wrap-anywhere">{status}</span>
+      {status && <div className="sv-source-activity flex min-w-0 items-center gap-2" role="status">
+        <span className="truncate" title={status}>{status}</span>
         {uploading ? <Button size="sm" variant="ghost" onClick={() => transfer?.controller?.abort()}>取消上传</Button> :
           <Button size="sm" variant="ghost" aria-expanded={inspectReceipt ? open : undefined} aria-controls={inspectReceipt && open ? 'import-details-' + source.id : undefined}
             aria-haspopup={inspectMaintenance ? 'dialog' : undefined} onClick={event => {
@@ -313,6 +314,7 @@ export function ShareImportPanel({ source, jobId, summary, activity, loadJobs, o
         <Button size="sm" variant="ghost" onClick={() => removeUpload(source.id)}>清除上传记录</Button>
       </AlertDescription></Alert>}
     </div>}
+    {!status && <p className="sv-source-activity">{source.lastScanAt ? <>最近同步 <time dateTime={source.lastScanAt}>{new Date(source.lastScanAt).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' })}</time></> : '等待首次同步'}</p>}
     {error && <Alert variant="destructive"><AlertTitle>{error}</AlertTitle></Alert>}
     {readError && <Alert variant="destructive"><AlertTitle>{readError}</AlertTitle><AlertDescription>
       <Button size="sm" variant="outline" disabled={busy || uploadBlocksRead} onClick={() => refresh(value => value + 1)}>重试读取导入任务</Button>
@@ -362,6 +364,7 @@ export function ShareImportPanel({ source, jobId, summary, activity, loadJobs, o
       </>}
       {working && <Button variant="outline" disabled={busy} onClick={() => action('cancel')}>取消任务</Button>}
     </div>}
+    {notices}
     {toolbar({ choose: target => { opener.current = target; picker.current?.click() }, selected: !!file, disabled: uploading || working })}
   </div>
 }

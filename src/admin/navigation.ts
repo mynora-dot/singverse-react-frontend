@@ -40,7 +40,7 @@ export const acquireTabs = [
   { path: '/library/downloads', label: '在线搜歌与歌单导入', icon: Download },
   { path: '/library/missing-feedback', label: '亲友缺歌心愿', icon: MessageSquare },
   { path: '/library/media', label: '媒体来源与资料包', icon: FolderOpen },
-  { path: '/library/media/recognition', label: '文件名识别方案与规则库', icon: FileStack },
+  { path: '/library/media/recognition', label: '文件名识别', icon: FileStack },
 ]
 
 export const studioTabs = [

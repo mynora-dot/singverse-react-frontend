@@ -7,7 +7,6 @@ import { displayTrack, recordingVersion, versionNames } from './presentation'
 import { PlatformBadge, TrackArtwork, group, muted } from './ui'
 
 const columns = 'lg:grid-cols-[2.5rem_minmax(0,2fr)_minmax(0,1fr)_5rem_7rem_6rem]'
-const selectable = (track: Track) => !track.downloading && !track.inLibrary
 export function TrackPicker({ capabilities, tracks, selected, selectionTracks, disabled, filters, footer, onSelect, onDownload }: {
   capabilities?: Record<string, string[]>
   tracks: Track[]; selected: string[]; selectionTracks?: Track[]; disabled?: boolean;
@@ -15,6 +14,7 @@ export function TrackPicker({ capabilities, tracks, selected, selectionTracks, d
   onSelect: (ids: string[]) => void; onDownload: (tracks: Track[], opener: HTMLButtonElement) => void
 }) {
   const checkbox = useRef<HTMLInputElement>(null)
+  const selectable = (track: Track) => !track.downloading && !track.inLibrary && !!capabilities?.[track.platform]?.length
   const selectedSet = new Set(selected)
   const selectedTracks = (selectionTracks ?? tracks).filter(track => selectedSet.has(track.id) && selectable(track))
   const visible = new Set(tracks.map(track => track.id))
@@ -49,13 +49,18 @@ export function TrackPicker({ capabilities, tracks, selected, selectionTracks, d
       const formats = capabilities?.[track.platform] ?? []
       const highest = formats.includes('flac24bit') ? 'Hi-Res' : formats.includes('flac') ? 'FLAC' : formats.includes('320k') ? '320 kbps' : ''
       return <li key={track.id} className={`grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 px-2 py-1.5 hover:bg-muted/40 lg:gap-3 lg:px-3 ${columns}`}>
-        <label className="relative grid h-11 place-items-center"><input type="checkbox" className="size-4 accent-primary" aria-label={`选择 ${shown.title}`} checked={selectedSet.has(track.id)} disabled={disabled || !selectable(track)} onChange={event => toggle([track.id], event.target.checked)} /></label>
+        <label className="relative grid h-11 place-items-center"><input type="checkbox" className="size-4 accent-primary" aria-label={`选择 ${shown.title}`} checked={selectedSet.has(track.id) && selectable(track)} disabled={disabled || !selectable(track)} onChange={event => toggle([track.id], event.target.checked)} /></label>
         <div className="flex min-w-0 items-center gap-2"><TrackArtwork url={track.coverUrl} /><div className="min-w-0 wrap-anywhere"><strong className="text-[15px] sm:text-base">{shown.title}</strong><p className="text-xs text-muted-foreground">{shown.artists.join(' / ')}</p>{version !== 'other' && <small className="text-primary">{versionNames[version]}</small>}</div></div>
         <p className={muted + ' hidden lg:block'}>{shown.album || '专辑未知'}</p><p className={muted + ' hidden tabular-nums lg:block'}>{duration(track.durationMs)}</p>
         <div className="col-start-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 lg:col-auto">
           <PlatformBadge platform={track.platform} />{highest && <span className="sv-media-spec" title="此音源声明支持的规格">{highest}</span>}<span className="text-xs text-muted-foreground lg:hidden">{duration(track.durationMs)} · {shown.album || '专辑未知'}</span>
         </div>
-        <div className="col-start-3 row-start-1 justify-self-end lg:col-auto lg:row-auto">{track.downloading ? <StatusDot role="status">下载中</StatusDot> : track.inLibrary ? track.songId ? <Link to={`/library/songs?detailSongId=${encodeURIComponent(track.songId)}`} className="inline-flex min-h-11 items-center text-xs text-primary hover:underline">已在曲库 ↗</Link> : <span className={muted}>已在曲库</span> : <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={event => onDownload([track], event.currentTarget)}>下载</Button>}</div>
+        <div className="col-start-3 row-start-1 justify-self-end lg:col-auto lg:row-auto">
+          {track.downloading ? <StatusDot role="status">下载中</StatusDot>
+            : track.inLibrary ? track.songId ? <Link to={`/library/songs?detailSongId=${encodeURIComponent(track.songId)}`} className="inline-flex min-h-11 items-center text-xs text-primary hover:underline">已在曲库 ↗</Link> : <span className={muted}>已在曲库</span>
+            : capabilities && !formats.length ? <span className="text-xs text-muted-foreground">音源未覆盖</span>
+            : <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={event => onDownload([track], event.currentTarget)}>下载</Button>}
+        </div>
       </li>
     })}</ul>
   </DataPanel>

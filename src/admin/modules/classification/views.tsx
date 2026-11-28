@@ -83,9 +83,11 @@ export function TaskResults({ task, tags, enabled, loading, busy, hasResultPage,
       </DataToolbar>
       <DataPanel loading={loading} loadingLabel="正在读取分类结果…" pagination={hasResultPage && <nav className="flex flex-wrap items-center justify-end gap-2" aria-label="结果分页">
           <span className="mr-auto text-muted-foreground">共 {task.totalElements} 首</span>
+          {pages > 1 && <>
           <Button variant="outline" size="sm" disabled={actionsBusy || page <= 1} onClick={() => onPage(page - 1)}>上一页</Button>
           <NumberedPages page={page} pages={pages} jump={5} loading={actionsBusy} onPage={onPage} />
           <Button variant="outline" size="sm" disabled={actionsBusy || page >= pages} onClick={() => onPage(page + 1)}>下一页</Button>
+          </>}
         </nav>}>
       {!loading && hasResultPage && (
         <div className="divide-y divide-border" aria-label="分类结果">

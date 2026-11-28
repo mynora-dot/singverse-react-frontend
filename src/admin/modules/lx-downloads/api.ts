@@ -4,9 +4,9 @@ export const platforms: Record<string, string> = { wy: '网易云音乐', tx: 'Q
 export const qualities: Record<string, string> = { auto: '自动 · 按音源可用音质选择', flac24bit: 'Hi-Res / 24 bit', flac: '无损 FLAC', '320k': '高品质 320 kbps', '256k': '高品质 256 kbps', '128k': '标准 128 kbps', '64k': '流畅 64 kbps', '32k': '流畅 32 kbps' }
 export interface LxSource { id: string; name: string; version: string; environment: 'mobile' | 'desktop'; capabilities: Record<string, string[]>; active: boolean; createdAt: string }
 export interface Status { target: { id: string | null; name: string | null; path: string | null; ready: boolean; reason: string }; activeSource: LxSource | null; ready: boolean; platforms: Record<string, string>; activeBatches: number }
-export interface Track { id: string; platform: string; title: string; artists: string[]; album: string; durationMs: number | null; coverUrl: string; inLibrary: boolean; downloading: boolean; songId: string | null }
+export interface Track { id: string; platform: string; title: string; artists: string[]; album: string; durationMs: number | null; coverUrl: string | null; inLibrary: boolean; downloading: boolean; songId: string | null }
 export interface SearchResult { tracks: Track[]; errors: { platform: string; message: string }[]; warnings: string[]; page: number; hasMore: boolean }
-export interface Preview { platform: string; kind: 'playlist' | 'album'; name: string; coverUrl: string; tracks: Track[]; page: number; total: number; hasMore: boolean; warning: string }
+export interface Preview { platform: string; kind: 'playlist' | 'album'; name: string; coverUrl: string | null; tracks: Track[]; page: number; total: number; hasMore: boolean; warning: string }
 export interface Batch { id: string; name: string; sourceId: string; path: string; scriptId: string; quality: string; status: string; createdAt: string; updatedAt: string; counts: Record<string, number>; total: number }
 export interface Item { id: string; track: Track; status: string; requestedQuality: string; resolvedQuality: string | null; receivedBytes: number; totalBytes: number | null; songId: string | null; message: string }
 export interface Page<T> { items: T[]; total: number; page: number; size: number }

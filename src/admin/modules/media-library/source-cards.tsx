@@ -1,4 +1,4 @@
-import { ArrowRight, ChevronRight, Clock, Download, FolderOpen, Settings, TriangleAlert, Upload } from 'lucide-react'
+import { ArrowRight, ChevronRight, Clock, Download, FolderOpen, Settings, TriangleAlert } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { ActionsMenu } from '@/components/actions-menu'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -65,68 +65,84 @@ const formatStatusReadError = (message?: string) => message ? '状态读取失�
 const webDavScanErrors = (source: MediaSource, status?: SourceStatus) =>
   [...new Set([status?.ingest?.error, status?.task?.error, source.lastScanError].filter(Boolean))].join(' · ')
 
+function SourceHeading({ source, status, tone, actions }: { source: MediaSource; status: string; tone: 'neutral' | 'success' | 'warning'; actions: ReactNode }) {
+  const local = source.type === 'LOCAL'
+  const path = local ? source.location : displayWebDavLocation(source.location)
+  return <header className="sv-source-header">
+    <span className="sv-source-icon"><FolderOpen aria-hidden="true" /></span>
+    <div className="flex min-w-0 items-center gap-1.5">
+      <h2 id={'media-source-' + source.id} className="min-w-0 truncate font-semibold" title={source.name}>{source.name}</h2>
+      <Badge variant="secondary">{local ? '本地 NAS' : 'WebDAV'}</Badge>
+      {source.useForLxDownloads && <Badge variant="secondary" title="下载目录" className="px-1.5"><Download aria-hidden="true" /><span className="sr-only">下载目录</span></Badge>}
+    </div>
+    <div className="sv-source-header-actions"><StatusDot role="status" tone={tone}>{status}</StatusDot>{actions}</div>
+    <code className="sv-source-path" role="group" aria-label="媒体目录" title={path}>{path}</code>
+  </header>
+}
+
+function SourceMetrics({ quality }: { quality?: EmbeddedSummary['quality'] }) {
+  const metrics = [
+    { label: '已入库歌曲', value: quality?.songs ?? quality?.total },
+    { label: '歌曲版本', value: quality?.variants ?? quality?.total },
+    { label: '媒体文件', value: quality?.files ?? quality?.total },
+    { label: '歌名与歌手齐全', value: quality?.identityComplete },
+  ]
+  return <dl className="sv-source-metrics" aria-label="歌曲与资料统计">
+    {metrics.map(({ label, value }) => <div key={label}><dt>{label}</dt><dd>{value?.toLocaleString('zh-CN') ?? '—'}</dd></div>)}
+  </dl>
+}
+
+function SourceSchedule({ source, profileName, profilesLoading, onRecognition }: Pick<SourceDetails, 'source' | 'profileName' | 'profilesLoading' | 'onRecognition'>) {
+  const next = source.nextScanAt ? new Date(source.nextScanAt).toLocaleString('zh-CN', supportDate) : ''
+  return <div className="sv-source-schedule">
+    <p title={next ? '下次扫描 ' + next : undefined}><Clock aria-hidden="true" /><span>{source.scanEnabled ? '定时扫描已开启' : '定时扫描未开启'}</span>
+      {next && <span className="sr-only"> · 下次 {next}</span>}</p>
+    <Button type="button" size="sm" variant="ghost" disabled={profilesLoading} onClick={event => onRecognition(event.currentTarget)}
+      title={profileName} className="min-w-0 justify-start gap-1 px-0 text-xs text-primary">
+      <span className="truncate">识别方案 · {profilesLoading ? '读取中…' : profileName}</span><ArrowRight aria-hidden="true" />
+    </Button>
+  </div>
+}
+
 export function LocalSourceCard({ source, status, profileName, profilesLoading, scanDisabled, result, onScan, onSongs, onMetadata, onEdit, onRemove, onRecognition }: SourceDetails) {
+  const menu = useRef<HTMLButtonElement>(null)
   const { summary, ingest, error } = status ?? {}
   const active = ingestActive(ingest)
   const quality = summary?.quality
   const count = (summary?.counts.RUNNING ?? 0) + (summary?.counts.QUEUED ?? 0)
   const scanErrors = [...new Set([ingest?.error, source.lastScanError].filter(Boolean))]
-  const metrics = quality ? [
-    { label: '已入库歌曲', value: quality.songs ?? quality.total },
-    { label: '歌曲版本', value: quality.variants ?? quality.total },
-    { label: '媒体文件', value: quality.files ?? quality.total },
-    { label: '歌名和歌手齐全', value: quality.identityComplete },
-  ] : []
   const issues = (quality ? [
     [quality.informationMissing, '首歌曲信息不足'], [quality.pendingVerification, '个路径待核验'], [quality.mediaIssues, '项媒体待处理'],
   ] : []).filter(([value]) => value)
-  const locationStatus = summary?.importProcessing ? '正在处理曲库资料' : active ? ingest?.state === 'QUEUED' ? '等待后台入库' : '正在后台入库'
-    : result ? '扫描完成' : '已配置 · 可扫描歌曲'
+  const locationStatus = error || scanErrors.length ? '待检查' : summary?.importProcessing || active ? '任务进行中' : '已配置'
 
   return <article aria-labelledby={'media-source-' + source.id} className="sv-source-card">
-    <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
-    <header className="flex min-w-0 flex-1 basis-48 items-start gap-2.5">
-      <span className="grid size-9 shrink-0 place-items-center rounded-md bg-secondary text-primary"><FolderOpen className="size-5" aria-hidden="true" /></span>
-      <div className="grid min-w-0 gap-1">
-        <div className="flex flex-wrap items-center gap-2"><h2 id={'media-source-' + source.id} className="text-[15px] font-semibold wrap-anywhere sm:text-base">{source.name}</h2>
-          <Badge variant="secondary">本地 NAS 目录</Badge>
-          {source.useForLxDownloads && <Badge variant="secondary">下载保存位置</Badge>}
-          <StatusDot role="status" tone={error || scanErrors.length ? 'warning' : active ? 'neutral' : 'success'}>{locationStatus}</StatusDot>
-        </div>
-        <p className="wrap-anywhere text-sm text-muted-foreground">{source.location}</p>
-      </div>
-    </header>
+    <SourceHeading source={source} status={locationStatus} tone={error || scanErrors.length ? 'warning' : active || summary?.importProcessing ? 'neutral' : 'success'}
+      actions={<ActionsMenu label={source.name + '的更多操作'} triggerRef={menu} floating triggerClassName="sv-source-more">
+        <Button variant="ghost" className={menuItem} onClick={() => onEdit(menu.current ?? undefined)}>编辑 / 定时扫描</Button>
+        <Button variant="ghost" className={menuItem + ' text-destructive hover:bg-destructive/10 hover:text-destructive'} onClick={onRemove}>移除</Button>
+      </ActionsMenu>} />
+    <SourceMetrics quality={quality} />
+    <div className="sv-source-activity">
+      {active ? <div role="status" className="flex min-w-0 items-center gap-2">
+        <span className="shrink-0">{ingest?.state === 'QUEUED' ? '已排队' : '正在后台扫描入库'}</span><Progress className="max-w-36 grow" aria-label="本地入库进度" />
+      </div> : result ? <p aria-live="polite">扫描完成 · {result.totalSongs} 首 · {result.needsReviewSongs} 首待复核</p>
+        : summary?.importProcessing ? <p role="status">正在处理曲库资料</p>
+          : source.lastScanAt ? <p>最近扫描 <time dateTime={source.lastScanAt}>{new Date(source.lastScanAt).toLocaleString('zh-CN', supportDate)}</time></p> : <p>等待首次扫描</p>}
+      {!!count && <p role="status">正在完善 {count.toLocaleString('zh-CN')} 项资料</p>}
+      {issues.length > 0 && <div className="flex min-w-0 items-center gap-1.5">
+        <p className="truncate" title={issues.map(([value, text]) => value + ' ' + text).join(' · ')}>{issues.map(([value, text]) => value + ' ' + text).join(' · ')}</p>
+        <Button size="sm" variant="ghost" className="px-1.5 text-xs text-primary" onClick={event => onMetadata(event.currentTarget)}>去完善<ArrowRight aria-hidden="true" /></Button>
+      </div>}
     </div>
-    {quality && <Metrics label="歌曲与资料统计" metrics={metrics} />}
-    {issues.length > 0 && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-      {issues.map(([value, text]) => <span key={text}><strong>{value}</strong> {text}</span>)}
-      <Button size="sm" variant="ghost" onClick={event => onMetadata(event.currentTarget)}>去完善<ArrowRight aria-hidden="true" /></Button>
-    </div>}
-    {!!count && <p role="status" className="text-sm text-muted-foreground">正在完善 {count.toLocaleString('zh-CN')} 项资料</p>}
-    {active && <div role="status" className="grid gap-1 text-sm text-muted-foreground">
-      {ingest?.state === 'QUEUED' ? '已排队' : '正在后台扫描入库'}<Progress className="w-full" aria-label="本地入库进度" />
-    </div>}
-    {source.lastScanAt && <small className="text-muted-foreground">最近扫描 {new Date(source.lastScanAt).toLocaleString('zh-CN', supportDate)}</small>}
     {scanErrors.map(message => <p key={message} role="alert" className={warnings}>{message}</p>)}
     {error && <p role="alert" className={warnings}>状态读取失败：{error}，正在重试</p>}
-    {result && <p aria-live="polite" className="text-sm">扫描完成：{result.totalSongs} 首，{result.needsReviewSongs} 首文件名识别不完整</p>}
     <footer className="sv-source-footer">
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
-        <p className="inline-flex flex-wrap items-center gap-1.5"><Clock className="size-3.5" aria-hidden="true" />
-          {source.scanEnabled ? '自动扫描已开启' : '自动扫描未开启'}{source.nextScanAt && <span>下次：{new Date(source.nextScanAt).toLocaleString('zh-CN', supportDate)}</span>}
-        </p>
-        <Button size="sm" variant="ghost" className="px-1.5 text-xs text-primary" disabled={profilesLoading} onClick={event => onRecognition(event.currentTarget)}>
-          文件名识别：{profilesLoading ? '读取中…' : profileName}<ArrowRight aria-hidden="true" />
-        </Button>
-      </div>
-      <div className="flex flex-wrap gap-1">
+      <SourceSchedule source={source} profileName={profileName} profilesLoading={profilesLoading} onRecognition={onRecognition} />
+      <div className="sv-source-actions">
         <Button size="sm" variant="ghost" onClick={onSongs}>查看歌曲</Button>
-        <Button size="sm" variant="outline" onClick={event => onMetadata(event.currentTarget)}>资料管理与导出</Button>
+        <Button size="sm" variant="outline" onClick={event => onMetadata(event.currentTarget)}>资料与导出</Button>
         <Button size="sm" disabled={scanDisabled || active} onClick={() => onScan()}>立即扫描</Button>
-        <ActionsMenu label={source.name + '的更多操作'}>
-          <Button variant="ghost" className={menuItem} onClick={event => onEdit(event.currentTarget)}>编辑 / 定时扫描</Button>
-          <Button variant="ghost" className={menuItem + ' text-destructive hover:bg-destructive/10 hover:text-destructive'} onClick={onRemove}>移除</Button>
-        </ActionsMenu>
       </div>
     </footer>
   </article>
@@ -393,7 +409,6 @@ export function WebDavSourceCard(details: SourceDetails) {
   const [seen, setSeen] = useState(typeof IntersectionObserver === 'undefined')
   const [maintenance, setMaintenance] = useState(false)
   const [importing, setImporting] = useState(false)
-  const countId = useId()
   const row = useRef<HTMLElement>(null)
   const menu = useRef<HTMLButtonElement>(null)
   const maintenanceOpener = useRef<HTMLButtonElement | null>(null)
@@ -438,39 +453,37 @@ export function WebDavSourceCard(details: SourceDetails) {
       inert={maintenance} onFocus={() => setSeen(true)}>
         <ShareImportPanel key={source.location + ':' + (jobId ?? '')} source={source} summary={summary} activity={activity}
           loadJobs={seen || !!jobId} jobId={jobId} onUpdated={onUpdated} onActive={setImporting} onSongs={onSongs} onMaintenance={openMaintenance}
-          heading={<header className="flex min-w-0 gap-2.5">
-            <span className="grid size-9 shrink-0 place-items-center rounded-md bg-secondary text-primary"><FolderOpen className="size-5" aria-hidden="true" /></span>
-            <div className="grid min-w-0 gap-0.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 id={'media-source-' + source.id} className="text-[15px] font-semibold wrap-anywhere sm:text-base">{source.name}</h2>
-                <Badge variant="secondary">WebDAV 远端挂载</Badge>
-                <StatusDot tone={error || scanError ? 'warning' : activity ? 'neutral' : 'success'}>{error || scanError ? '待检查' : activity ? '任务进行中' : '已配置'}</StatusDot>
-              </div>
-              <p className="wrap-anywhere text-sm text-muted-foreground" role="group" aria-label="媒体目录">{displayWebDavLocation(source.location)}</p>
-              {source.lastScanAt && <small className="text-muted-foreground">最近同步 {new Date(source.lastScanAt).toLocaleString('zh-CN', supportDate)}</small>}
-            </div>
-          </header>}
+          heading={<>
+            <SourceHeading source={source} status={error || scanError ? '待检查' : activity || importing ? '任务进行中' : '已配置'}
+              tone={error || scanError ? 'warning' : activity || importing ? 'neutral' : 'success'}
+              actions={<ActionsMenu label={source.name + '的更多操作'} triggerRef={menu} floating triggerClassName="sv-source-more">
+                <Button variant="ghost" className={menuItem} onClick={() => details.onEdit(menu.current ?? undefined)}>编辑 / 定时扫描</Button>
+                {exportButton(share, count, true)}
+                <Button variant="ghost" className={menuItem} aria-haspopup="dialog" onClick={() => openMaintenance()}><Settings aria-hidden="true" />WebDAV 维护与预算</Button>
+                <Button variant="ghost" className={menuItem + ' text-destructive hover:bg-destructive/10 hover:text-destructive'} onClick={details.onRemove}>移除</Button>
+              </ActionsMenu>} />
+            <SourceMetrics quality={summary?.quality} />
+          </>}
+          notices={<>
+            {share.active ? <div className="sv-source-activity flex items-center gap-2" role="status">正在准备资料包
+              <Progress className="max-w-36 grow" max={100} value={share.job?.state === 'WAITING' ? undefined : share.progress} aria-label="导出进度" /></div>
+              : share.download && <Button asChild variant="outline" size="sm" className="self-start"><a href={share.download} download="singverse-share-set.zip"><Download aria-hidden="true" />下载资料包</a></Button>}
+            {share.job?.state === 'FAILED' && <div role="status" className={`flex flex-wrap items-center gap-2 ${warnings}`}>
+              <span>资料包导出失败</span>
+              <Button size="sm" variant="ghost" disabled={share.busy} onClick={() => { void share.start() }}>重试导出</Button>
+            </div>}
+            <ExportError share={share} />
+          </>}
           toolbar={({ choose, selected, disabled }) => <footer className="sv-source-footer">
-            <Button size="sm" variant="ghost" aria-describedby={count != null ? countId : undefined} onClick={onSongs}>
-              查看歌曲{count != null && <Badge id={countId} variant="secondary">{count.toLocaleString('zh-CN')} 首</Badge>}
-            </Button>
-            <Button size="sm" disabled={details.scanDisabled || importing || taskActive(task) || ingestActive(ingest) || !!summary?.importProcessing} onClick={() => details.onScan()}>立即同步</Button>
-            <Button size="sm" variant="outline" disabled={disabled} onClick={event => choose(event.currentTarget)}>
-              <Upload aria-hidden="true" />{selected ? '更换资料包' : '导入共享资料包'}
-            </Button>
-            <ActionsMenu label={source.name + '的更多操作'} triggerRef={menu}>
-              {exportButton(share, count, true)}
-              <Button variant="ghost" className={menuItem} aria-haspopup="dialog" onClick={() => openMaintenance()}><Settings aria-hidden="true" />WebDAV 维护与预算</Button>
-            </ActionsMenu>
+            <SourceSchedule source={source} profileName={details.profileName} profilesLoading={details.profilesLoading} onRecognition={details.onRecognition} />
+            <div className="sv-source-actions">
+              <Button size="sm" variant="ghost" onClick={onSongs}>查看歌曲</Button>
+              <Button size="sm" variant="outline" disabled={disabled} onClick={event => choose(event.currentTarget)}>
+                {selected ? '更换资料包' : '导入资料包'}
+              </Button>
+              <Button size="sm" disabled={details.scanDisabled || importing || taskActive(task) || ingestActive(ingest) || !!summary?.importProcessing} onClick={() => details.onScan()}>立即同步</Button>
+            </div>
           </footer>} />
-        {share.active ? <div className="grid gap-2 text-sm text-muted-foreground" role="status">正在准备资料包
-          <Progress className="w-full" max={100} value={share.job?.state === 'WAITING' ? undefined : share.progress} aria-label="导出进度" /></div>
-          : share.download && <Button asChild variant="outline" className="justify-self-start"><a href={share.download} download="singverse-share-set.zip"><Download aria-hidden="true" />下载资料包</a></Button>}
-        {share.job?.state === 'FAILED' && <div role="status" className={`flex flex-wrap items-center gap-2 ${warnings}`}>
-          <span>资料包导出失败</span>
-          <Button size="sm" variant="ghost" disabled={share.busy} onClick={() => { void share.start() }}>重试导出</Button>
-        </div>}
-        <ExportError share={share} />
     </article>
     {maintenance && <WebDavMaintenance key={source.location} details={details} importing={importing || !!summary?.importProcessing}
       onClose={() => setMaintenance(false)} onCloseAutoFocus={restoreMaintenanceFocus} />}

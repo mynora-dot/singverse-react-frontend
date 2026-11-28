@@ -20,6 +20,14 @@ export function date(value: string | null) {
   const time = new Date(value)
   return Number.isNaN(time.getTime()) ? '时间未知' : time.toLocaleString('zh-CN', { hour12: false })
 }
+const relative = new Intl.RelativeTimeFormat('zh-CN', { numeric: 'auto' })
+export function relativePlaybackTime(value: string) {
+  const minutes = Math.floor((Date.now() - new Date(value).getTime()) / 60_000)
+  if (!Number.isFinite(minutes) || minutes < 0) return date(value)
+  if (minutes >= 1440) return relative.format(-Math.floor(minutes / 1440), 'day')
+  if (minutes >= 60) return relative.format(-Math.floor(minutes / 60), 'hour')
+  return minutes ? relative.format(-minutes, 'minute') : '刚刚'
+}
 export function duration(ms: number) {
   const seconds = Math.max(0, Math.floor(ms / 1000))
   const hours = Math.floor(seconds / 3600)

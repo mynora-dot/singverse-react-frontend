@@ -21,6 +21,12 @@ export function CenterNavigation({ label, tabs, counts, approximate, settings = 
     return tab.path.length
   })
   const highest = Math.max(...matching)
+  const badges = tabs.map(({ path }) => {
+    const count = counts?.[path]
+    if (!count || count <= 0) return ''
+    return count > 99 ? '99+' : count + (approximate === path ? '+' : '')
+  })
+  const badgeLabels = badges.join('|')
 
   useEffect(() => {
     const link = active.current
@@ -30,16 +36,15 @@ export function CenterNavigation({ label, tabs, counts, approximate, settings = 
     if (left < parent.scrollLeft) parent.scrollLeft = left
     const right = left + link.offsetWidth
     if (right > parent.scrollLeft + parent.clientWidth) parent.scrollLeft = right - parent.clientWidth
-  }, [location.pathname, location.search])
+  }, [location.pathname, location.search, badgeLabels])
 
   return <motion.nav layoutScroll aria-label={label} className={settings ? 'sv-settings-nav' : 'sv-center-tabs'}>
     {tabs.map(({ path, label, icon: Icon }, index) => {
       const current = highest >= 0 && matching[index] === highest
-      const count = counts?.[path]
       return <Link key={path} to={path} ref={current ? active : undefined} aria-current={current ? 'page' : undefined}>
         {current && <SelectionIndicator id={indicator} underline={!settings} />}
         {Icon && <Icon aria-hidden="true" />}<span>{label}</span>
-        {count !== undefined && count > 0 && <span className="sv-tab-count">{count > 99 ? '99+' : count + (approximate === path ? '+' : '')}</span>}
+        {badges[index] && <span className="sv-tab-count">{badges[index]}</span>}
       </Link>
     })}
   </motion.nav>

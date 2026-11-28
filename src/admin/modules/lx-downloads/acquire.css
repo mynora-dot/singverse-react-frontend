@@ -1,18 +1,18 @@
-.sv-lx-config { align-items: center; gap: 8px 14px; padding: 7px 10px; }
-.sv-lx-config > :first-child { flex: 1 1 370px; gap: 6px 12px; }
-.sv-lx-config > :last-child { max-width: 100%; margin-inline-start: auto; }
-.sv-lx-config-block { display: flex; flex: 1 1 150px; align-items: center; justify-content: space-between; min-width: 0; gap: 3px; padding-inline-end: 7px; border-inline-end: 1px solid var(--border); }
-.sv-lx-config-block > div { display: grid; min-width: 0; gap: 0; }
-.sv-lx-config-block :is(strong,code,small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sv-lx-config-block small, .sv-lx-config-block code { color: var(--muted-foreground); font-size: 11px; }
-.sv-lx-config-block code { border-radius: 4px; padding-inline: 3px; background: var(--muted); }
-.sv-lx-mode { overflow-x: auto; scrollbar-width: thin; }
-.sv-lx-mode > button { padding-inline: 8px; font-size: 12px; }
+.sv-lx-config-items { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sv-lx-config-chip { max-width: min(100%, 245px); gap: 6px; border-radius: 999px; }
+.sv-lx-mode { max-width: 100%; overflow-x: auto; scrollbar-width: thin; }
+.sv-lx-mode > button { padding-inline: 10px; font-size: 13px; }
 .sv-lx-mode button:focus-visible { outline-offset: -2px; }
-@media (width <= 600px) {
-  .sv-lx-config-block:first-child { flex-basis: 125px; }
-  .sv-lx-config-block { padding-inline-end: 0; border: 0; }
-  .sv-lx-config-block button { width: 32px; padding: 0; }
-  .sv-lx-config-block button span { display: none; }
-  .sv-lx-config > :last-child { flex-wrap: nowrap; margin-inline-start: 0; }
+.sv-lx-search-bar { --sv-inline-search-height: 40px; --sv-inline-search-width: 320px; margin-block-end: 7px; }
+.sv-lx-search-bar [data-slot="search-toolbar"] { flex: 1 1 240px; max-width: 320px; }
+.sv-lx-search-bar [role="radio"] { border: 1px solid var(--border); }
+.sv-lx-search-bar [role="radio"][aria-checked="true"] { border-color: transparent; color: var(--primary); }
+.sv-lx-search-guide {
+  display: grid; justify-items: center; align-content: center; gap: 10px;
+  min-height: 220px; padding: 24px 16px; text-align: center; border: 1px solid var(--border);
+  border-radius: var(--radius-surface); box-shadow: var(--surface-highlight), var(--soft-shadow);
+  background: radial-gradient(ellipse at 50% 0%, var(--secondary), transparent 75%), var(--card);
 }
+.sv-lx-search-guide h2 { font-size: 16px; font-weight: 650; }
+.sv-lx-guide-icon { display: grid; width: 44px; height: 44px; place-items: center; border-radius: 14px; background: var(--secondary); color: var(--primary); }
+.sv-lx-guide-icon svg { width: 20px; height: 20px; }

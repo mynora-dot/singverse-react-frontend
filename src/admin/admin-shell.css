@@ -1,5 +1,6 @@
 .sv-admin-shell {
   --sv-sidebar-size: 236px;
+  --sv-topbar-height: 60px;
   --sv-page-gutter: 28px;
   --sv-mobile-nav-height: 0px;
   --sv-dock-height: 76px;
@@ -32,7 +33,7 @@
   gap: 20px;
   min-width: 0;
   min-height: 0;
-  padding: 18px 12px 12px;
+  padding: 0 12px 12px;
   border-inline-end: 1px solid var(--border);
   background: color-mix(in oklab, var(--sidebar) 88%, transparent);
   box-shadow: var(--surface-highlight);
@@ -41,7 +42,7 @@
   scrollbar-width: thin;
 }
 .sv-admin-brand-row, .sv-admin-brand, .sv-admin-online { display: flex; align-items: center; white-space: nowrap; }
-.sv-admin-brand-row { justify-content: space-between; gap: 6px; padding: 0 7px; }
+.sv-admin-brand-row { flex: none; min-height: var(--sv-topbar-height); justify-content: space-between; gap: 6px; padding: 0 7px; }
 .sv-admin-brand { gap: 8px; min-height: 38px; font-size: 19px; font-weight: 690; letter-spacing: -.035em; }
 .sv-admin-brand img { flex: none; }
 .sv-admin-online { gap: 5px; padding: 2px 7px; border: 1px solid var(--border); border-radius: 999px; background: var(--card); color: var(--muted-foreground); font-size: 11px; font-weight: 550; }
@@ -78,8 +79,13 @@
 
 .sv-admin-workspace { grid-area: workspace; display: grid; grid-template-rows: auto minmax(0, 1fr); min-width: 0; min-height: 0; }
 .sv-admin-topbar {
-  display: flex; align-items: center; min-width: 0; min-height: 58px; padding-inline: var(--sv-page-gutter); gap: 14px;
-  border-block-end: 1px solid var(--border); background: var(--panel); backdrop-filter: blur(var(--panel-blur)) saturate(180%);
+  display: flex; align-items: center; min-width: 0; min-height: var(--sv-topbar-height); padding-inline: var(--sv-page-gutter); gap: 14px;
+  box-shadow: inset 0 -1px transparent;
+  transition: background-color 160ms, box-shadow 160ms;
+}
+.sv-admin-topbar[data-scrolled] {
+  background: var(--panel); backdrop-filter: blur(var(--panel-blur)) saturate(180%);
+  box-shadow: inset 0 -1px var(--border);
 }
 .sv-admin-topbar h1 { flex: 1 1 auto; min-width: 0; overflow: hidden; color: var(--foreground); font-size: 19px; font-weight: 680; letter-spacing: -.025em; white-space: nowrap; text-overflow: ellipsis; }
 .sv-admin-topbar .sv-admin-mobile-menu { display: none; }
@@ -109,7 +115,7 @@
 .sv-admin-search-form button svg, .sv-admin-party-link svg { width: 16px; height: 16px; flex: none; }
 .sv-admin-party-link { display: flex; align-items: center; flex: none; gap: 6px; min-height: 36px; padding-inline: 9px; border-radius: 8px; color: var(--muted-foreground); font-size: 13px; font-weight: 650; white-space: nowrap; }
 .sv-admin-party-link:hover { background: var(--muted); color: var(--primary); }
-.sv-admin-main { min-width: 0; min-height: 0; padding: 20px var(--sv-page-gutter) 30px; overflow: auto; overflow-x: hidden; overscroll-behavior-y: contain; scroll-padding-block: 12px; outline: none; }
+.sv-admin-main { min-width: 0; min-height: 0; padding: 16px var(--sv-page-gutter) 30px; overflow: auto; overflow-x: hidden; scrollbar-gutter: stable; overscroll-behavior-y: contain; scroll-padding-block: 12px; outline: none; }
 .sv-admin-mobile-tabs { display: none; }
 
 @media (width <= 860px) {
@@ -151,8 +157,8 @@
 
 .sv-center-tabs, .sv-settings-nav { position: relative; display: flex; min-width: 0; align-items: center; gap: 4px; }
 .sv-center-tabs {
-  align-items: stretch; border-block-end: 1px solid var(--border); margin-block-end: 17px;
-  padding: 2px 2px 3px; overflow-x: auto; scrollbar-width: thin;
+  align-items: stretch; border-block-end: 1px solid var(--border); margin-block-end: 14px;
+  padding-block-end: 3px; overflow-x: auto; scrollbar-width: thin;
 }
 .sv-center-tabs a, .sv-settings-nav a {
   position: relative; isolation: isolate;
@@ -161,6 +167,8 @@
   transition: background-color 150ms, color 150ms;
 }
 .sv-center-tabs a:hover, .sv-settings-nav a:hover { background: var(--muted); color: var(--foreground); }
+.sv-center-tabs a:first-child { padding-inline-start: 0; }
+.sv-center-tabs a:first-child .sv-control-indicator[data-underline] { inset-inline-start: 0; }
 .sv-center-tabs a[aria-current="page"] { color: var(--primary); font-weight: 610; }
 .sv-center-tabs a:focus-visible, .sv-settings-nav a:focus-visible { outline-offset: -3px; }
 .sv-center-tabs svg, .sv-settings-nav svg { width: 15px; height: 15px; flex: none; }
@@ -171,7 +179,7 @@
   border: 1px solid var(--border); border-radius: var(--radius-surface); background: var(--panel); box-shadow: var(--surface-highlight);
 }
 .sv-settings-nav a[aria-current="page"] { color: var(--foreground); }
-.sv-library-lenses { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-block-end: 14px; }
+.sv-library-lenses { max-width: 100%; }
 @media (width <= 860px) {
   .sv-settings-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .sv-settings-nav { flex-direction: row; overflow-x: auto; padding: 3px; border: 0; border-radius: 0; background: transparent; scrollbar-width: thin; }
@@ -191,8 +199,21 @@
 .sv-library-quick-filters button[aria-pressed="true"] { background: var(--secondary); border-color: transparent; color: var(--primary); }
 
 .sv-library-quick-filters button:hover:not([aria-pressed="true"]) { background: var(--muted); color: var(--foreground); }
+.sv-inline-tools {
+  display: flex; min-width: 0; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px;
+}
+.sv-inline-tools > :last-child:not(:first-child) { margin-inline-start: auto; }
+.sv-inline-search-toolbar [data-slot="search-toolbar-row"] { flex-wrap: wrap; }
+.sv-inline-search {
+  flex: 0 1 auto; inline-size: var(--sv-inline-search-width, 280px); max-inline-size: 100%;
+  min-block-size: var(--sv-inline-search-height, 36px); padding-inline: 2px;
+}
+.sv-inline-search > label { padding-inline: 4px 8px; }
+.sv-inline-search [data-slot="button"] { width: 32px; height: 32px; color: var(--muted-foreground); }
+.sv-inline-search [data-slot="button"]:hover { color: var(--primary); }
 @media (pointer: coarse) {
   .sv-library-quick-filters button { min-height: 44px; }
+  .sv-inline-search [data-slot="button"] { width: 44px; height: 44px; }
 }
 
 .sv-setting-group {

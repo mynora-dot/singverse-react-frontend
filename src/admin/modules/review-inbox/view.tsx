@@ -216,7 +216,7 @@ export function ReviewInbox() {
           {key !== 'all' && !!groups[key as keyof typeof groups].data?.total && <span className="sv-tab-count">{groups[key as keyof typeof groups].data?.total}</span>}
         </button>)}
       </div>
-      <Button type="button" variant="outline" size="sm" onClick={() => visible.forEach(([, group]) => group.retry())}><RefreshCw aria-hidden="true" />刷新{filter === 'all' ? '全部' : '此类'}</Button>
+      <Button type="button" variant="outline" size="sm" className="ml-auto" onClick={() => visible.forEach(([, group]) => group.retry())}><RefreshCw aria-hidden="true" />刷新{filter === 'all' ? '全部' : '此类'}</Button>
     </header>
     {visible.map(([key, group]) => group.error && <Alert key={key} variant="destructive"><AlertDescription className="flex flex-wrap items-center gap-2">
       {filters[key as keyof typeof filters].label} · {group.error}<Button type="button" variant="ghost" size="sm" onClick={group.retry}>重试</Button>
@@ -238,7 +238,7 @@ export function ReviewInbox() {
           <ArrowRight className="sv-inbox-arrow" aria-hidden="true" />
           <div className="sv-inbox-suggestion"><strong title={info.suggestion}>{info.suggestion}</strong>{info.detail && <small title={info.detail}>{info.detail}</small>}</div>
           <div className="sv-inbox-actions">
-            <Button type="button" variant="secondary" size="sm" onClick={() => setActive(row)}>{info.action}</Button>
+            <Button type="button" variant="secondary" size="sm" className="sv-inbox-primary-action" onClick={() => setActive(row)}>{info.action}</Button>
             {row.kind === 'classification' && <Button type="button" variant="ghost" size="sm" className="px-2" aria-label={'手动整理 ' + info.title} onClick={() => setEditing(row)}><Tags aria-hidden="true" /></Button>}
           </div>
         </li>

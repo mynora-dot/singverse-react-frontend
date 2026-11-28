@@ -4,7 +4,6 @@ import { CircleAlert, ChevronLeft, ChevronRight, Plus, RefreshCw, Star, Trash2 }
 import { useEffect, useEffectEvent, useRef, useState, type ComponentProps, type FormEvent } from 'react'
 import { NumberedPages } from '@/components/admin/numbered-pages'
 import { AdminPage, DataPanel, DataToolbar, SearchToolbar } from '@/components/admin'
-import { PageActions } from '@/components/ui/page-header'
 import { SongCover } from '@/components/song-cover'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -220,11 +219,11 @@ export function FavoritesView({ embedded = false, onCount }: { embedded?: boolea
 
   return (
     <AdminPage aria-label="收藏管理" className="gap-3 sm:gap-3">
-      {embedded && <h2 className="font-semibold">家庭红心收藏明细</h2>}
-      {byId.error && <Alert variant="destructive"><AlertTitle>{byId.error}</AlertTitle></Alert>}
-      <PageActions title="收藏管理">
+      <header className="sv-inline-tools">
+        <h2 className="font-semibold">{embedded ? '家庭红心收藏明细' : '家庭红心收藏'}</h2>
         <Button type="button" size="sm" onClick={event => openAdd(event.currentTarget)} disabled={busy}><Plus aria-hidden="true" />添加歌曲</Button>
-      </PageActions>
+      </header>
+      {byId.error && <Alert variant="destructive"><AlertTitle>{byId.error}</AlertTitle></Alert>}
       {readError && (
         <Alert variant="destructive">
           <CircleAlert aria-hidden="true" />
@@ -238,23 +237,25 @@ export function FavoritesView({ embedded = false, onCount }: { embedded?: boolea
       {notice && <p className="text-sm text-primary" role="status">{notice}</p>}
 
       <section className="grid min-w-0 gap-1.5" aria-label="收藏列表">
-        <SearchToolbar compact label="搜索收藏" placeholder="歌名或歌手" clearLabel="清除搜索" maxLength={200}
-          value={query} onChange={setQuery} onClear={() => { setQuery(''); changeFilter({ q: '' }) }}
-          onSubmit={event => { event.preventDefault(); changeFilter({}) }}
-          filters={<select className={cn(fieldClass, 'max-w-[8rem] px-1.5 sm:px-3')} aria-label="收藏可用状态" value={filter.availability}
-            onChange={event => changeFilter({ availability: event.target.value })}>
-            <option value="ALL">全部状态</option><option value="AVAILABLE">可用歌曲</option><option value="UNAVAILABLE">暂不可用</option>
-          </select>} />
-        <DataToolbar actions={<>
-          <select className={cn(fieldClass, 'min-h-9 px-1.5 sm:px-3')} aria-label="收藏排序" value={filter.sort} onChange={event => changeFilter({ sort: event.target.value })}>
-            <option value="RECENT">最近收藏</option><option value="TITLE">歌名排序</option><option value="ARTIST">歌手排序</option>
-          </select>
-          <Button type="button" variant="ghost" size="icon" className="size-9" aria-label="刷新收藏" title="刷新收藏" disabled={busy || loading} onClick={refresh}><RefreshCw aria-hidden="true" /></Button>
-          <Button variant="outline" size="sm" disabled={busy} onClick={() => { setBulk(value => !value); setSelected(new Set()) }}>{bulk ? '完成' : '批量管理'}</Button>
-        </>}>
-          <strong className="text-sm">{page ? `${page.totalFavorites} 首收藏` : loading ? '正在读取收藏…' : '收藏尚未读取'}</strong>
-          {page && filtered && <span className="text-xs text-muted-foreground">找到 {page.totalElements} 首</span>}
-        </DataToolbar>
+        <div className="sv-inline-tools">
+          <SearchToolbar inline label="搜索收藏" placeholder="歌名或歌手" clearLabel="清除搜索" maxLength={200}
+            value={query} onChange={setQuery} onClear={() => { setQuery(''); changeFilter({ q: '' }) }}
+            onSubmit={event => { event.preventDefault(); changeFilter({}) }}
+            filters={<select className={cn(fieldClass, 'max-w-[8rem] px-1.5 sm:px-3')} aria-label="收藏可用状态" value={filter.availability}
+              onChange={event => changeFilter({ availability: event.target.value })}>
+              <option value="ALL">全部状态</option><option value="AVAILABLE">可用歌曲</option><option value="UNAVAILABLE">暂不可用</option>
+            </select>} />
+          <DataToolbar actions={<>
+            <select className={cn(fieldClass, 'min-h-9 px-1.5 sm:px-3')} aria-label="收藏排序" value={filter.sort} onChange={event => changeFilter({ sort: event.target.value })}>
+              <option value="RECENT">最近收藏</option><option value="TITLE">歌名排序</option><option value="ARTIST">歌手排序</option>
+            </select>
+            <Button type="button" variant="ghost" size="icon" className="size-9" aria-label="刷新收藏" title="刷新收藏" disabled={busy || loading} onClick={refresh}><RefreshCw aria-hidden="true" /></Button>
+            <Button variant="outline" size="sm" disabled={busy} onClick={() => { setBulk(value => !value); setSelected(new Set()) }}>{bulk ? '完成' : '批量管理'}</Button>
+          </>}>
+            <strong className="text-sm">{page ? `${page.totalFavorites} 首收藏` : loading ? '正在读取收藏…' : '收藏尚未读取'}</strong>
+            {page && filtered && <span className="text-xs text-muted-foreground">找到 {page.totalElements} 首</span>}
+          </DataToolbar>
+        </div>
         <DataPanel aria-busy={loading} loading={loading && !page} loadingLabel="正在读取收藏"
           bulkActions={bulk && <div className="flex flex-wrap items-center justify-between gap-2">
             <strong className="text-sm">已选 {selected.size} 首（仅当前页）</strong>

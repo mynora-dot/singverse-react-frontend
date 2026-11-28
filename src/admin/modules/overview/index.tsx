@@ -111,14 +111,16 @@ export function OverviewView() {
               const current = toPlayerSong(song)
               const video = !isAudioSong(current)
               const title = songTitle(song)
-              return <article key={song.id} className="min-w-0">
+              return <article key={song.id} className="sv-overview-recent-card">
                 <button className="sv-overview-cover" data-audio={!video || undefined} type="button" aria-label={'播放 ' + title} onClick={() => play(current)}>
-                  <SongCover songId={song.id} title={title} metadata={song.metadata} className={video ? 'size-full rounded-none' : 'h-full w-auto aspect-square rounded-none'} />
+                  <SongCover songId={song.id} title={title} metadata={song.metadata} ambient={!video} className={video ? 'size-full rounded-none' : 'h-full w-auto aspect-square rounded-none'} />
                   {(current.specs || video) && <span className={'sv-media-spec ' + (video ? 'is-video' : '')}>{current.specs || 'MV'}</span>}
                   <span className="sv-overview-play"><Play size={16} fill="currentColor" aria-hidden="true" /></span>
                 </button>
-                <Link to={detailLink(song.id)} onClick={event => setOpener(event.currentTarget)} className="mt-1.5 block truncate rounded-sm text-sm font-semibold hover:text-primary" title={title}>{title}</Link>
-                <p className="truncate text-xs text-muted-foreground">{songArtists(song).join(' / ') || '未知歌手'}</p>
+                <div className="sv-overview-caption">
+                  <Link to={detailLink(song.id)} onClick={event => setOpener(event.currentTarget)} className="truncate rounded-sm text-sm font-semibold hover:text-primary" title={title}>{title}</Link>
+                  <p className="truncate text-xs text-muted-foreground">{songArtists(song).join(' / ') || '未知歌手'}</p>
+                </div>
               </article>
             })}
           </div>}
@@ -176,7 +178,7 @@ export function OverviewView() {
           <Link to={reviewInboxPath}><ListChecks aria-hidden="true" />整理曲库</Link>
         </nav>
       </Section>
-      <div className="grid min-w-0 content-start gap-4">
+      <div className="sv-overview-side">
         <Section title="共享歌单与红心" to="/library/playlists">
           {data && !playlists && <Retry text="暂时无法读取歌单" retry={overview.retry} />}
           {playlists?.slice(0, 3).map(list => <Link key={list.id} className="sv-overview-line" to={'/library/playlists?' + new URLSearchParams({ playlist: list.id })}>

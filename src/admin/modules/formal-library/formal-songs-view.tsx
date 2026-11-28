@@ -1,11 +1,12 @@
-import { ChevronDown, Layers, ListChecks, Play, RefreshCw, SlidersHorizontal } from 'lucide-react'
-import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react'
+import { ChevronDown, Layers, Pencil, Play, RefreshCw, SlidersHorizontal } from 'lucide-react'
+import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { detailsApi } from '@/admin/modules/song-detail/api'
 import { toPlayerSong, useAdminPlayer } from '@/admin/player/admin-player'
-import { ActionsMenu } from '@/components/actions-menu'
-import { AdminPage, DataPanel, DataToolbar, FilterChip, SearchToolbar, StatusDot } from '@/components/admin'
-import { WorkbenchTable } from '@/components/admin/workbench-table'
+import { TrackIdentity } from '@/admin/song-display'
+import { SongColumnsMenu, SongLibraryToolbar, SongResultCount } from '@/admin/song-library-controls'
+import { AdminPage, DataPanel, FilterChip } from '@/components/admin'
+import { MobileCellLabel, WorkbenchTable, type WorkbenchColumn } from '@/components/admin/workbench-table'
 import { Button } from '@/components/ui/button'
 import { ApiError } from '@/lib/auth'
 import { requestId } from '@/lib/request-id'
@@ -15,7 +16,19 @@ import { FormalMetadataDifferences } from './metadata-differences'
 import { FormalMetadataEditor } from './metadata-editor'
 import { BindFile, ConfirmMediaReplacement, MoveFile, NewVersion, Versions, type MediaAction } from './operations'
 import { Artwork, ErrorAlert, field, PageControls, problem, versionLabel } from './shared'
+import '@/admin/song-library.css'
 import './formal-library.css'
+
+const catalogColumns = [
+  { id: 'album', name: '专辑', width: 184 },
+  { id: 'source', name: '资料来源', width: 144 },
+  { id: 'status', name: '资料状态', width: 166 },
+] as const
+type CatalogColumn = (typeof catalogColumns)[number]['id']
+const defaultCatalogColumns: CatalogColumn[] = ['album']
+const indexWidth = 52
+const minTitleWidth = 200
+const actionsWidth = 286
 
 function changeDocument(value: FormalDetail | null, next: FormalDocument) {
   if (!value) return value
@@ -42,7 +55,7 @@ function bookmarkValue(query: URLSearchParams, name: string) {
   return duplicates.length ? '' : value ?? ''
 }
 
-export function FormalSongsView({ searchParams, mediaId }: { searchParams?: string; mediaId?: string }) {
+export function FormalSongsView({ searchParams, mediaId, lenses, addSource }: { searchParams?: string; mediaId?: string; lenses?: ReactNode; addSource?: ReactNode }) {
   const location = useLocation()
   const navigate = useNavigate()
   const currentQuery = searchParams ?? location.search
@@ -52,8 +65,9 @@ export function FormalSongsView({ searchParams, mediaId }: { searchParams?: stri
   const requestedPage = Number(bookmarkValue(query, 'page'))
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1
   const listKey = JSON.stringify([querySearch, querySource, page])
-  const [search, setSearch] = useState(querySearch)
-  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const [visibleColumns, setVisibleColumns] = useState<CatalogColumn[]>(defaultCatalogColumns)
+  const [compact, setCompact] = useState(false)
   const [listSnapshot, setListSnapshot] = useState<{ key: string; items: FormalDocument[]; totalElements: number }>()
   const [sources, setSources] = useState<{ id: string; name: string }[]>([])
   const [counts, setCounts] = useState<Record<string, number>>({})
@@ -103,6 +117,9 @@ export function FormalSongsView({ searchParams, mediaId }: { searchParams?: stri
   const variantRead = useRef<AbortController | null>(null)
   const diffRead = useRef<AbortController | null>(null)
   const mediaRead = useRef<AbortController | null>(null)
+  const filterTrigger = useRef<HTMLButtonElement>(null)
+  const sourceSelect = useRef<HTMLSelectElement>(null)
+  const filterPanelId = useId()
   const attempts = useRef(new Map<string, { body: string; id: string }>())
   const visibleList = listSnapshot?.key === listKey ? listSnapshot : undefined
   const items = visibleList?.items ?? []
@@ -117,8 +134,10 @@ export function FormalSongsView({ searchParams, mediaId }: { searchParams?: stri
       for (const read of [songRead, variantRead, diffRead, mediaRead]) read.current?.abort()
     }
   }, [])
-  useEffect(() => setSearch(querySearch), [page, querySearch, querySource])
   useEffect(() => { latestQuery.current = currentQuery }, [currentQuery])
+  useEffect(() => {
+    if (filtersOpen) sourceSelect.current?.focus({ preventScroll: true })
+  }, [filtersOpen])
 
   useEffect(() => {
     if (mediaId) return
@@ -166,18 +185,21 @@ export function FormalSongsView({ searchParams, mediaId }: { searchParams?: stri
     setListAttempt(value => value + 1)
   }
 
-  function searchCatalog(nextPage = 1, source = querySource) {
+  function searchCatalog(nextPage = 1, source = querySource, keyword = querySearch) {
     const params = new URLSearchParams(currentQuery)
     params.set('lens', 'formal')
-    for (const [key, value] of [['search', search.trim()], ['sourceId', source], ['page', nextPage > 1 ? String(nextPage) : '']]) {
+    for (const [key, value] of [['search', keyword.trim()], ['sourceId', source], ['page', nextPage > 1 ? String(nextPage) : '']]) {
       if (value) params.set(key, value)
       else params.delete(key)
     }
-    const next = { pathname: '/library/songs', search: '?' + params.toString() }
-    if (next.search === location.search && !location.hash) refreshList()
+    const next = { pathname: '/library/songs', search: '?' + params.toString(), hash: location.hash }
+    if (next.search === location.search) refreshList()
     else void navigate(next, { replace: true })
   }
-  function submit(event: FormEvent) { event.preventDefault(); searchCatalog() }
+  function closeFilters() {
+    setFiltersOpen(false)
+    filterTrigger.current?.focus({ preventScroll: true })
+  }
 
   async function openVariant(id: string, childPage = 0, keepFiles = false) {
     variantRead.current?.abort()
@@ -517,75 +539,123 @@ export function FormalSongsView({ searchParams, mediaId }: { searchParams?: stri
   </>
   if (mediaId) return forms
 
+  const shownColumns = catalogColumns.filter(column => visibleColumns.includes(column.id))
+  const minWidth = indexWidth + minTitleWidth + actionsWidth + shownColumns.reduce((total, column) => total + column.width, 0)
+  const tableColumns: WorkbenchColumn<FormalDocument>[] = [
+    { key: 'index', title: <span title="曲目序号">#</span>, width: indexWidth, align: 'center', className: 'sv-track-cell--lead sv-formal-index',
+      render: (_, __, index) => <span className="sv-track-index">{String((page - 1) * 20 + index + 1).padStart(2, '0')}</span> },
+    { key: 'song', title: '歌曲 / 歌手', className: 'sv-track-cell--identity', render: (_, item) => {
+      const title = formalTitle(item)
+      const differences = differenceCounts[item.id]
+      return <TrackIdentity title={title} artists={formalArtists(item)} onOpen={() => void openSong(item.id)}
+        artwork={<Artwork cover={item.fields.cover} className="sv-track-artwork" />}
+        exception={differences > 0 && <button type="button" className="sv-track-alert" disabled={differenceId === item.id}
+          onClick={() => void inspect(item)}>{differences} 项差异待核对</button>} />
+    } },
+    ...shownColumns.map(({ id, name, width }): WorkbenchColumn<FormalDocument> => ({
+      key: id, title: name, width, className: id === 'album' ? 'sv-table-desktop-cell' : 'sv-track-cell--extra',
+      render: (_, item) => {
+        if (id === 'album') {
+          const album = typeof item.fields.album === 'string' ? item.fields.album : ''
+          return <div className="sv-track-column truncate" title={album || undefined}>{album}</div>
+        }
+        if (id === 'source') return <div className="sv-track-column">
+          <MobileCellLabel>{name}</MobileCellLabel>{formalStateLabel(item.states.title)}
+        </div>
+        const differences = differenceCounts[item.id]
+        return <div className="sv-track-column">
+          <MobileCellLabel>{name}</MobileCellLabel>
+          <span>{differences === undefined ? '差异尚未读取' : differences ? `${differences} 项待核对` : '资料已保存'}</span>
+          <Button type="button" variant="ghost" size="sm" disabled={differenceId === item.id}
+            onClick={() => void inspect(item)}>查看差异</Button>
+        </div>
+      },
+    })),
+    { key: 'actions', title: '版本', width: actionsWidth, align: 'right', className: 'sv-track-cell--tail', render: (_, item) => {
+      const expanded = expandedId === item.id
+      const count = versionCounts[item.id]
+      return <div className="sv-formal-track-actions">
+        <button className="sv-formal-version-button" type="button" aria-label={`${expanded ? '收起' : '展开'} ${formalTitle(item)} 的版本`}
+          title={count === undefined ? '查看版本' : count + ' 个版本'} aria-expanded={expanded}
+          onClick={() => setExpandedId(expanded ? '' : item.id)}>
+          {count === undefined ? '版本' : <>{count}<span className="sv-formal-version-unit"> 个版本</span></>}<ChevronDown aria-hidden="true" />
+        </button>
+        <Button type="button" variant="ghost" size="sm" className="sv-track-reveal sv-formal-track-action"
+          aria-label="版本管理" title="版本管理" onClick={() => void openSong(item.id)}>
+          <Layers aria-hidden="true" /><span className="sv-track-action-label">版本管理</span>
+        </Button>
+        <Button type="button" variant="ghost" size="sm" className="sv-track-reveal sv-formal-track-action"
+          aria-label="订正资料" title="订正资料" onClick={() => setEditing(item)}>
+          <Pencil aria-hidden="true" /><span className="sv-track-action-label">订正资料</span>
+        </Button>
+      </div>
+    } },
+  ]
+
   return (
-    <AdminPage aria-label="歌曲与版本" className="gap-3 sm:gap-4">
-      {countsError && <div className="grid justify-items-start gap-2"><ErrorAlert message={countsError} /><Button variant="outline" size="sm" onClick={() => setCountsAttempt(value => value + 1)}>重试全库统计</Button></div>}
+    <AdminPage aria-label="歌曲与版本" className="sv-song-library gap-2">
       {notice && <p className="text-sm text-primary" role="status">{notice}</p>}
-      <div className="grid min-w-0 gap-1.5" aria-label="正式歌曲列表" aria-busy={loading}>
-        <SearchToolbar searchLabel="歌曲资料搜索与筛选" label="搜索正式歌曲资料" placeholder="歌名、演唱者或别名" maxLength={200}
-          value={search} onChange={setSearch} onSubmit={submit} filters={<>
-            <Button type="button" className="px-2.5 sm:hidden" variant="outline" aria-expanded={mobileFiltersOpen} aria-controls="formal-source-filter" onClick={() => setMobileFiltersOpen(value => !value)}>
+      <div className="grid min-w-0 gap-1.5" aria-label="正式歌曲列表">
+        <div className="min-w-0" onKeyDown={event => {
+          if (!filtersOpen || event.key !== 'Escape') return
+          event.preventDefault()
+          event.stopPropagation()
+          closeFilters()
+        }}>
+          <SongLibraryToolbar lenses={lenses}>
+            <SongResultCount loading={loading} count={total} error={error} />
+            <Button ref={filterTrigger} type="button" variant="ghost" size="sm" className="sv-song-filter-trigger"
+              aria-label="媒体来源筛选" aria-expanded={filtersOpen} aria-controls={filterPanelId}
+              onClick={() => filtersOpen ? closeFilters() : setFiltersOpen(true)}>
               <SlidersHorizontal aria-hidden="true" />筛选
+              {querySource && <span aria-hidden="true" className="sv-song-filter-badge">1</span>}
             </Button>
-            <div id="formal-source-filter" className={cn('max-sm:absolute max-sm:top-full max-sm:right-0 max-sm:z-10 max-sm:mt-1', !mobileFiltersOpen && 'hidden sm:block')}>
-              <select className={cn(field, 'max-w-60')} aria-label="媒体来源" value={querySource}
-                onChange={event => { searchCatalog(1, event.target.value); setMobileFiltersOpen(false) }}>
-                <option value="">全部来源</option>
-                {querySource && !sources.some(source => source.id === querySource) && <option value={querySource}>当前来源</option>}
-                {sources.map(source => <option key={source.id} value={source.id}>{source.name}</option>)}
-              </select>
+            <SongColumnsMenu columns={catalogColumns} visible={visibleColumns} defaults={defaultCatalogColumns}
+              onChange={setVisibleColumns} compact={compact} onCompactChange={setCompact} />
+            {addSource}
+          </SongLibraryToolbar>
+          <div className="sv-song-filter-disclosure" data-open={filtersOpen}>
+            <div className="min-h-0 overflow-hidden" inert={!filtersOpen} aria-hidden={!filtersOpen}>
+              <section id={filterPanelId} aria-label="媒体来源筛选" className="sv-song-filter-panel">
+                <label className="grid max-w-64 gap-1 text-sm font-medium">媒体来源
+                  <select ref={sourceSelect} className={cn(field, 'w-full')} value={querySource}
+                    onChange={event => searchCatalog(1, event.target.value)}>
+                    <option value="">全部来源</option>
+                    {querySource && !sources.some(source => source.id === querySource) && <option value={querySource}>当前来源</option>}
+                    {sources.map(source => <option key={source.id} value={source.id}>{source.name}</option>)}
+                  </select>
+                </label>
+                {countsError && <div className="grid justify-items-start gap-2">
+                  <ErrorAlert message={countsError} /><Button variant="outline" size="sm" onClick={() => setCountsAttempt(value => value + 1)}>重试全库统计</Button>
+                </div>}
+                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  <p>全库 {counts.SONG ?? '—'} 首歌曲 · {counts.VARIANT ?? '—'} 个版本 · {counts.MEDIA ?? '—'} 个媒体文件</p>
+                  <Button type="button" size="sm" variant="ghost" disabled={loading} onClick={refreshList}><RefreshCw aria-hidden="true" />刷新歌曲资料</Button>
+                </div>
+              </section>
             </div>
-          </>} chips={querySource && <FilterChip label={findSource(querySource)} onRemove={() => searchCatalog(1, '')}>{findSource(querySource)}</FilterChip>} />
+          </div>
+        </div>
+        {(querySearch || querySource) && <div className="flex min-w-0 flex-wrap gap-1.5" role="group" aria-label="当前筛选条件">
+          {querySearch && <FilterChip label={querySearch} onRemove={() => searchCatalog(1, querySource, '')}>{querySearch}</FilterChip>}
+          {querySource && <FilterChip label={findSource(querySource)} onRemove={() => searchCatalog(1, '')}>{findSource(querySource)}</FilterChip>}
+        </div>}
         <ErrorAlert message={error || sourceError} />
         <ErrorAlert message={actionError} />
         {error && <Button variant="outline" size="sm" className="justify-self-start" onClick={refreshList}>重试读取歌曲列表</Button>}
         {sourceError && <Button variant="outline" size="sm" className="justify-self-start" onClick={() => setSourceAttempt(value => value + 1)}>重试媒体来源</Button>}
-        <DataToolbar className="gap-x-2">
-          <h2 className="sr-only">搜索结果</h2>
-          <p className="text-xs text-muted-foreground" role="status">{loading ? '正在读取…' : `共 ${total} 首`}</p>
-          <p className="text-xs text-muted-foreground" aria-live="polite">全库 {counts.SONG ?? '—'} 首歌曲 · {counts.VARIANT ?? '—'} 个版本 · {counts.MEDIA ?? '—'} 个媒体文件</p>
-          <Button type="button" size="sm" variant="ghost" className="ml-auto" aria-label="刷新歌曲资料" disabled={loading} onClick={refreshList}><RefreshCw aria-hidden="true" />刷新</Button>
-        </DataToolbar>
-        <DataPanel loading={loading && !items.length} loadingLabel="正在读取歌曲资料"
+        <DataPanel className="sv-track-panel" aria-busy={loading} loading={loading && !items.length} loadingLabel="正在读取歌曲资料"
           empty={!items.length && !error && <><p>还没有符合条件的歌曲资料</p><Button variant="outline" asChild><Link to="/library/media">添加媒体来源或导入资料包</Link></Button></>}
-          pagination={total > 0 && <PageControls page={page} total={total} loading={loading} onPage={next => searchCatalog(next)} />}>
-          {!!items.length && <WorkbenchTable label="歌曲与版本" className="sv-table--two-column" stacked
+          pagination={total > 20 && <PageControls page={page} total={total} loading={loading} onPage={next => searchCatalog(next)} />}>
+          {!!items.length && <WorkbenchTable label="歌曲与版本" scrollLabel="聚合曲目表" minWidth={minWidth}
+            className="sv-track-table sv-formal-song-table" stacked compact={compact}
             tableLayout="fixed" dataSource={items} rowKey="id"
             expandable={{ showExpandColumn: false, expandedRowKeys: expandedId ? [expandedId] : [],
               expandedRowClassName: () => 'sv-formal-expanded',
               expandedRowRender: item => <VersionPreview key={item.id} songId={item.id}
                 onDetails={openFileDetails}
                 onManage={id => void openSong(item.id, 0, false, id)} /> }}
-            columns={[
-              { key: 'song', title: '歌曲 / 演唱者', render: (_, item) => (
-                <div className="flex items-center gap-2">
-                  <Artwork cover={item.fields.cover} className="size-9 sm:size-10" />
-                  <div className="grid min-w-0">
-                    <button type="button" className="rounded-sm text-left text-[15px] font-semibold wrap-anywhere hover:text-primary max-md:min-h-11 sm:text-base" onClick={() => void openSong(item.id)}>{formalTitle(item)}</button>
-                    <p className="text-xs text-muted-foreground wrap-anywhere">{formalArtists(item)}</p>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <button className="sv-formal-version-button" type="button" aria-label={`展开 ${formalTitle(item)} 的版本`} aria-expanded={expandedId === item.id}
-                        onClick={() => setExpandedId(expandedId === item.id ? '' : item.id)}><ChevronDown aria-hidden="true" />{versionCounts[item.id] === undefined ? '版本' : versionCounts[item.id] + ' 个版本'}</button>
-                      {!!differenceCounts[item.id] && <button type="button" className="sv-formal-difference" onClick={() => void inspect(item)}>差异 {differenceCounts[item.id]}</button>}
-                    </div>
-                    <StatusDot className="md:hidden" tone={differenceCounts[item.id] ? 'warning' : 'success'}>{differenceCounts[item.id] ? `${differenceCounts[item.id]} 项待核对` : '资料已保存'}</StatusDot>
-                  </div>
-                </div>
-              ) },
-              { key: 'source', title: '资料来源', width: '17%', className: 'sv-table-desktop-cell text-muted-foreground', render: (_, item) => formalStateLabel(item.states.title) },
-              { key: 'status', title: '状态', width: '15%', className: 'sv-table-desktop-cell', render: (_, item) => (
-                <StatusDot tone={differenceCounts[item.id] ? 'warning' : 'success'}>{differenceCounts[item.id] ? `${differenceCounts[item.id]} 项待核对` : '资料已保存'}</StatusDot>
-              ) },
-              { key: 'actions', title: '操作', width: 230, align: 'right', render: (_, item) => (
-                <div className="flex flex-wrap items-center justify-end">
-                  <Button size="sm" className="max-md:size-11 max-md:px-0" variant="ghost" aria-label="查看版本与文件" title="查看版本与文件" onClick={() => void openSong(item.id)}><Layers aria-hidden="true" /><span className="hidden md:inline">查看版本与文件</span></Button>
-                  <Button size="sm" className="max-md:size-11 max-md:px-0" variant="ghost" aria-label="查看差异" title="查看差异" disabled={differenceId === item.id} onClick={() => void inspect(item)}><ListChecks className="md:hidden" aria-hidden="true" /><span className="hidden md:inline">查看差异</span></Button>
-                  <ActionsMenu floating label={`${formalTitle(item)}的更多操作`} triggerClassName="border-transparent bg-transparent md:size-9">
-                    <Button variant="ghost" size="sm" className="justify-start" onClick={() => setEditing(item)}>订正资料</Button>
-                  </ActionsMenu>
-                </div>
-              ) },
-            ]} />}
+            columns={tableColumns} />}
         </DataPanel>
       </div>
       {forms}

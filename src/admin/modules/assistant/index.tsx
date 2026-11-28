@@ -1,4 +1,4 @@
-import { ArrowRight, ClipboardCheck, Clock3, List, MessageSquare, Plus, Search, Trash2, X } from 'lucide-react'
+import { ArrowRight, ClipboardCheck, Clock3, List, MessageSquare, Plus, Search, Settings, Trash2, X } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -6,7 +6,6 @@ import { Badge } from '@/components/ui/badge'
 import { AdminPage } from '@/components/admin'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
-import { PageActions } from '@/components/ui/page-header'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { useConfirmation } from '@/components/use-confirmation'
 import { cn } from '@/lib/utils'
@@ -191,34 +190,42 @@ export function AssistantWorkbench() {
 
   return (
     <AdminPage className="gap-3 sm:gap-4">
-      <PageActions title="管理助手" context={<Badge variant={state.status?.ready ? 'success' : 'secondary'}>{statusLabel}</Badge>}>
-          <Dialog open={historyOpen} onOpenChange={open => { if (open) setHistoryError(''); setHistoryOpen(open) }}>
-            <DialogTrigger asChild><Button type="button" variant="outline" size="sm" className="max-sm:size-9 max-sm:px-0" aria-label="会话历史" title="会话历史"><Clock3 aria-hidden="true" /><span className="hidden sm:inline">会话历史</span></Button></DialogTrigger>
-            <DialogContent className="max-w-xl" footer={<Button type="button" variant="destructive-outline" size="sm"
-              disabled={clearing || state.busy || !state.conversations.length || state.conversations.some(item => !!item.activeRunId)}
-              onClick={() => void clearHistory()}>{clearing ? '正在清空…' : '清空会话历史'}</Button>} onPointerDownOutside={event => event.preventDefault()}
-              header={<DialogHeader><DialogTitle>会话历史</DialogTitle><DialogDescription className="sr-only">切换或删除已保存会话</DialogDescription></DialogHeader>}>
-              {historyError && <Alert variant="destructive"><AlertDescription>{historyError}</AlertDescription></Alert>}
-              <div className="divide-y divide-border">
-                {state.conversations.map(item => <div className={cn('flex items-center gap-2', item.id === conversationId && 'bg-muted')} key={item.id}>
-                  <button type="button" className="grid min-w-0 flex-1 gap-0.5 rounded-md p-2.5 text-left text-sm hover:bg-muted/40" onClick={() => { setHistoryOpen(false); void selectConversation(item.id) }}>
-                    <strong className="wrap-anywhere">{item.title}</strong><small className="text-muted-foreground">{time(item.updatedAt)}{item.activeRunId && ' · 有活动运行'}</small>
-                  </button>
-                  <Button type="button" variant="destructive-outline" size="icon" className="size-9 border-transparent bg-transparent" aria-label={`删除会话 ${item.title}`} disabled={clearing || state.busy || !!state.selecting || !!item.activeRunId}
-                    onClick={() => void remove(item.id)}><Trash2 aria-hidden="true" /></Button>
-                </div>)}
-                {!state.conversations.length && <p className="text-sm text-muted-foreground">还没有对话记录。</p>}
-              </div>
-            </DialogContent>
-          </Dialog>
-          <Button type="button" size="sm" disabled={state.busy || !!state.selecting} onClick={() => void newConversation()}><Plus aria-hidden="true" />新建对话</Button>
-      </PageActions>
-      <nav className="flex flex-wrap gap-2 border-b border-border md:hidden" aria-label="助手视图">
-        <Button type="button" variant="ghost" size="sm" className="rounded-none border-b-2 border-transparent px-1.5 aria-current:border-primary aria-current:text-primary" aria-current={tab === 'chat' ? 'page' : undefined} onClick={() => setTab('chat')}><MessageSquare aria-hidden="true" />对话</Button>
-        <Button type="button" variant="ghost" size="sm" className="rounded-none border-b-2 border-transparent px-1.5 aria-current:border-primary aria-current:text-primary" aria-current={tab === 'results' ? 'page' : undefined} onClick={showPendingResults}><ClipboardCheck aria-hidden="true" />结果与操作 {pending.length ? `${pending.length} 待确认` : ''}</Button>
-      </nav>
-      <div className={cn('grid min-w-0 overflow-hidden rounded-[0.625rem] border border-border bg-card md:grid-cols-[minmax(0,1.65fr)_minmax(15rem,1fr)]',
-        (state.status?.ready || !!state.detail?.runs.length) && 'md:h-[max(28rem,calc(100dvh-var(--sv-player-floor)-8.75rem))]')}>
+      <div className={cn('grid min-w-0 overflow-hidden rounded-2xl border border-border bg-card md:grid-cols-[minmax(0,1.65fr)_minmax(15rem,1fr)] md:grid-rows-[auto_minmax(0,1fr)]',
+        (state.status?.ready || !!state.detail?.runs.length) && 'md:h-[max(28rem,calc(100dvh-var(--sv-player-floor)-6.75rem))]')}>
+        <header className="sv-inline-tools border-b border-border px-3 py-2 md:col-span-full sm:px-4">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <h2 className="flex items-center gap-2 font-semibold"><MessageSquare className="size-4 text-primary" aria-hidden="true" />与助手对话</h2>
+            <Badge variant={state.status?.ready ? 'success' : 'secondary'} role="status">{statusLabel}</Badge>
+            {state.status?.model && <small className="max-w-48 truncate text-muted-foreground" title={state.status.model}>{state.status.model}</small>}
+          </div>
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
+            <Button asChild variant="ghost" size="icon"><Link to="/system/ai/features/assistant" aria-label="助手设置" title="助手设置"><Settings aria-hidden="true" /></Link></Button>
+            <Dialog open={historyOpen} onOpenChange={open => { if (open) setHistoryError(''); setHistoryOpen(open) }}>
+              <DialogTrigger asChild><Button type="button" variant="outline" size="sm"><Clock3 aria-hidden="true" />会话历史</Button></DialogTrigger>
+              <DialogContent className="max-w-xl" footer={<Button type="button" variant="destructive-outline" size="sm"
+                disabled={clearing || state.busy || !state.conversations.length || state.conversations.some(item => !!item.activeRunId)}
+                onClick={() => void clearHistory()}>{clearing ? '正在清空…' : '清空会话历史'}</Button>} onPointerDownOutside={event => event.preventDefault()}
+                header={<DialogHeader><DialogTitle>会话历史</DialogTitle><DialogDescription className="sr-only">切换或删除已保存会话</DialogDescription></DialogHeader>}>
+                {historyError && <Alert variant="destructive"><AlertDescription>{historyError}</AlertDescription></Alert>}
+                <div className="divide-y divide-border">
+                  {state.conversations.map(item => <div className={cn('flex items-center gap-2', item.id === conversationId && 'bg-muted')} key={item.id}>
+                    <button type="button" className="grid min-w-0 flex-1 gap-0.5 rounded-md p-2.5 text-left text-sm hover:bg-muted/40" onClick={() => { setHistoryOpen(false); void selectConversation(item.id) }}>
+                      <strong className="wrap-anywhere">{item.title}</strong><small className="text-muted-foreground">{time(item.updatedAt)}{item.activeRunId && ' · 有活动运行'}</small>
+                    </button>
+                    <Button type="button" variant="destructive-outline" size="icon" className="size-9 border-transparent bg-transparent" aria-label={`删除会话 ${item.title}`} disabled={clearing || state.busy || !!state.selecting || !!item.activeRunId}
+                      onClick={() => void remove(item.id)}><Trash2 aria-hidden="true" /></Button>
+                  </div>)}
+                  {!state.conversations.length && <p className="text-sm text-muted-foreground">还没有对话记录。</p>}
+                </div>
+              </DialogContent>
+            </Dialog>
+            <Button type="button" size="sm" disabled={state.busy || !!state.selecting} onClick={() => void newConversation()}><Plus aria-hidden="true" />新建对话</Button>
+          </div>
+        </header>
+        <nav className="flex flex-wrap gap-2 border-b border-border px-3 md:hidden" aria-label="助手视图">
+          <Button type="button" variant="ghost" size="sm" className="rounded-none border-b-2 border-transparent px-1.5 aria-current:border-primary aria-current:text-primary" aria-current={tab === 'chat' ? 'page' : undefined} onClick={() => setTab('chat')}><MessageSquare aria-hidden="true" />对话</Button>
+          <Button type="button" variant="ghost" size="sm" className="rounded-none border-b-2 border-transparent px-1.5 aria-current:border-primary aria-current:text-primary" aria-current={tab === 'results' ? 'page' : undefined} onClick={showPendingResults}><ClipboardCheck aria-hidden="true" />结果与操作 {pending.length ? `${pending.length} 待确认` : ''}</Button>
+        </nav>
         <ConversationPane className={cn('min-h-0', tab === 'chat' ? 'flex' : 'hidden md:flex')} onResults={showPendingResults} />
         <section className={cn('min-h-0 min-w-0 flex-col border-border md:flex md:border-l', tab === 'results' ? 'flex' : 'hidden')} aria-label="结果与操作">
           <header className="flex flex-wrap items-center justify-between gap-1.5 border-b border-border bg-muted/65 px-3 py-1.5 sm:px-4">

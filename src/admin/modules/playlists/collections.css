@@ -1,4 +1,5 @@
-.sv-collection-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.sv-collections-page { container: collections / inline-size; }
+.sv-collection-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); align-items: stretch; gap: 12px; }
 .sv-collection-grid > article {
   grid-template-rows: 1fr auto; border-radius: var(--radius-surface);
   box-shadow: var(--surface-highlight), var(--soft-shadow); transition: background-color 150ms;
@@ -34,11 +35,12 @@
 .sv-collection-create { display: flex; min-height: 136px; align-items: center; justify-content: center; flex-wrap: wrap; gap: 7px; padding: 12px; border: 1px dashed var(--control-border); border-radius: var(--radius-surface); color: var(--primary); font-size: 13px; font-weight: 680; }
 .sv-collection-create:hover { background: var(--secondary); }
 .sv-collection-create svg { width: 17px; height: 17px; }
-.sv-collection-create:nth-child(4n + 1):not(:first-child) { grid-column: 1 / -1; min-height: 58px; }
+@container collections (width >= 660px) {
+  .sv-collection-grid[data-three] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 .sv-playlist-editor-art { aspect-ratio: 1; }
 .sv-playlist-mode { flex-wrap: wrap; width: fit-content; margin-block-end: 8px; }
 .sv-playlist-mode svg { width: 15px; height: 15px; }
 .sv-playlist-grip { display: flex; min-width: 26px; flex: none; cursor: grab; align-items: center; gap: 1px; color: var(--muted-foreground); font-size: 11px; }
 .sv-playlist-grip:active { cursor: grabbing; }
-@media (width <= 940px) { .sv-collection-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (width < 768px) { .sv-playlist-editor-art { flex: none; width: 62px; } }

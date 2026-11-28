@@ -1,4 +1,4 @@
-import { ArrowRight, MessageSquare, Pause, RefreshCw, Send, Settings } from 'lucide-react'
+import { ArrowRight, Pause, RefreshCw, Send, Sparkles } from 'lucide-react'
 import { useEffect, useId, useRef } from 'react'
 import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
@@ -47,27 +47,26 @@ export function ConversationPane({ compact = false, onResults, className }: { co
   }, [lastConversation, rowText, entryCount, active?.status, pending.length])
 
   const ready = !!state.status?.ready
-  const modelLabel = state.status?.model || (!state.status && state.loading ? '正在读取模型状态' : '')
+  const needsSetup = state.status && !ready ? state.status : undefined
+  const centeredSetup = needsSetup && !rows.length && !pending.length && !state.selecting && !activityText
   const canSend = ready && !!state.draft.trim() && !state.loading && !state.selecting && !state.busy && !active
   const canRetry = (id: string) => ready && !active && !state.selecting && !state.busy && !state.detail?.operations.some(operation => operation.runId === id && ['APPROVED', 'EXECUTING', 'SUCCEEDED', 'UNCERTAIN'].includes(operation.state))
 
   return (
     <section className={cn('flex min-w-0 flex-col bg-card', compact && 'text-sm', className)} aria-label="助手对话">
-      {!compact && <header className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1 border-b border-border px-3 py-1.5 sm:px-4">
-        <strong className="flex items-center gap-2"><MessageSquare className="size-4" aria-hidden="true" />与助手对话</strong>
-        {modelLabel && <small className="mr-auto min-w-0 text-muted-foreground wrap-anywhere">{modelLabel}</small>}
-        <Button asChild variant="ghost" size="icon" className="ml-auto size-9"><Link to="/system/ai/features/assistant" aria-label="助手设置"><Settings aria-hidden="true" /></Link></Button>
-      </header>}
-      {state.status && !ready && <div className="grid gap-2 border-b border-border bg-muted px-3 py-3 text-sm sm:px-4">
-        <strong>先配置助手模型</strong><p className="wrap-anywhere">{state.status.message}</p>
-        <Button asChild className="justify-self-start">
-          <Link to={safeBusinessPage(state.status.settingsPage) || '/system/ai/features/assistant'}>前往助手设置<ArrowRight aria-hidden="true" /></Link>
-        </Button>
-      </div>}
-      <div ref={messages} role="log" aria-label="对话记录" className={cn('grid min-h-0 flex-1 content-start gap-3 overflow-y-auto overscroll-contain',
+      <div ref={messages} role="log" aria-label="对话记录" className={cn('grid min-h-0 flex-1 gap-3 overflow-y-auto overscroll-contain',
         compact ? 'max-h-72' : 'max-h-[min(55dvh,32rem)] md:max-h-none',
-        (ready || rows.length > 0 || state.selecting || pending.length > 0 || activityText) && 'p-3 sm:p-4')}
+        centeredSetup ? 'min-h-64 content-center justify-items-center' : 'content-start',
+        (needsSetup || ready || rows.length > 0 || state.selecting || pending.length > 0 || activityText) && 'p-3 sm:p-4')}
         onScroll={() => { const element = messages.current; if (element) follow.current = element.scrollHeight - element.scrollTop - element.clientHeight < 100 }}>
+        {needsSetup && <div className="grid w-full max-w-[25rem] justify-items-center gap-2 rounded-2xl border border-border bg-linear-to-br from-card to-secondary/80 px-4 py-5 text-center shadow-sm sm:px-6">
+          <span className="grid size-10 place-items-center rounded-xl bg-secondary text-primary"><Sparkles className="size-5" aria-hidden="true" /></span>
+          <h2 className="text-base font-semibold">先配置助手模型</h2>
+          <p className="text-sm text-muted-foreground wrap-anywhere">{needsSetup.message}</p>
+          <Button asChild size="sm" className="mt-1">
+            <Link to={safeBusinessPage(needsSetup.settingsPage) || '/system/ai/features/assistant'}>前往助手设置<ArrowRight aria-hidden="true" /></Link>
+          </Button>
+        </div>}
         {state.selecting && <p role="status" className="text-sm text-muted-foreground">正在打开会话…</p>}
         {ready && !rows.length && <div className="grid gap-3">
           <h2 className="font-semibold">新对话</h2>

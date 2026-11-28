@@ -10,15 +10,17 @@ export const field = 'sv-field w-full'
 export const muted = 'text-sm text-muted-foreground wrap-anywhere'
 export const group = 'flex flex-wrap items-center gap-2'
 
-export function PlatformBadge({ platform, compact = false }: { platform: string; compact?: boolean }) {
+const shortPlatformNames: Record<string, string> = { wy: '网易云', tx: 'QQ', kg: '酷狗', kw: '酷我', mg: '咪咕', qs: '汽水' }
+
+export function PlatformBadge({ platform, compact = false, short = false }: { platform: string; compact?: boolean; short?: boolean }) {
   const icon = { wy: providerIcons.NETEASE, tx: providerIcons.QQ, kg: providerIcons.KUGOU, kw: providerIcons.KUWO, mg: providerIcons.MIGU, qs: providerIcons.QISHUI }[platform]
-  return <span className="inline-flex shrink-0 items-center gap-1.5 text-xs">{icon && <img src={icon} width={18} height={18} className="rounded-sm" alt="" />}<span className={compact && icon ? 'sr-only lg:not-sr-only' : undefined}>{platforms[platform] || platform}</span></span>
+  return <span className="inline-flex shrink-0 items-center gap-1.5 text-xs">{icon && <img src={icon} width={18} height={18} className="rounded-sm" alt="" />}<span className={compact && icon ? 'sr-only lg:not-sr-only' : undefined}>{(short && shortPlatformNames[platform]) || platforms[platform] || platform}</span></span>
 }
-export function TrackArtwork({ url }: { url?: string }) {
+export function TrackArtwork({ url }: { url?: string | null }) {
   return <ArtworkImage key={url} url={url} />
 }
 
-function ArtworkImage({ url }: { url?: string }) {
+function ArtworkImage({ url }: { url?: string | null }) {
   const [failed, setFailed] = useState(false)
   return <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-md sm:size-10 bg-muted text-muted-foreground">
     {url && !failed
@@ -43,8 +45,8 @@ export function ConfirmAction({ title, message, confirmLabel, cancelLabel = '返
   )
 }
 
-export function RadioGroup({ label, options, value, disabled, compact = false, onChange }: {
-  label: string; options: { value: string; label: ReactNode; disabled?: boolean }[]; value: string; disabled?: boolean; compact?: boolean; onChange: (value: string) => void
+export function RadioGroup({ label, options, value, disabled, onChange }: {
+  label: string; options: { value: string; label: ReactNode; disabled?: boolean }[]; value: string; disabled?: boolean; onChange: (value: string) => void
 }) {
   const buttons = useRef(new Map<string, HTMLButtonElement>())
   function onKey(event: KeyboardEvent) {
@@ -59,7 +61,7 @@ export function RadioGroup({ label, options, value, disabled, compact = false, o
     buttons.current.get(option.value)?.focus()
   }
 
-  return <div className={compact ? 'flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-md p-0.5 lg:flex-wrap lg:gap-1' : 'flex min-w-0 flex-wrap items-center gap-1 sm:gap-1.5'} role="radiogroup" aria-label={label} onKeyDown={onKey}>
-    {options.map(option => <Button key={option.value} ref={node => { if (node) buttons.current.set(option.value, node); else buttons.current.delete(option.value) }} type="button" size="sm" className="h-8 rounded-full px-1.5 text-xs [@media(pointer:coarse)]:h-9 sm:px-2.5 sm:text-sm" role="radio" variant={value === option.value ? 'secondary' : 'ghost'} aria-checked={value === option.value} tabIndex={value === option.value ? 0 : -1} disabled={disabled || option.disabled} onClick={() => onChange(option.value)}>{option.label}</Button>)}
+  return <div className="flex min-w-0 flex-wrap items-center gap-1 sm:gap-1.5" role="radiogroup" aria-label={label} onKeyDown={onKey}>
+    {options.map(option => <Button key={option.value} ref={node => { if (node) buttons.current.set(option.value, node); else buttons.current.delete(option.value) }} type="button" size="sm" className="h-8 rounded-full px-1.5 text-xs sm:px-2.5 sm:text-sm" role="radio" variant={value === option.value ? 'secondary' : 'ghost'} aria-checked={value === option.value} tabIndex={value === option.value ? 0 : -1} disabled={disabled || option.disabled} onClick={() => onChange(option.value)}>{option.label}</Button>)}
   </div>
 }

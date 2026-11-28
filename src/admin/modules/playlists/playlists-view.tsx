@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, ArrowUpRight, CircleAlert, Headphones, Heart, Play, Plus, RefreshCw, Sparkles, Trash2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ArrowUpRight, CircleAlert, Headphones, Heart, Play, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { useAdminPlayer } from '@/admin/player/admin-player'
@@ -7,7 +7,7 @@ import { NumberedPages } from '@/components/admin/numbered-pages'
 import { SongCover } from '@/components/song-cover'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { AdminPage, DataToolbar, SearchToolbar } from '@/components/admin'
+import { AdminPage, SearchToolbar } from '@/components/admin'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ApiError } from '@/lib/auth'
 import { requestId } from '@/lib/request-id'
@@ -447,7 +447,7 @@ export function PlaylistsView({ searchParams = '' }: { searchParams?: string }) 
   }
 
   return (
-    <AdminPage aria-label="歌单与收藏">
+    <AdminPage aria-label="歌单与收藏" className="sv-collections-page">
       {readError && <Alert variant="destructive">
         <CircleAlert aria-hidden="true" />
         <AlertTitle>{readError}</AlertTitle>
@@ -458,20 +458,20 @@ export function PlaylistsView({ searchParams = '' }: { searchParams?: string }) 
       </Alert>}
       {!detail && pageActionError && <Alert variant="destructive"><CircleAlert aria-hidden="true" /><AlertTitle>{pageActionError}</AlertTitle></Alert>}
       <div className="grid min-w-0 gap-2">
-        <SearchToolbar compact label="搜索歌单" placeholder="歌单名称或简介" clearLabel="清除搜索" maxLength={200} submitLabel="搜索 / 刷新"
-          value={query} onChange={setQuery} onClear={() => { setQuery(''); setFilter({ ...filter, q: '', page: 1 }) }}
-          onSubmit={event => { event.preventDefault(); setFilter({ ...filter, q: query, page: 1 }) }}
-          filters={<Button ref={createButton} type="button" size="sm" disabled={busy} onClick={event => { opener.current = event.currentTarget; showEditor() }}><Plus aria-hidden="true" />创建歌单</Button>} />
-        <DataToolbar actions={<>
-          <select className={cn(fieldClass, 'min-h-9')} aria-label="歌单排序" value={filter.sort} onChange={event => setFilter({ q: query, page: 1, sort: event.target.value })}>
-            <option value="UPDATED_DESC">最近更新</option><option value="NAME_ASC">名称排序</option><option value="SONGS_DESC">歌曲最多</option>
-          </select>
-          <Button variant="ghost" size="icon" className="size-9" aria-label="刷新歌单" title="刷新歌单" disabled={loading} onClick={refresh}><RefreshCw aria-hidden="true" /></Button>
-        </>}>
-          <p role="status" className="text-sm text-muted-foreground">{loading ? '正在刷新歌单…' : `共 ${total} 张歌单`}</p>
-        </DataToolbar>
+        <div className="sv-inline-tools">
+          <SearchToolbar inline label="搜索歌单" placeholder="歌单名称或简介" clearLabel="清除搜索" maxLength={200}
+            value={query} onChange={setQuery} onClear={() => { setQuery(''); setFilter({ ...filter, q: '', page: 1 }) }}
+            onSubmit={event => { event.preventDefault(); setFilter({ ...filter, q: query, page: 1 }) }}
+            filters={<p role="status" className="text-sm text-muted-foreground">{loading ? '正在读取歌单…' : `共 ${total} 张歌单`}</p>} />
+          <div className="flex flex-wrap items-center gap-2">
+            <select className={cn(fieldClass, 'min-h-9')} aria-label="歌单排序" value={filter.sort} onChange={event => setFilter({ q: query, page: 1, sort: event.target.value })}>
+              <option value="UPDATED_DESC">最近更新</option><option value="NAME_ASC">名称排序</option><option value="SONGS_DESC">歌曲最多</option>
+            </select>
+            <Button ref={createButton} type="button" disabled={busy} onClick={event => { opener.current = event.currentTarget; showEditor() }}><Plus aria-hidden="true" />创建歌单</Button>
+          </div>
+        </div>
         {filter.q && !items.length && !loading && !readError && <p className="text-sm text-muted-foreground">没有找到符合条件的歌单</p>}
-        <div className="sv-collection-grid" aria-busy={loading}>
+        <div className="sv-collection-grid" data-three={overview && items.length === 1 || undefined} aria-busy={loading}>
           {overview && <Link to="/library/favorites" className="sv-collection-favorites">
             <div className="flex items-center justify-between gap-2">
               <span className="sv-collection-heart"><Heart aria-hidden="true" /></span>
@@ -501,14 +501,14 @@ export function PlaylistsView({ searchParams = '' }: { searchParams?: string }) 
             <Sparkles aria-hidden="true" />AI 灵感创建歌单
           </button>
         </div>
-      {total > 0 && (
-        <nav className="flex flex-wrap items-center justify-end gap-2 text-sm text-muted-foreground" aria-label="歌单分页">
-          <span>共 {total} 张</span>
-          <Button type="button" size="icon" variant="ghost" aria-label="上一页" disabled={loading || filter.page <= 1} onClick={() => changePage(filter.page - 1)}><ChevronLeft aria-hidden="true" /></Button>
-          <NumberedPages page={filter.page} pages={pageCount} loading={loading} onPage={changePage} jump={5} />
-          <Button type="button" size="icon" variant="ghost" aria-label="下一页" disabled={loading || filter.page >= pageCount} onClick={() => changePage(filter.page + 1)}><ChevronRight aria-hidden="true" /></Button>
-        </nav>
-      )}
+        {pageCount > 1 && (
+          <nav className="flex flex-wrap items-center justify-end gap-2 text-sm text-muted-foreground" aria-label="歌单分页">
+            <span>共 {total} 张</span>
+            <Button type="button" size="icon" variant="ghost" aria-label="上一页" disabled={loading || filter.page <= 1} onClick={() => changePage(filter.page - 1)}><ChevronLeft aria-hidden="true" /></Button>
+            <NumberedPages page={filter.page} pages={pageCount} loading={loading} onPage={changePage} jump={5} />
+            <Button type="button" size="icon" variant="ghost" aria-label="下一页" disabled={loading || filter.page >= pageCount} onClick={() => changePage(filter.page + 1)}><ChevronRight aria-hidden="true" /></Button>
+          </nav>
+        )}
 
       </div>
       {overview && <FavoritesView embedded onCount={setFavoriteCount} />}

@@ -48,6 +48,7 @@ export function PageControls({ page, total, loading = false, showTotal, label = 
 }) {
   if (!total) return null
   const pages = Math.max(1, Math.ceil(total / 20))
+  if (pages <= 1) return showTotal ? <p className="text-right text-sm text-muted-foreground">共 {total} 条</p> : null
   return <nav aria-label={label} className="flex flex-wrap items-center justify-end gap-2 text-sm text-muted-foreground">
     {showTotal && <span>共 {total} 条</span>}
     <Button type="button" variant="outline" size="sm" disabled={loading || page <= 1} onClick={() => onPage(page - 1)}>上一页</Button>

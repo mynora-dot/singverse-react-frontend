@@ -1,4 +1,5 @@
-.sv-formal-version-button, .sv-formal-difference { display: inline-flex; align-items: center; gap: 3px; min-height: 26px; flex: none; padding-inline: 6px; border-radius: 6px; background: var(--secondary); color: var(--primary); font-size: 11px; font-weight: 650; white-space: nowrap; }
-.sv-formal-difference { background: var(--warning-surface); color: var(--warning); }
+.sv-formal-version-button { display: inline-flex; align-items: center; gap: 3px; min-height: 30px; flex: none; padding-inline: 8px; border: 1px solid var(--border); border-radius: 999px; background: var(--card); color: var(--muted-foreground); font-size: 12px; font-weight: 550; white-space: nowrap; cursor: pointer; }
+.sv-formal-version-button:is(:hover, [aria-expanded="true"]) { background: var(--secondary); color: var(--primary); }
 .sv-formal-version-button svg { width: 12px; height: 12px; }
 .sv-formal-version-button[aria-expanded="true"] svg { rotate: 180deg; }
+@media (pointer: coarse) { .sv-formal-version-button { min-height: 44px; min-width: 44px; justify-content: center; } }

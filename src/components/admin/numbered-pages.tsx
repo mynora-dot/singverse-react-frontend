@@ -3,7 +3,7 @@ import { Fragment } from 'react'
 export function NumberedPages({ page, pages, loading, onPage, jump = 3 }: {
   page: number; pages: number; loading: boolean; onPage: (page: number) => void; jump?: 3 | 5
 }) {
-  if (pages <= 1) return <span className="tabular-nums">1 / 1</span>
+  if (pages <= 1) return null
 
   const firstMiddle = Math.max(2, Math.min(page - Math.floor(jump / 2), pages - jump))
   const visible = pages > jump + 2

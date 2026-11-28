@@ -1,4 +1,4 @@
-import { History, Play, RefreshCw } from 'lucide-react'
+import { History, Music2, Play, RefreshCw } from 'lucide-react'
 import { useEffect, useEffectEvent, useState, type ReactNode } from 'react'
 import { NumberedPages } from '@/components/admin/numbered-pages'
 import { SongCover } from '@/components/song-cover'
@@ -9,7 +9,7 @@ import { AdminPage, SearchToolbar } from '@/components/admin'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { usePlaySongById } from '../../player/use-play-song-by-id'
 import { playbackHistory, rankingByTotal, playbackSessionStats, type Page, type Period, type PlaybackEntry, type PopularSong } from './api'
-import { clientNames, date, duration, inclusionLabel, statusNames, versionLabel } from './presentation'
+import { clientNames, date, duration, inclusionLabel, relativePlaybackTime, statusNames, versionLabel } from './presentation'
 import './living.css'
 
 type SongIdentity = Pick<PopularSong, 'songId' | 'title' | 'artists' | 'versionLabel' | 'sourceName'>
@@ -35,24 +35,37 @@ function SongName({ song, showContext = false }: { song: SongIdentity; showConte
 
 function PlaybackEntries({ items, singleSong = false, openHistory }: { items: PlaybackEntry[]; singleSong?: boolean; openHistory?: (song: SongIdentity, trigger: HTMLElement) => void }) {
   return <div className="divide-y divide-border">
-    {items.map(entry => <article key={entry.id} className="sv-history-entry">
-      {singleSong ? <time className="self-center text-sm tabular-nums" dateTime={entry.startedAt}>{date(entry.startedAt)}</time>
-        : <SongName song={entry} showContext />}
-      <div className="flex flex-wrap items-center gap-1.5">
-        <Badge variant={entry.status === 'ERROR' ? 'destructive' : entry.status === 'COMPLETED' ? 'success' : 'secondary'}>{statusNames[entry.status] || entry.status}</Badge>
-        <Badge variant={entry.effective ? 'secondary' : 'outline'}>{inclusionLabel(entry)}</Badge>
-      </div>
-      <div className="sv-history-entry-meta">
-        {!singleSong && <time dateTime={entry.startedAt}>{date(entry.startedAt)}</time>}
-        {entry.endedAt && <time dateTime={entry.endedAt}>结束 {date(entry.endedAt)}</time>}
-        <span className="sv-media-spec">{entry.clientType === 'ADMIN' ? 'Web' : entry.clientType === 'MOBILE' ? 'Mobile' : 'TV'}</span>
-        <span title={entry.requestedBy || undefined}>{entry.deviceName || clientNames[entry.clientType]}{entry.requestedBy ? ' · ' + entry.requestedBy : ''}</span>
-        <strong>{duration(entry.playedMs)}</strong>
-      </div>
-      {openHistory && <Button type="button" variant="ghost" size="icon" className="sv-history-entry-button" aria-label={'查看' + entry.title + '的全部播放历史'}
-        title="播放历史" onClick={event => openHistory(entry, event.currentTarget)}><History aria-hidden="true" /></Button>}
-    </article>)}
+    {items.map(entry => {
+      const outcome = <Badge variant={entry.status === 'ERROR' ? 'destructive' : entry.status === 'COMPLETED' ? 'success' : 'secondary'}>{statusNames[entry.status] || entry.status}</Badge>
+      const terminal = entry.clientType === 'ADMIN' ? 'Web' : entry.clientType === 'MOBILE' ? '手机' : 'TV'
+      if (!singleSong) return <article key={entry.id} className="sv-history-track">
+        <SongName song={entry} />
+        <div className="sv-history-track-meta">
+          <div><Badge variant="outline" title={entry.deviceName || clientNames[entry.clientType]}>{terminal}</Badge>{outcome}</div>
+          <div><time dateTime={entry.startedAt} title={date(entry.startedAt)}>{relativePlaybackTime(entry.startedAt)}</time><span>·</span><span>{duration(entry.playedMs)}</span></div>
+        </div>
+        {openHistory && <Button type="button" variant="ghost" size="icon" className="sv-history-entry-button" aria-label={'查看' + entry.title + '的全部播放历史'}
+          title="播放历史" onClick={event => openHistory(entry, event.currentTarget)}><History aria-hidden="true" /></Button>}
+      </article>
+      return <article key={entry.id} className="sv-history-entry">
+        <time className="self-center text-sm tabular-nums" dateTime={entry.startedAt}>{date(entry.startedAt)}</time>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {outcome}
+          <Badge variant={entry.effective ? 'secondary' : 'outline'}>{inclusionLabel(entry)}</Badge>
+        </div>
+        <div className="sv-history-entry-meta">
+          {entry.endedAt && <time dateTime={entry.endedAt}>结束 {date(entry.endedAt)}</time>}
+          <span className="sv-media-spec">{entry.clientType === 'ADMIN' ? 'Web' : entry.clientType === 'MOBILE' ? 'Mobile' : 'TV'}</span>
+          <span title={entry.requestedBy || undefined}>{entry.deviceName || clientNames[entry.clientType]}{entry.requestedBy ? ' · ' + entry.requestedBy : ''}</span>
+          <strong>{duration(entry.playedMs)}</strong>
+        </div>
+      </article>
+    })}
   </div>
+}
+
+function HistoryEmpty({ icon: Icon, children }: { icon: typeof History; children: ReactNode }) {
+  return <div className="sv-history-empty"><span><Icon aria-hidden="true" /></span><p>{children}</p></div>
 }
 
 function Pagination({ page, total, onChange }: { page: number; total: number; onChange: (page: number) => void }) {
@@ -191,7 +204,7 @@ export function PlaybackHistoryView() {
       <div role="group" className="sv-library-quick-filters" aria-label="播放统计时间">
         {periods.map(({ value, label }) => <button type="button" key={value} aria-pressed={period === value} onClick={() => submit(q, value)}>{label}</button>)}
       </div>
-      <SearchToolbar compact label="搜索播放记录" placeholder="歌曲或歌手" clearLabel="清除搜索" maxLength={200} value={query} onChange={setQuery}
+      <SearchToolbar inline label="搜索播放记录" placeholder="歌曲或歌手" clearLabel="清除搜索" maxLength={200} value={query} onChange={setQuery}
         onClear={() => { setQuery(''); submit('') }} onSubmit={event => { event.preventDefault(); submit(query.trim()) }}
         filters={<Button type="button" variant="outline" size="sm" onClick={() => {
           ranking.retry(); recent.retry(); summary.retry(); sessionStats.retry()
@@ -201,13 +214,13 @@ export function PlaybackHistoryView() {
       <PlaybackPanel title="家庭热唱 TOP 榜" caption="播放次数 ↓">
         {ranking.error ? <Failure error={ranking.error} retry={ranking.retry} /> : !ranks
           ? <p className={empty} role="status">正在读取热唱排行…</p> : ranks.length
-            ? <PopularRanking songs={ranks} page={rankPage} openHistory={openHistory} /> : <p className={empty}>暂无符合条件的热唱记录</p>}
+            ? <PopularRanking songs={ranks} page={rankPage} openHistory={openHistory} /> : <HistoryEmpty icon={Music2}>暂无符合条件的热唱记录</HistoryEmpty>}
         {!!ranking.data?.length && ranking.data.length > pageSize && <footer><Pagination page={rankPage} total={ranking.data.length} onChange={setRankPage} /></footer>}
       </PlaybackPanel>
       <PlaybackPanel title="最近播放流水" caption={recentCount === undefined ? undefined : number(recentCount) + ' 条'}>
         {recent.error ? <Failure error={recent.error} retry={recent.retry} /> : !recent.data
           ? <p className={empty} role="status">正在读取播放记录…</p> : recent.data.items.length
-            ? <PlaybackEntries items={recent.data.items} openHistory={openHistory} /> : <p className={empty}>暂无符合条件的播放记录</p>}
+            ? <PlaybackEntries items={recent.data.items} openHistory={openHistory} /> : <HistoryEmpty icon={History}>暂无符合条件的播放记录</HistoryEmpty>}
         {recentCount !== undefined && recentCount > pageSize && <footer><Pagination page={entryPage} total={recentCount} onChange={setEntryPage} /></footer>}
       </PlaybackPanel>
     </div>

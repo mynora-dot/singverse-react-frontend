@@ -5,7 +5,7 @@
 .sv-inbox-empty { padding: 20px; color: var(--muted-foreground); font-size: 14px; }
 .sv-inbox-row {
   display: grid;
-  grid-template-columns: minmax(220px, 1fr) 30px minmax(250px, 1.25fr) 155px;
+  grid-template-columns: minmax(240px, 1.1fr) 28px minmax(280px, 1.5fr) auto;
   gap: 10px; min-width: 0; min-height: 75px; align-items: center; padding: 8px 14px;
   border-block-end: 1px solid color-mix(in oklab, var(--border) 72%, transparent);
   transition: background-color 150ms;
@@ -26,7 +26,15 @@
   background: linear-gradient(125deg, color-mix(in oklab, var(--secondary) 62%, var(--card)), color-mix(in oklab, var(--muted) 57%, var(--card)));
   box-shadow: var(--surface-highlight); }
 .sv-inbox-actions { display: flex; min-width: 0; align-items: center; justify-content: end; gap: 4px; }
-@container review-inbox (width <= 735px) {
+.sv-inbox-primary-action { border: 1px solid color-mix(in oklab, var(--primary) 15%, transparent); background: var(--secondary); color: var(--primary); }
+.sv-inbox-primary-action:hover { background: var(--primary); color: var(--primary-foreground); }
+@container review-inbox (width >= 761px) {
+  @supports (grid-template-columns: subgrid) {
+    .sv-inbox-list { display: grid; grid-template-columns: minmax(240px, 1.1fr) 28px minmax(280px, 1.5fr) auto; column-gap: 10px; }
+    .sv-inbox-row { grid-column: 1 / -1; grid-template-columns: subgrid; }
+  }
+}
+@container review-inbox (width < 761px) {
   .sv-inbox-row { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; padding: 8px 11px; }
   .sv-inbox-identity, .sv-inbox-suggestion { grid-column: 1 / -1; }
   .sv-inbox-actions { grid-column: 2; }

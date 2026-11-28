@@ -54,6 +54,7 @@ export function Modal({ title, description, busy = false, className, footer, onC
 export function Pages({ page, size, total, busy, onPage }: { page: number; size: number; total: number; busy: boolean; onPage: (page: number) => void }) {
   if (!total) return null
   const pages = Math.max(1, Math.ceil(total / size))
+  if (pages <= 1) return null
   return <nav aria-label="分页" className="flex flex-wrap items-center justify-end gap-2 text-sm text-muted-foreground">
     <span>共 {total} 条</span>
     <Button variant="outline" size="sm" disabled={busy || page <= 1} onClick={() => onPage(page - 1)}>上一页</Button>
