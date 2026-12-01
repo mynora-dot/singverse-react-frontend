@@ -1,13 +1,14 @@
 import { ArrowUpRight, Download, Mic, Monitor } from 'lucide-react'
-import { useState } from 'react'
+import { createContext, useContext, useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { authRequest } from '@/lib/auth'
 import { useVisiblePolling } from '../../use-visible-polling'
 import './living.css'
 
 type Television = { deviceId: string; deviceName: string; acceptingRequests: boolean }
+const TelevisionContext = createContext<{ devices?: Television[]; failed: boolean; retry: () => void }>({ failed: false, retry: () => {} })
 
-export function LivingTelevisionStatus({ detailed = false }: { detailed?: boolean }) {
+export function LivingTelevisionProvider({ scope, children }: { scope?: string; children: ReactNode }) {
   const [devices, setDevices] = useState<Television[]>()
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
@@ -21,10 +22,17 @@ export function LivingTelevisionStatus({ detailed = false }: { detailed?: boolea
     } catch {
       if (!signal.aborted) setFailed(true)
     }
-  }, 15_000, String(attempt))
+  }, 15_000, scope === undefined ? undefined : scope + ':' + attempt)
+  return <TelevisionContext value={{ devices, failed, retry: () => setAttempt(value => value + 1) }}>{children}</TelevisionContext>
+}
+
+export function useLivingTelevisions() { return useContext(TelevisionContext) }
+
+export function LivingTelevisionStatus({ detailed = false }: { detailed?: boolean }) {
+  const { devices, failed, retry: reload } = useLivingTelevisions()
   const label = failed ? '电视状态暂不可用' : !devices ? '正在读取客厅状态…' : devices.length === 0
     ? '暂无开场电视' : devices.length === 1 ? devices[0].deviceName + ' 在线' : devices.length + ' 台电视在线'
-  const retry = failed && <button type="button" onClick={() => setAttempt(value => value + 1)}>重试</button>
+  const retry = failed && <button type="button" onClick={reload}>重试</button>
   if (detailed) {
     const accepting = devices?.filter(device => device.acceptingRequests).length ?? 0
     const tone = failed || (devices?.length && !accepting) ? 'warning' : accepting ? 'success' : 'neutral'

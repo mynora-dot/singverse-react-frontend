@@ -1,23 +1,25 @@
-import { ArrowRight, FileDiff, Headphones, ListChecks, RefreshCw, Tags, WandSparkles } from 'lucide-react'
+import { Info, RefreshCw, Tags, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { AdminPage } from '@/components/admin'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { SongCover } from '@/components/song-cover'
 import { ApiError } from '@/lib/auth'
 import { useAdminSession } from '../../admin-shell'
 import { useVisiblePolling } from '../../use-visible-polling'
 import type { Node } from '../audio-processing/api'
-import { latestAnalysis, readiness, rolesSummary } from '../audio-processing/presentation'
+import { latestAnalysis, readiness } from '../audio-processing/presentation'
 import { AudioRolesDialog } from '../audio-processing/roles-dialog'
 import { audioWorkbench } from '../audio-processing/workbench-api'
 import { classification } from '../classification/api'
 import { ClassificationEditor } from '../classification/classification-editor'
-import { dimensionNames, type Dimension, type Tag } from '../classification/types'
+import type { Tag } from '../classification/types'
 import { formalArtists, formalTitle } from '../formal-library/api'
 import { FormalMetadataDifferences } from '../formal-library/metadata-differences'
 import { FormalMetadataEditor } from '../formal-library/metadata-editor'
+import { Artwork } from '../formal-library/shared'
 import { SongReviewDialog } from '../song-review'
 import { fieldNames, providerNames } from '../song-review/types'
 import { InboxClassificationReview } from './classification-review'
@@ -25,11 +27,19 @@ import { readAudioReview, readClassificationReview, readFormalReviewPage, readMe
 import './review-inbox.css'
 
 const filters = {
-  all: { label: '全部待审', icon: ListChecks },
-  metadata: { label: '资料刮削候选', icon: WandSparkles },
-  audio: { label: '音轨角色待确认', icon: Headphones },
-  classification: { label: 'AI 分类建议', icon: Tags },
-  formal: { label: '正式资料差异', icon: FileDiff },
+  all: '全部',
+  metadata: '待匹配',
+  audio: '音轨待定',
+  classification: '分类建议',
+  formal: '信息差异',
+}
+type Filter = keyof typeof filters
+const audioSetupPath = '/system/compute#audio-models'
+
+const differenceNames: Record<string, string> = {
+  ...fieldNames,
+  name: '歌名', credits: '歌手', referenceDurationMs: '时长', releaseId: '发行信息',
+  workId: '关联作品', tagIds: '分类', externalIds: '平台信息',
 }
 
 function useReviewGroup(read: (limit: number, signal: AbortSignal) => Promise<ReviewGroup>) {
@@ -48,7 +58,7 @@ function useReviewGroup(read: (limit: number, signal: AbortSignal) => Promise<Re
       if (signal.aborted) return
       const indexing = failure instanceof ApiError && failure.status === 503
       setIndexing(indexing)
-      setError(indexing ? '音轨索引正在构建' : failure instanceof Error ? failure.message : '读取待核对项失败')
+      setError(indexing ? '正在准备音轨，请稍候' : failure instanceof Error ? failure.message : '读取待核对项失败')
     } finally {
       if (!signal.aborted) setBusy(false)
     }
@@ -88,7 +98,7 @@ function useFormalReviewGroup() {
         return [...checked.values()]
       })
     } catch (reason) {
-      if (!signal.aborted) setError(reason instanceof Error ? reason.message : '读取正式资料差异失败')
+      if (!signal.aborted) setError(reason instanceof Error ? reason.message : '读取信息差异失败')
     } finally {
       if (active.current === controller) active.current = null
       if (!signal.aborted) setBusy(false)
@@ -107,45 +117,41 @@ function useFormalReviewGroup() {
     retry: () => load(0), more: () => load(page.current) }
 }
 
-const displayPercent = (value: number) => Math.round(value * 100) + '%'
 function describe(row: Review, tags: Map<string, string>) {
   if (row.kind === 'metadata') {
     const { item } = row
-    const best = item.candidates?.[0]
+    const track = item.candidates?.[0]?.track
+    const matchedArtists = track?.artists?.join('、')
     return {
-      songId: item.songId, title: item.title || '待补齐歌名', source: [item.artists?.join(' / '), item.relativePath].filter(Boolean).join(' · '),
-      label: best ? displayPercent(best.score) + ' 相似度' : '待匹配',
-      suggestion: best ? providerNames[best.track.provider] + ' · ' + best.track.title : '未找到匹配候选',
-      detail: best ? best.track.artists?.join(' / ') : item.error,
-      action: '逐字段核对',
+      songId: item.songId, title: item.title, artists: item.artists?.join('、'), action: '核对',
+      summary: track ? <>
+        {providerNames[track.provider] || '音乐平台'} · <strong>{track.title || '待补齐'}</strong>{matchedArtists && ` · ${matchedArtists}`}
+      </> : '未找到匹配结果',
     }
   }
   if (row.kind === 'audio') {
     const { song } = row
-    const summary = rolesSummary(song.audio)
-    const analysis = latestAnalysis(song.audio)
-    const scores = analysis?.evidence?.vocalScores?.at(0) ?? analysis?.evidence?.vocalRatio?.at(0)
+    const count = song.audio.streams?.length
+    const state = latestAnalysis(song.audio)?.state
+    const label = state === 'RUNNING' ? '正在识别原唱' : state === 'QUEUED' ? '等待识别原唱' : '待指定原唱'
     return {
-      songId: song.id, title: song.title, source: [song.artists.join(' / '), song.sourceName, song.relativePath].filter(Boolean).join(' · '),
-      label: (song.audio.streams?.length ?? 2) + ' 条音轨',
-      suggestion: summary.title, detail: scores ? '首个采样片段 ' + scores.map(value => value.toFixed(2)).join(' / ') + ' · ' + summary.hint : summary.hint,
-      action: '逐轨试听',
+      songId: song.id, title: song.title, artists: song.artists.join('、'), action: '试听并指定',
+      summary: count ? `${count} 条音轨 · ${label}` : label,
     }
   }
   if (row.kind === 'classification') {
     const { item } = row
-    const names = Object.entries(item.suggestion?.dimensions ?? {}).map(([key, ids]) =>
-      dimensionNames[key as Dimension] + ' · ' + ids.map(id => tags.get(id) ?? id).join(' / '))
+    const names = new Set(Object.values(item.suggestion?.dimensions ?? {}).flatMap(ids => ids.map(id => tags.get(id)).filter(Boolean)))
     return {
-      songId: item.songId, title: item.input.title, source: [item.input.artists.join(' / '), row.model].filter(Boolean).join(' · '),
-      label: names.length + ' 个维度', suggestion: names.join(' · ') || '待检查分类',
-      detail: Object.values(item.suggestion?.reasons ?? {}).join(' · '), action: '审核分类',
+      songId: item.songId, title: item.input.title, artists: item.input.artists.join('、'), action: '查看建议',
+      summary: [...names].join(' · ') || '待确认分类',
     }
   }
+  const names = new Set(row.differences.map(({ field_name: field }) => Object.hasOwn(differenceNames, field) ? differenceNames[field] : '其他信息'))
   return {
-    songId: '', title: formalTitle(row.document), source: formalArtists(row.document),
-    label: row.differences.length + ' 项差异', suggestion: [...new Set(row.differences.map(field => fieldNames[field.field_name] ?? field.field_name))].join(' · '),
-    detail: '核对本机资料与共享来源', action: '对照差异',
+    songId: '', title: row.document.fields.title || row.document.fields.name ? formalTitle(row.document) : '',
+    artists: formalArtists(row.document), action: '对比处理',
+    summary: <div className="sv-inbox-fields">{[...names].map(name => <Badge key={name} variant="outline">{name}</Badge>)}</div>,
   }
 }
 
@@ -163,12 +169,14 @@ function InboxAudioReview({ review, onClose, onChanged }: { review: AudioReview;
     return () => request.abort()
   }, [])
   return <AudioRolesDialog song={review.song} readiness={readiness(node, error)} separation={node?.separation} backends={node?.backends ?? []}
-    close={onClose} onChanged={onChanged} onSetup={() => void navigate('/system/compute#audio-models')} />
+    close={onClose} onChanged={onChanged} onSetup={() => void navigate(audioSetupPath)} />
 }
 
 export function ReviewInbox() {
   const { setReviewCount } = useAdminSession()
-  const [filter, setFilter] = useState<keyof typeof filters>('all')
+  const [selectedFilter, setFilter] = useState<Filter>('all')
+  const [audioNoticeDismissed, setAudioNoticeDismissed] = useState(false)
+  const filterButton = useRef<HTMLButtonElement>(null)
   const [active, setActive] = useState<Review>()
   const [editing, setEditing] = useState<Review>()
   const [tags, setTags] = useState<Tag[]>([])
@@ -180,8 +188,17 @@ export function ReviewInbox() {
   const total = Object.values(groups).reduce((sum, group) => sum + (group.data?.total ?? 0), 0)
   const partial = Object.values(groups).some(group => !group.data || !!group.error) || !!formal.data?.more
   const tagsById = useMemo(() => new Map(tags.map(tag => [tag.id, tag.name])), [tags])
+  const showClassification = (ai.data?.total ?? 0) > 0
+  const filter = selectedFilter === 'classification' && !showClassification ? 'all' : selectedFilter
   const visible = filter === 'all' ? Object.entries(groups) : [[filter, groups[filter]]] as const
   const rows = visible.flatMap(([, group]) => group.data?.rows ?? [])
+  const showAudioNotice = filter === 'audio' && !audioNoticeDismissed && rows.some(row =>
+    row.kind === 'audio' && latestAnalysis(row.song.audio)?.reason === 'FAST_MODEL_MISSING')
+  useEffect(() => {
+    if (filter === selectedFilter) return
+    setFilter(filter)
+    if (document.activeElement === document.body) filterButton.current?.focus()
+  }, [filter, selectedFilter])
   useEffect(() => { setReviewCount({ total, partial }) }, [total, partial, setReviewCount])
   useVisiblePolling(async signal => {
     const items = await classification.tags(signal)
@@ -208,47 +225,64 @@ export function ReviewInbox() {
       onClose={() => setActive(undefined)} onEdit={() => { setEditing(active); setActive(undefined) }} />
   }
 
-  return <AdminPage aria-label="待核对收件箱" className="sv-inbox">
+  return <AdminPage aria-label="资料核对" className="sv-inbox">
     <header className="sv-inbox-head">
       <div role="group" aria-label="待核对类型" className="sv-library-quick-filters">
-        {Object.entries(filters).map(([key, item]) => <button key={key} type="button" aria-pressed={filter === key}
-          onClick={() => setFilter(key as keyof typeof filters)}>{item.label}
-          {key !== 'all' && !!groups[key as keyof typeof groups].data?.total && <span className="sv-tab-count">{groups[key as keyof typeof groups].data?.total}</span>}
-        </button>)}
+        {(Object.keys(filters) as Filter[]).map(key => {
+          if (key === 'classification' && !showClassification) return null
+          const count = key === 'all' ? 0 : groups[key].data?.total ?? 0
+          return <button key={key} type="button" ref={filter === key ? filterButton : undefined} aria-pressed={filter === key}
+            onClick={() => setFilter(key)}>{filters[key]}
+            {count > 0 && <span className="sv-tab-count">{count}</span>}
+          </button>
+        })}
       </div>
-      <Button type="button" variant="outline" size="sm" className="ml-auto" onClick={() => visible.forEach(([, group]) => group.retry())}><RefreshCw aria-hidden="true" />刷新{filter === 'all' ? '全部' : '此类'}</Button>
+      <Button type="button" variant="outline" size="sm" onClick={() => visible.forEach(([, group]) => group.retry())}><RefreshCw aria-hidden="true" />刷新</Button>
     </header>
+    {showAudioNotice && <Alert role="note" className="flex items-center gap-3 bg-secondary/50 px-3 py-1 [&>svg]:translate-y-0">
+      <Info aria-hidden="true" className="shrink-0 text-primary" />
+      <AlertDescription className="min-w-0 grow">
+        部分歌曲未能自动识别原唱，可以试听后手动指定。<Link to={audioSetupPath} className="inline-block font-medium text-primary underline underline-offset-2">识别设置</Link>
+      </AlertDescription>
+      <Button type="button" variant="ghost" size="icon" aria-label="关闭音轨提示" onClick={() => {
+        setAudioNoticeDismissed(true)
+        filterButton.current?.focus()
+      }}><X aria-hidden="true" /></Button>
+    </Alert>}
     {visible.map(([key, group]) => group.error && <Alert key={key} variant="destructive"><AlertDescription className="flex flex-wrap items-center gap-2">
-      {filters[key as keyof typeof filters].label} · {group.error}<Button type="button" variant="ghost" size="sm" onClick={group.retry}>重试</Button>
+      {filters[key as Filter]} · {group.error}<Button type="button" variant="ghost" size="sm" onClick={group.retry}>重试</Button>
     </AlertDescription></Alert>)}
     {!rows.length && <p className="sv-inbox-empty" role="status">{visible.some(([, group]) => group.busy) ? '正在读取待核对项…'
       : visible.some(([, group]) => group.error) ? '部分待核对项暂不可用' : '目前没有待核对项'}</p>}
     {!!rows.length && <ul aria-label="待核对项" className="sv-inbox-list">
       {rows.map(row => {
-        const { icon: Icon, label } = filters[row.kind]
         const info = describe(row, tagsById)
+        const title = info.title?.trim() || '待补齐'
         return <li key={rowKey(row)} className="sv-inbox-row">
           <div className="sv-inbox-identity">
-            {info.songId ? <SongCover songId={info.songId} title={info.title} className="size-11 rounded-lg" /> : <span className="sv-inbox-icon"><Icon aria-hidden="true" /></span>}
+            {row.kind === 'formal' ? <Artwork cover={row.document.fields.cover} className="size-12 rounded-xl" />
+              : <SongCover songId={info.songId} title={title} className="size-12 rounded-xl" />}
             <div className="min-w-0">
-              <div className="sv-inbox-badges"><span>{label}</span><small>{info.label}</small></div>
-              <strong title={info.title}>{info.title}</strong><small title={info.source}>{info.source || '曲库'}</small>
+              <strong title={title}>{title}</strong>
+              {info.artists && <small title={info.artists}>{info.artists}</small>}
             </div>
           </div>
-          <ArrowRight className="sv-inbox-arrow" aria-hidden="true" />
-          <div className="sv-inbox-suggestion"><strong title={info.suggestion}>{info.suggestion}</strong>{info.detail && <small title={info.detail}>{info.detail}</small>}</div>
+          <div className="sv-inbox-summary">
+            {filter === 'all' && <span className="sv-inbox-type">{filters[row.kind]}</span>}
+            <div className="sv-inbox-summary-content">{info.summary}</div>
+          </div>
           <div className="sv-inbox-actions">
             <Button type="button" variant="secondary" size="sm" className="sv-inbox-primary-action" onClick={() => setActive(row)}>{info.action}</Button>
-            {row.kind === 'classification' && <Button type="button" variant="ghost" size="sm" className="px-2" aria-label={'手动整理 ' + info.title} onClick={() => setEditing(row)}><Tags aria-hidden="true" /></Button>}
+            {row.kind === 'classification' && <Button type="button" variant="ghost" size="icon" aria-label={'手动整理 ' + title} title="手动整理" onClick={() => setEditing(row)}><Tags aria-hidden="true" /></Button>}
           </div>
         </li>
       })}
     </ul>}
     <footer className="flex flex-wrap items-center gap-2">
       {visible.map(([key, group]) => key !== 'formal' && group.data && group.data.total > group.data.rows.length && <Button key={key} variant="outline" size="sm" disabled={group.busy}
-        onClick={group.more}>更多{filters[key as keyof typeof filters].label}</Button>)}
+        onClick={group.more}>更多{filters[key as Filter]}</Button>)}
       {(filter === 'all' || filter === 'formal') && formal.data?.more && <>
-        <Button type="button" variant="outline" size="sm" disabled={formal.busy} onClick={formal.more}>继续检查正式资料</Button>
+        <Button type="button" variant="outline" size="sm" disabled={formal.busy} onClick={formal.more}>检查更多歌曲</Button>
         <small className="text-muted-foreground" role="status">已检查 {formal.scanned} / {formal.catalogTotal} 首</small>
       </>}
     </footer>

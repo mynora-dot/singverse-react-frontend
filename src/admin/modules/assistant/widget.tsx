@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { useAdminPlayerLayout } from '../../player/admin-player'
-import { loadAssistantSettings, useAssistantSettings } from '../ai-settings/assistant-settings'
+import { useAssistantSettings } from '../ai-settings/assistant-settings'
 import { PetAppearance } from '../ai-settings/pets'
 import { ConversationPane } from './conversation-pane'
 import { useAssistant, useAssistantState } from './state'
@@ -119,9 +119,6 @@ export function AssistantWidget({ account }: { account: string }) {
       const stored = readStoredPosition(account)
       return stored ? clamp(stored.x, stored.y) : null
     })
-    const request = new AbortController()
-    void loadAssistantSettings(request.signal)
-    return () => request.abort()
   }, [account])
 
   useEffect(() => {

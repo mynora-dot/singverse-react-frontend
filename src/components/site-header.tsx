@@ -39,7 +39,7 @@ function onThemeChange(listener: () => void) {
   return () => window.removeEventListener(themeChange, listener)
 }
 
-export function ThemeToggle({ variant = 'bar' }: { variant?: 'bar' | 'sheet' }) {
+export function ThemeToggle({ variant = 'bar' }: { variant?: 'bar' | 'sheet' | 'sidebar' }) {
   const theme = useSyncExternalStore(onThemeChange, currentTheme)
   const dark = theme === 'dark'
   const label = dark ? '切换浅色外观' : '切换深色外观'
@@ -63,7 +63,9 @@ export function ThemeToggle({ variant = 'bar' }: { variant?: 'bar' | 'sheet' }) 
     </section>
   )
   return (
-    <Button type="button" variant="ghost" size="icon" className="theme-switcher" aria-label={label} title={label} onClick={() => setTheme(dark ? 'light' : 'dark')}>
+    <Button type="button" variant="ghost" size="icon" className="theme-switcher" aria-label={label} title={variant === 'sidebar' ? undefined : label}
+      data-sidebar-tooltip={variant === 'sidebar' ? '外观主题' : undefined} data-sidebar-detail={variant === 'sidebar' ? (dark ? '当前为深色' : '当前为浅色') : undefined}
+      onClick={() => setTheme(dark ? 'light' : 'dark')}>
       {dark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
     </Button>
   )

@@ -2,7 +2,7 @@ import { Disc3, Download, FileStack, FolderOpen, Headphones, Heart, House, KeyRo
 
 export const overviewEntry = { path: '/overview', label: '首页', icon: House }
 export const reviewInboxPath = '/library/songs/metadata?tab=inbox'
-export const taskEntry = { path: '/system/tasks', label: '全局任务中心', icon: ListChecks }
+export const taskEntry = { path: '/system/tasks', label: '任务进度', icon: ListChecks }
 export const settingsPath = '/system/music-platforms'
 
 export const navigationGroups = [
@@ -44,10 +44,10 @@ export const acquireTabs = [
 ]
 
 export const studioTabs = [
-  { path: reviewInboxPath, label: '待核对收件箱', icon: ListChecks },
-  { path: '/library/songs/metadata', label: '资料刮削批次', icon: WandSparkles },
-  { path: '/library/classification', label: 'AI 分类与词表', icon: Tags },
-  { path: '/library/audio-processing', label: '原唱与伴奏工作台', icon: Headphones },
+  { path: reviewInboxPath, label: '资料核对', icon: ListChecks },
+  { path: '/library/songs/metadata', label: '匹配历史', icon: WandSparkles },
+  { path: '/library/classification', label: '分类规则', icon: Tags },
+  { path: '/library/audio-processing', label: '音轨管理', icon: Headphones },
   taskEntry,
 ]
 
