@@ -1,0 +1,625 @@
+/* ==========================================================================
+   SingVerse Global Design Tokens
+   Tone: Clean, airy, restrained modern music & family KTV center
+   Grid: 8px spacing rhythm · Liquid / Frosted Glass · Damped 200–300ms motion
+   ========================================================================== */
+
+@theme inline {
+  /* Semantic Colors */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--secondary);
+  --color-accent-foreground: var(--foreground);
+  --color-border: var(--border);
+  --color-input: var(--border);
+  --color-ring: var(--primary);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-surface: var(--success-surface);
+  --color-warning: var(--warning);
+  --color-warning-surface: var(--warning-surface);
+
+  /* Radii */
+  --radius-xs: var(--sv-radius-xs);
+  --radius-sm: var(--sv-radius-sm);
+  --radius-md: var(--sv-radius-md);
+  --radius-lg: var(--sv-radius-lg);
+  --radius-xl: var(--sv-radius-xl);
+}
+
+/* --------------------------------------------------------------------------
+   1. Foundational Scales (Theme-Agnostic)
+   -------------------------------------------------------------------------- */
+:root {
+  /* 8px Spacing Grid */
+  --space-1: 4px;    /* 0.5x micro alignment */
+  --space-2: 8px;    /* 1x base unit */
+  --space-3: 12px;   /* 1.5x compact rhythm */
+  --space-4: 16px;   /* 2x standard gap & padding */
+  --space-5: 20px;   /* 2.5x card internal padding */
+  --space-6: 24px;   /* 3x section gap */
+  --space-8: 32px;   /* 4x page gutter & major spacing */
+  --space-10: 40px;  /* 5x hero separation */
+  --space-12: 48px;  /* 6x generous breathing room */
+
+  /* Radius Scale */
+  --sv-radius-xs: 6px;
+  --sv-radius-sm: 10px;
+  --sv-radius-md: 14px;
+  --sv-radius-lg: 18px;
+  --sv-radius-xl: 22px;
+  --sv-radius-pill: 9999px;
+
+  /* Backward-compatible radius aliases */
+  --radius-control: var(--sv-radius-sm);
+  --radius-surface: var(--sv-radius-lg);
+  --radius-dialog: var(--sv-radius-xl);
+
+  /* Control Heights (aligned to 8px / 4px rhythm) */
+  --control-small: 32px;
+  --control-height: 36px;
+  --control-large: 44px;
+
+  /* Typography Scale */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --text-display-size: 1.75rem;    /* 28px */
+  --text-display-leading: 1.2;
+  --text-display-tracking: -0.03em;
+
+  --text-title-lg-size: 1.375rem;  /* 22px */
+  --text-title-lg-leading: 1.28;
+  --text-title-lg-tracking: -0.025em;
+
+  --text-title-md-size: 1.0625rem; /* 17px */
+  --text-title-md-leading: 1.35;
+  --text-title-md-tracking: -0.015em;
+
+  --text-body-size: 0.875rem;      /* 14px */
+  --text-body-leading: 1.5;
+
+  --text-body-sm-size: 0.8125rem;  /* 13px */
+  --text-body-sm-leading: 1.45;
+
+  --text-caption-size: 0.75rem;    /* 12px */
+  --text-caption-leading: 1.4;
+
+  --text-micro-size: 0.6875rem;    /* 11px */
+  --text-micro-leading: 1.3;
+  --text-micro-tracking: 0.02em;
+
+  /* Unified Motion Curves & Durations */
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out: var(--ease-standard);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --ease-spring: cubic-bezier(0.34, 1.35, 0.64, 1);
+
+  --duration-fast: 150ms;
+  --duration-normal: 220ms;
+  --duration-moderate: 280ms;
+  --duration-pulse: 2400ms;
+  --stagger-step: 36ms;
+
+  /* Default Light Palette (Fallback for non-admin entries) */
+  color-scheme: light;
+  --background: #f3f5f9;
+  --foreground: #171d29;
+  --card: #ffffff;
+  --primary: #3b5bdb;
+  --primary-foreground: #ffffff;
+  --secondary: rgb(59 91 219 / 9%);
+  --muted: #eceff5;
+  --muted-foreground: #5b6578;
+  --border: rgb(15 23 42 / 7%);
+  --destructive: #c43642;
+  --destructive-foreground: #ffffff;
+  --destructive-surface: #fdf0f1;
+  --success: #1d7a4c;
+  --success-surface: #edf7f1;
+  --warning: #9a5d0c;
+  --warning-surface: #fdf5e7;
+  --panel: rgb(255 255 255 / 74%);
+  --skeleton-base: oklch(0.925 0.006 270 / 85%);
+  --skeleton-highlight: oklch(0.975 0.004 270 / 92%);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #11141c;
+  --foreground: #eef2f8;
+  --card: #1a1f2b;
+  --primary: #8ea8f8;
+  --primary-foreground: #111b36;
+  --secondary: rgb(142 168 248 / 14%);
+  --muted: #212836;
+  --muted-foreground: #9ba6bc;
+  --border: rgb(255 255 255 / 8%);
+  --destructive: #f08a93;
+  --destructive-foreground: #2a0a0e;
+  --destructive-surface: #2e191d;
+  --success: #6ecf9d;
+  --success-surface: #172a21;
+  --warning: #e5b76b;
+  --warning-surface: #2d2519;
+  --panel: rgb(26 31 43 / 74%);
+  --skeleton-base: oklch(0.245 0.014 272 / 85%);
+  --skeleton-highlight: oklch(0.315 0.018 272 / 92%);
+}
+
+/* --------------------------------------------------------------------------
+   2. SingVerse Music Center Palette & Liquid/Frosted Glass Tiers (Light)
+   -------------------------------------------------------------------------- */
+html:is([data-entry="admin"], [data-entry="downloads"]) {
+  /* Restrained, low-saturation layered surfaces */
+  --background: oklch(0.972 0.004 268);
+  --bg-ambient:
+    radial-gradient(64% 48% at 12% 0%, oklch(0.935 0.022 268 / 55%), transparent 70%),
+    radial-gradient(56% 42% at 88% 8%, oklch(0.945 0.018 302 / 42%), transparent 72%);
+  --sidebar: oklch(0.964 0.005 268 / 72%);
+  --foreground: oklch(0.205 0.016 274);
+  --card: oklch(0.996 0.002 268);
+  --card-hover: oklch(0.986 0.005 272);
+  --muted: oklch(0.946 0.006 270);
+  --muted-foreground: oklch(0.495 0.018 272);
+
+  /* Restrained Accent & Status Tones */
+  --primary: oklch(0.515 0.168 270);
+  --primary-foreground: oklch(0.995 0 0);
+  --secondary: oklch(0.515 0.168 270 / 8.5%);
+  --mv: oklch(0.52 0.145 304);
+  --mv-surface: oklch(0.945 0.02 302 / 78%);
+  --success: oklch(0.51 0.115 156);
+  --success-surface: oklch(0.955 0.024 156 / 80%);
+  --warning: oklch(0.58 0.12 68);
+  --warning-surface: oklch(0.96 0.028 74 / 85%);
+  --destructive: oklch(0.54 0.155 20);
+  --destructive-foreground: oklch(0.995 0 0);
+  --destructive-surface: oklch(0.96 0.022 20 / 82%);
+
+  /* Translucent Borders & 1px Specular Highlight */
+  --border: rgb(15 23 42 / 7%);
+  --border-subtle: rgb(15 23 42 / 4.5%);
+  --control-border: rgb(15 23 42 / 12%);
+  --glass-border: rgb(255 255 255 / 72%);
+  --glass-border-outer: rgb(15 23 42 / 6.5%);
+  --surface-highlight: inset 0 1px 0 rgb(255 255 255 / 78%);
+  --control-bg: color-mix(in oklab, var(--muted) 42%, var(--card));
+  --control-glow: 0 0 0 3px color-mix(in oklab, var(--primary) 15%, transparent);
+
+  /* 3-Tier Frosted Glass System */
+  --glass-subtle-bg: rgb(255 255 255 / 56%);
+  --glass-subtle-blur: 14px;
+  --glass-subtle-sat: 1.45;
+
+  --glass-panel-bg: rgb(255 255 255 / 72%);
+  --glass-panel-blur: 20px;
+  --glass-panel-sat: 1.7;
+
+  --glass-overlay-bg: rgb(252 253 255 / 86%);
+  --glass-overlay-blur: 28px;
+  --glass-overlay-sat: 1.85;
+  --backdrop-scrim: rgb(15 23 42 / 28%);
+
+  /* Backward-compatible panel aliases */
+  --panel: var(--glass-panel-bg);
+  --panel-blur: var(--glass-panel-blur);
+  --panel-saturation: var(--glass-panel-sat);
+
+  /* Diffuse, Restrained Shadows */
+  --shadow-xs: 0 1px 2px rgb(15 23 42 / 3.5%);
+  --shadow-sm: 0 1px 2px rgb(15 23 42 / 3%), 0 8px 24px -4px rgb(15 23 42 / 5%);
+  --shadow-md: 0 2px 6px rgb(15 23 42 / 4%), 0 14px 36px -6px rgb(15 23 42 / 8%);
+  --shadow-lg: 0 4px 12px rgb(15 23 42 / 6%), 0 24px 56px -12px rgb(15 23 42 / 14%);
+  --soft-shadow: var(--shadow-sm);
+
+  /* Skeleton Shimmer (Light) */
+  --skeleton-base: oklch(0.922 0.006 270 / 85%);
+  --skeleton-highlight: oklch(0.976 0.004 270 / 92%);
+}
+
+/* --------------------------------------------------------------------------
+   3. SingVerse Music Center Palette & Liquid/Frosted Glass Tiers (Dark)
+   -------------------------------------------------------------------------- */
+html:is([data-entry="admin"], [data-entry="downloads"])[data-theme="dark"] {
+  --background: oklch(0.138 0.011 272);
+  --bg-ambient:
+    radial-gradient(60% 45% at 14% 0%, oklch(0.24 0.032 270 / 48%), transparent 70%),
+    radial-gradient(52% 40% at 86% 6%, oklch(0.23 0.026 304 / 36%), transparent 72%);
+  --sidebar: oklch(0.162 0.014 272 / 74%);
+  --foreground: oklch(0.952 0.007 274);
+  --card: oklch(0.194 0.016 272);
+  --card-hover: oklch(0.224 0.02 272);
+  --muted: oklch(0.222 0.018 272);
+  --muted-foreground: oklch(0.718 0.018 274);
+
+  /* Restrained Dark Accent & Status Tones */
+  --primary: oklch(0.70 0.135 270);
+  --primary-foreground: oklch(0.175 0.032 274);
+  --secondary: oklch(0.70 0.135 270 / 13%);
+  --mv: oklch(0.79 0.105 302);
+  --mv-surface: oklch(0.28 0.048 302 / 70%);
+  --success: oklch(0.73 0.11 156);
+  --success-surface: oklch(0.24 0.036 156 / 75%);
+  --warning: oklch(0.78 0.105 74);
+  --warning-surface: oklch(0.26 0.038 74 / 75%);
+  --destructive: oklch(0.74 0.125 20);
+  --destructive-foreground: oklch(0.18 0.035 20);
+  --destructive-surface: oklch(0.26 0.042 20 / 75%);
+
+  /* Translucent Dark Borders & 1px Specular Highlight */
+  --border: rgb(255 255 255 / 8.5%);
+  --border-subtle: rgb(255 255 255 / 5.5%);
+  --control-border: rgb(255 255 255 / 15%);
+  --glass-border: rgb(255 255 255 / 15%);
+  --glass-border-outer: rgb(255 255 255 / 10%);
+  --surface-highlight: inset 0 1px 0 rgb(255 255 255 / 11%);
+  --control-bg: color-mix(in oklab, var(--muted) 60%, var(--card));
+  --control-glow: 0 0 0 3px color-mix(in oklab, var(--primary) 20%, transparent);
+
+  /* 3-Tier Frosted Glass System (Dark) */
+  --glass-subtle-bg: rgb(20 24 34 / 62%);
+  --glass-subtle-blur: 16px;
+  --glass-subtle-sat: 1.5;
+
+  --glass-panel-bg: rgb(24 29 41 / 76%);
+  --glass-panel-blur: 24px;
+  --glass-panel-sat: 1.75;
+
+  --glass-overlay-bg: rgb(22 27 39 / 90%);
+  --glass-overlay-blur: 32px;
+  --glass-overlay-sat: 1.9;
+  --backdrop-scrim: rgb(4 7 14 / 56%);
+
+  --panel: var(--glass-panel-bg);
+  --panel-blur: var(--glass-panel-blur);
+  --panel-saturation: var(--glass-panel-sat);
+
+  /* Diffuse Dark Shadows */
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 16%);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 18%), 0 10px 28px -4px rgb(0 0 0 / 26%);
+  --shadow-md: 0 3px 10px rgb(0 0 0 / 22%), 0 16px 40px -6px rgb(0 0 0 / 34%);
+  --shadow-lg: 0 8px 20px rgb(0 0 0 / 28%), 0 28px 64px -12px rgb(0 0 0 / 48%);
+  --soft-shadow: var(--shadow-sm);
+
+  /* Skeleton Shimmer (Dark) */
+  --skeleton-base: oklch(0.242 0.015 272 / 88%);
+  --skeleton-highlight: oklch(0.312 0.019 272 / 94%);
+}
+
+/* --------------------------------------------------------------------------
+   4. Glass Material Utilities
+   -------------------------------------------------------------------------- */
+@utility sv-glass-subtle {
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: var(--surface-highlight);
+  @supports (backdrop-filter: blur(12px)) {
+    background: var(--glass-subtle-bg);
+    border-color: var(--glass-border-outer);
+    backdrop-filter: blur(var(--glass-subtle-blur)) saturate(var(--glass-subtle-sat));
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background: var(--card);
+    backdrop-filter: none;
+  }
+}
+
+@utility sv-glass-panel {
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: var(--surface-highlight), var(--shadow-sm);
+  @supports (backdrop-filter: blur(16px)) {
+    background: var(--glass-panel-bg);
+    border-color: var(--glass-border-outer);
+    backdrop-filter: blur(var(--glass-panel-blur)) saturate(var(--glass-panel-sat));
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background: var(--card);
+    backdrop-filter: none;
+  }
+}
+
+@utility sv-glass-overlay {
+  background: var(--card);
+  border: 1px solid var(--glass-border-outer);
+  box-shadow: var(--surface-highlight), var(--shadow-lg);
+  @supports (backdrop-filter: blur(20px)) {
+    background: var(--glass-overlay-bg);
+    backdrop-filter: blur(var(--glass-overlay-blur)) saturate(var(--glass-overlay-sat));
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background: var(--card);
+    backdrop-filter: none;
+  }
+}
+
+/* Backward-compatible glass utility */
+@utility sv-panel {
+  background: var(--card);
+  @supports (backdrop-filter: blur(12px)) {
+    background: var(--panel);
+    backdrop-filter: blur(var(--panel-blur, 20px)) saturate(var(--panel-saturation, 1.7));
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background: var(--card);
+    backdrop-filter: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   5. Typography Utilities
+   -------------------------------------------------------------------------- */
+@utility sv-text-display {
+  font-size: var(--text-display-size);
+  line-height: var(--text-display-leading);
+  letter-spacing: var(--text-display-tracking);
+  font-weight: 680;
+}
+
+@utility sv-text-title-lg {
+  font-size: var(--text-title-lg-size);
+  line-height: var(--text-title-lg-leading);
+  letter-spacing: var(--text-title-lg-tracking);
+  font-weight: 640;
+}
+
+@utility sv-text-title-md {
+  font-size: var(--text-title-md-size);
+  line-height: var(--text-title-md-leading);
+  letter-spacing: var(--text-title-md-tracking);
+  font-weight: 600;
+}
+
+@utility sv-text-caption {
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-leading);
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+
+@utility sv-text-micro {
+  font-size: var(--text-micro-size);
+  line-height: var(--text-micro-leading);
+  letter-spacing: var(--text-micro-tracking);
+  font-weight: 550;
+  color: var(--muted-foreground);
+}
+
+/* --------------------------------------------------------------------------
+   6. Unified Motion Keyframes & Utilities
+   -------------------------------------------------------------------------- */
+@keyframes sv-route-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes sv-stagger-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes sv-modal-blur-in {
+  from {
+    opacity: 0;
+    transform: scale(0.965);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes sv-status-breathe {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.86);
+  }
+}
+
+@utility sv-motion-route {
+  animation: sv-route-enter var(--duration-normal) var(--ease-standard) both;
+}
+
+@utility sv-motion-stagger {
+  animation: sv-stagger-enter var(--duration-moderate) var(--ease-standard) both;
+  animation-delay: calc(min(var(--stagger-index, 0), 10) * var(--stagger-step));
+}
+
+@utility sv-motion-card {
+  transition:
+    transform var(--duration-normal) var(--ease-standard),
+    box-shadow var(--duration-normal) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-fast) var(--ease-standard);
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--surface-highlight), var(--shadow-md);
+  }
+}
+
+@utility sv-motion-press {
+  transition:
+    transform var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard);
+  &:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+}
+
+@utility sv-motion-modal {
+  animation: sv-modal-blur-in var(--duration-moderate) var(--ease-standard) both;
+}
+
+@utility sv-status-breathe {
+  animation: sv-status-breathe var(--duration-pulse) ease-in-out infinite;
+}
+
+/* --------------------------------------------------------------------------
+   7. SongCover Editorial Fallback Palettes (Light & Dark Adaptive)
+   -------------------------------------------------------------------------- */
+.sv-cover-fallback {
+  --sv-cover-sheen: inset 0 1px 0 rgb(255 255 255 / 42%);
+  background-image: var(--sv-cover-accent), var(--sv-cover-bg);
+  color: var(--sv-cover-ink);
+  box-shadow: var(--sv-cover-sheen);
+}
+.sv-cover-fallback[data-palette="0"] {
+  --sv-cover-bg: linear-gradient(140deg, oklch(0.89 0.032 268) 0%, oklch(0.82 0.045 288) 100%);
+  --sv-cover-accent: radial-gradient(circle at 82% 18%, oklch(0.96 0.018 260 / 68%), transparent 58%);
+  --sv-cover-ink: oklch(0.34 0.055 274);
+}
+.sv-cover-fallback[data-palette="1"] {
+  --sv-cover-bg: linear-gradient(140deg, oklch(0.90 0.028 210) 0%, oklch(0.83 0.042 232) 100%);
+  --sv-cover-accent: radial-gradient(circle at 80% 20%, oklch(0.96 0.016 205 / 65%), transparent 58%);
+  --sv-cover-ink: oklch(0.33 0.052 224);
+}
+.sv-cover-fallback[data-palette="2"] {
+  --sv-cover-bg: linear-gradient(140deg, oklch(0.90 0.028 164) 0%, oklch(0.83 0.040 182) 100%);
+  --sv-cover-accent: radial-gradient(circle at 82% 18%, oklch(0.96 0.016 158 / 65%), transparent 58%);
+  --sv-cover-ink: oklch(0.33 0.048 172);
+}
+.sv-cover-fallback[data-palette="3"] {
+  --sv-cover-bg: linear-gradient(140deg, oklch(0.91 0.030 330) 0%, oklch(0.84 0.042 350) 100%);
+  --sv-cover-accent: radial-gradient(circle at 80% 18%, oklch(0.97 0.016 325 / 65%), transparent 58%);
+  --sv-cover-ink: oklch(0.36 0.052 342);
+}
+.sv-cover-fallback[data-palette="4"] {
+  --sv-cover-bg: linear-gradient(140deg, oklch(0.91 0.030 56) 0%, oklch(0.84 0.042 38) 100%);
+  --sv-cover-accent: radial-gradient(circle at 80% 18%, oklch(0.97 0.018 66 / 68%), transparent 58%);
+  --sv-cover-ink: oklch(0.36 0.050 44);
+}
+.sv-cover-fallback[data-palette="5"] {
+  --sv-cover-bg: linear-gradient(140deg, oklch(0.90 0.026 300) 0%, oklch(0.83 0.040 318) 100%);
+  --sv-cover-accent: radial-gradient(circle at 82% 20%, oklch(0.96 0.015 296 / 64%), transparent 58%);
+  --sv-cover-ink: oklch(0.35 0.050 310);
+}
+.sv-cover-fallback[data-palette="6"] {
+  --sv-cover-bg: linear-gradient(140deg, oklch(0.90 0.024 132) 0%, oklch(0.84 0.036 148) 100%);
+  --sv-cover-accent: radial-gradient(circle at 80% 20%, oklch(0.96 0.014 128 / 64%), transparent 58%);
+  --sv-cover-ink: oklch(0.34 0.044 140);
+}
+.sv-cover-fallback[data-palette="7"] {
+  --sv-cover-bg: linear-gradient(140deg, oklch(0.90 0.020 250) 0%, oklch(0.82 0.030 264) 100%);
+  --sv-cover-accent: radial-gradient(circle at 80% 18%, oklch(0.96 0.012 246 / 65%), transparent 58%);
+  --sv-cover-ink: oklch(0.33 0.036 258);
+}
+
+[data-theme="dark"] .sv-cover-fallback {
+  --sv-cover-sheen: inset 0 1px 0 rgb(255 255 255 / 14%);
+}
+[data-theme="dark"] .sv-cover-fallback[data-palette="0"] {
+  --sv-cover-bg: linear-gradient(140deg, oklch(0.30 0.044 268) 0%, oklch(0.23 0.048 288) 100%);
+  --sv-cover-accent: radial-gradient(circle at 82% 18%, oklch(0.42 0.055 262 / 48%), transparent 58%);
+  --sv-cover-ink: oklch(0.85 0.036 274);
+}
+[data-theme="dark"] .sv-cover-fallback[data-palette="1"] {
+  --sv-cover-bg: linear-gradient(140deg, oklch(0.30 0.040 212) 0%, oklch(0.23 0.044 234) 100%);
+  --sv-cover-accent: radial-gradient(circle at 80% 20%, oklch(0.42 0.050 206 / 45%), transparent 58%);
+  --sv-cover-ink: oklch(0.85 0.034 224);
+}
+[data-theme="dark"] .sv-cover-fallback[data-palette="2"] {
+  --sv-cover-bg: linear-gradient(140deg, oklch(0.30 0.038 164) 0%, oklch(0.23 0.042 182) 100%);
+  --sv-cover-accent: radial-gradient(circle at 82% 18%, oklch(0.41 0.048 158 / 45%), transparent 58%);
+  --sv-cover-ink: oklch(0.85 0.032 172);
+}
+[data-theme="dark"] .sv-cover-fallback[data-palette="3"] {
+  --sv-cover-bg: linear-gradient(140deg, oklch(0.31 0.044 330) 0%, oklch(0.23 0.046 350) 100%);
+  --sv-cover-accent: radial-gradient(circle at 80% 18%, oklch(0.43 0.052 326 / 46%), transparent 58%);
+  --sv-cover-ink: oklch(0.86 0.034 342);
+}
+[data-theme="dark"] .sv-cover-fallback[data-palette="4"] {
+  --sv-cover-bg: linear-gradient(140deg, oklch(0.32 0.040 56) 0%, oklch(0.24 0.044 38) 100%);
+  --sv-cover-accent: radial-gradient(circle at 80% 18%, oklch(0.44 0.048 64 / 45%), transparent 58%);
+  --sv-cover-ink: oklch(0.86 0.034 46);
+}
+[data-theme="dark"] .sv-cover-fallback[data-palette="5"] {
+  --sv-cover-bg: linear-gradient(140deg, oklch(0.30 0.040 300) 0%, oklch(0.23 0.044 318) 100%);
+  --sv-cover-accent: radial-gradient(circle at 82% 20%, oklch(0.42 0.048 296 / 45%), transparent 58%);
+  --sv-cover-ink: oklch(0.85 0.034 310);
+}
+[data-theme="dark"] .sv-cover-fallback[data-palette="6"] {
+  --sv-cover-bg: linear-gradient(140deg, oklch(0.30 0.034 134) 0%, oklch(0.23 0.038 148) 100%);
+  --sv-cover-accent: radial-gradient(circle at 80% 20%, oklch(0.41 0.042 128 / 44%), transparent 58%);
+  --sv-cover-ink: oklch(0.85 0.030 140);
+}
+[data-theme="dark"] .sv-cover-fallback[data-palette="7"] {
+  --sv-cover-bg: linear-gradient(140deg, oklch(0.30 0.028 252) 0%, oklch(0.23 0.032 266) 100%);
+  --sv-cover-accent: radial-gradient(circle at 80% 18%, oklch(0.40 0.036 248 / 45%), transparent 58%);
+  --sv-cover-ink: oklch(0.85 0.024 258);
+}
+
+/* --------------------------------------------------------------------------
+   8. Global Skeleton Shimmer System
+   -------------------------------------------------------------------------- */
+@keyframes sv-skeleton-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.sv-skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--skeleton-base);
+  background-image: linear-gradient(
+    110deg,
+    var(--skeleton-base) 28%,
+    var(--skeleton-highlight) 50%,
+    var(--skeleton-base) 72%
+  );
+  background-size: 240% 100%;
+  animation: sv-skeleton-shimmer 1.6s ease-in-out infinite;
+}
+
+.sv-skeleton-line {
+  height: 12px;
+  border-radius: 9999px;
+}
+.sv-skeleton-circle {
+  border-radius: 9999px;
+  flex: none;
+}
+.sv-skeleton-cover {
+  border-radius: var(--sv-radius-sm);
+  flex: none;
+}
+.sv-skeleton-pill {
+  height: 26px;
+  border-radius: 9999px;
+  flex: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sv-skeleton {
+    animation: none;
+    background-image: none;
+    opacity: 0.78;
+  }
+}

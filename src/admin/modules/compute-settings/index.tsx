@@ -327,12 +327,12 @@ export function ComputeSettingsView() {
     {error && <Alert variant="destructive"><AlertTitle>{error}</AlertTitle><AlertDescription>
       <Button variant="outline" size="sm" disabled={loading} onClick={() => { void load() }}>重新读取</Button>
     </AlertDescription></Alert>}
-    {loading && !settings && <DataPanel loading loadingLabel="正在读取连接配置…" />}
+    {loading && !settings && <DataPanel loading loadingVariant="form" loadingCount={4} loadingLabel="正在读取连接配置…" />}
     {settings && <>
       <StatusStrip role="region" aria-label="当前计算服务">
         <div className="grid min-w-0 gap-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className={`size-2 shrink-0 rounded-full ${connected ? 'bg-success' : checking ? 'bg-primary' : 'bg-warning'}`} aria-hidden="true" />
+            <span className={`size-2 shrink-0 rounded-full ${connected ? 'sv-status-breathe bg-success' : checking ? 'sv-status-breathe bg-primary' : 'bg-warning'}`} aria-hidden="true" />
             <h2 className="font-semibold" aria-live="polite">{headline}</h2>
             {connected && !checking && <Badge variant="success">{currentCheck.elapsedMs} ms</Badge>}
           </div>

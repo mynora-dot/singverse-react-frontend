@@ -1,4 +1,5 @@
 import { ArrowUpRight, LoaderCircle, LogOut, Menu, Mic, Sparkles } from 'lucide-react'
+import { motion } from 'motion/react'
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, Outlet, useLocation, useNavigate, useNavigation, useOutletContext } from 'react-router'
 import { ThemeToggle } from '@/components/site-header'
@@ -7,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { authRequest, type Account } from '@/lib/auth'
 import { disableAutomaticLogin } from '@/lib/login-preferences'
+import { svRouteVariants } from '@/lib/motion'
 import { AdminSidebar, NavigationLinks, ReviewCountBadge, type ReviewCount } from './admin-sidebar'
 import { CenterNavigation, SettingsLayout } from './center-navigation'
 import { GlobalSearch, type SearchScope } from './global-search'
@@ -186,8 +188,10 @@ export function AdminShell({ account }: { account: Account }) {
     ? reviewCount : serverReviewCount ?? reviewCount
   const acquiring = active === '/library/downloads'
   const mobileActive = active === '/library/artists' || active === '/library/playlists' ? '/library/songs' : active
-  const outlet = <Suspense fallback={<p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 motion-safe:animate-spin" aria-hidden="true" />正在加载…</p>}>
-    <Outlet context={{ account, setReviewCount, suspendSessionChecks } satisfies AdminSession} />
+  const outlet = <Suspense fallback={<div role="status" aria-label="正在加载" className="flex items-center justify-center py-12 text-muted-foreground"><LoaderCircle className="size-5 motion-safe:animate-spin" aria-hidden="true" /></div>}>
+    <motion.div key={location.pathname} className="sv-route-stage min-w-0" variants={svRouteVariants} initial="initial" animate="animate">
+      <Outlet context={{ account, setReviewCount, suspendSessionChecks } satisfies AdminSession} />
+    </motion.div>
   </Suspense>
   return <div className="sv-admin-shell" data-sidebar-collapsed={sidebarCollapsed || undefined}>
     <LivingTelevisionProvider key={account.username} scope={sessionScope}>

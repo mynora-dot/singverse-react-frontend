@@ -1,20 +1,20 @@
 .sv-song-review {
   --review-gutter: 24px;
-  --review-panel-border: light-dark(rgb(226 232 240 / 80%), var(--border));
-  --review-row-border: light-dark(#e9eef4, color-mix(in srgb, var(--border) 62%, var(--card)));
-  --review-soft-surface: light-dark(#f8fafc, color-mix(in srgb, var(--muted) 65%, var(--card)));
-  --review-rail-surface: light-dark(#fafbfc, color-mix(in srgb, var(--muted) 32%, var(--card)));
+  --review-panel-border: var(--border-subtle);
+  --review-row-border: var(--border-subtle);
+  --review-soft-surface: color-mix(in oklab, var(--muted) 56%, var(--card));
+  --review-rail-surface: color-mix(in oklab, var(--muted) 32%, var(--card));
 }
 
 :root .sv-song-review[data-slot='dialog-content'] > [data-slot='dialog-fixed-header'] {
-  padding: 10px var(--review-gutter);
+  padding: 12px var(--review-gutter);
   border-block-end-color: var(--review-panel-border);
-  background: var(--review-soft-surface);
+  background: transparent;
 }
 
 .sv-review-file-pill {
   border: 1px solid var(--review-panel-border);
-  background: light-dark(#f1f5f9, var(--muted));
+  background: var(--review-soft-surface);
 }
 
 .sv-review-media-values > span { white-space: nowrap; }
@@ -38,42 +38,54 @@
 
 .sv-review-platform-pill {
   border-color: transparent;
-  background: light-dark(#edf1f5, var(--muted));
+  background: color-mix(in oklab, var(--muted) 72%, transparent);
   color: var(--muted-foreground);
+  transition: background-color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
 }
 
-.sv-review-platform-pill img { filter: grayscale(1); }
+.sv-review-platform-pill img { filter: grayscale(1); transition: filter var(--duration-fast) var(--ease-standard); }
 
 .sv-review-platform-pill[aria-pressed='true'] {
-  border-color: color-mix(in srgb, var(--primary) 54%, var(--border));
+  border-color: color-mix(in oklab, var(--primary) 36%, var(--border-subtle));
   background: var(--card);
   color: var(--foreground);
-  box-shadow: 0 1px 3px rgb(15 23 42 / 8%);
+  box-shadow: var(--surface-highlight), var(--shadow-xs);
 }
 
 .sv-review-platform-pill[aria-pressed='true'] img { filter: none; }
 
-.sv-review-platform-pill:not(:disabled):hover { border-color: var(--primary); }
-.sv-review-platform-pill:disabled { opacity: .55; }
+.sv-review-platform-pill:not(:disabled):hover { border-color: color-mix(in oklab, var(--primary) 45%, var(--border)); }
+.sv-review-platform-pill:disabled { opacity: 0.5; }
 
 .sv-review-pane-heading { display: flex; }
 
 .sv-review-candidate-pane { background: var(--review-rail-surface); }
 
-.sv-review-candidate:hover { background: var(--muted); }
+.sv-review-candidate {
+  position: relative;
+  transition: background-color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard);
+}
+.sv-review-candidate:hover { background: color-mix(in oklab, var(--foreground) 4%, transparent); }
 
 .sv-review-candidate[aria-pressed='true'] {
-  border-color: light-dark(#c6d8fa, color-mix(in srgb, var(--primary) 48%, var(--border)));
-  background: light-dark(#edf4ff, var(--secondary));
+  background: color-mix(in oklab, var(--primary) 8%, transparent);
+  box-shadow: inset 2.5px 0 0 var(--primary);
 }
 
 .sv-review-candidate-score {
-  background: light-dark(#edf0f5, var(--muted));
+  background: color-mix(in oklab, var(--muted) 80%, transparent);
   color: var(--muted-foreground);
 }
-
-.sv-review-candidate[aria-pressed='true'] .sv-review-candidate-score {
-  background: light-dark(#e2ecfc, var(--card));
+.sv-review-candidate-score[data-tier='high'] {
+  background: var(--success-surface);
+  color: var(--success);
+}
+.sv-review-candidate-score[data-tier='mid'] {
+  background: var(--secondary);
+  color: var(--primary);
+}
+.sv-review-candidate[aria-pressed='true'] .sv-review-candidate-score[data-tier='low'] {
+  background: var(--card);
   color: var(--primary);
 }
 
@@ -83,22 +95,24 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr);
   align-items: center;
-  gap: 12px;
-  border-color: var(--review-panel-border);
-  background: var(--card);
-  box-shadow: 0 1px 2px rgb(15 23 42 / 4%);
+  gap: 10px 12px;
+  background: transparent;
+}
+
+.sv-review-unchanged-section {
+  background: var(--review-soft-surface);
 }
 
 .sv-review-status-badge {
-  border-color: light-dark(rgb(191 219 254 / 80%), #294b7a);
-  background: light-dark(#eff6ff, #152b46);
-  color: light-dark(#1d4ed8, #bfdbfe);
+  border-color: transparent;
+  background: var(--secondary);
+  color: var(--primary);
 }
 
 .sv-review-status-badge[data-added='true'] {
-  border-color: light-dark(rgb(167 243 208 / 80%), #235743);
-  background: light-dark(#ecfdf5, #112d24);
-  color: light-dark(#047857, #a7f3d0);
+  border-color: transparent;
+  background: var(--success-surface);
+  color: var(--success);
 }
 
 .sv-review-card-heading,
@@ -235,7 +249,13 @@
   flex-wrap: nowrap;
   align-items: center;
   padding: 0 var(--review-gutter);
-  background: var(--card);
+  border-block-start: 1px solid var(--review-panel-border);
+  background: var(--glass-panel-bg);
+}
+@supports (backdrop-filter: blur(16px)) {
+  :root .sv-song-review[data-slot='dialog-content'] > [data-slot='dialog-fixed-footer'] {
+    backdrop-filter: blur(var(--glass-panel-blur)) saturate(var(--glass-panel-sat));
+  }
 }
 
 .sv-song-review > [data-slot='dialog-fixed-footer'] [data-slot='button'] {
@@ -272,9 +292,16 @@
   }
 }
 
-.sv-song-review--inline { display: flex; flex-direction: column; min-width: 0; min-height: min(58dvh, 560px); }
+.sv-song-review--inline {
+  --review-gutter: 14px;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: calc(100dvh - 13.5rem);
+}
 .sv-song-review--inline .sv-review-candidate-pane,
-.sv-song-review--inline .sv-review-field-pane { min-height: 280px; max-height: max(390px, 55dvh); }
+.sv-song-review--inline .sv-review-field-pane { min-height: 280px; }
 @media (min-width: 48rem) {
-  .sv-song-review--inline div:has(> .sv-review-candidate-pane, > .sv-review-field-pane) { grid-template-columns: minmax(215px, .85fr) minmax(0, 1.25fr); }
+  .sv-song-review--inline div:has(> .sv-review-candidate-pane, > .sv-review-field-pane) { grid-template-columns: minmax(250px, .82fr) minmax(0, 1.35fr); }
 }

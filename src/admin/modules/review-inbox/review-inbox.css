@@ -1,26 +1,41 @@
 .sv-inbox { container: review-inbox / inline-size; }
-.sv-inbox-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px; }
+.sv-inbox-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--space-3); }
 .sv-inbox-head .sv-library-quick-filters { gap: 8px; }
 .sv-inbox-head .sv-tab-count { margin-inline-start: 5px; }
-.sv-inbox-row, .sv-inbox-empty {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-surface);
-  background: var(--card);
-  box-shadow: var(--surface-highlight);
+
+.sv-inbox-empty {
+  padding: 28px 16px;
+  text-align: center;
+  color: var(--muted-foreground);
+  font-size: 13px;
 }
-.sv-inbox-empty { padding: 20px; color: var(--muted-foreground); font-size: 14px; }
+
 .sv-inbox-list { display: grid; gap: 10px 18px; }
 .sv-inbox-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px 12px;
+  gap: 10px 14px;
   min-width: 0;
-  padding: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--sv-radius-lg);
+  background: color-mix(in oklab, var(--card) 86%, transparent);
+  box-shadow: var(--surface-highlight), var(--shadow-sm);
+  transition:
+    transform var(--duration-normal) var(--ease-standard),
+    box-shadow var(--duration-normal) var(--ease-standard),
+    background-color var(--duration-fast) var(--ease-standard);
 }
+.sv-inbox-row:hover {
+  transform: translateY(-1px);
+  background: var(--card-hover);
+  box-shadow: var(--surface-highlight), var(--shadow-md);
+}
+
 .sv-inbox-identity { grid-column: 1 / -1; display: flex; min-width: 0; align-items: center; gap: 12px; }
 .sv-inbox-identity :is(strong, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sv-inbox-identity strong { font-size: 14px; font-weight: 650; }
+.sv-inbox-identity strong { font-size: 14px; font-weight: 620; }
 .sv-inbox-identity small { margin-block-start: 2px; color: var(--muted-foreground); font-size: 12px; }
 .sv-inbox-summary {
   display: flex;
@@ -32,13 +47,18 @@
   font-size: 13px;
   line-height: 1.5;
 }
-.sv-inbox-type { white-space: nowrap; font-size: 12px; border-inline-end: 1px solid var(--border); padding-inline-end: 10px; }
+.sv-inbox-type { white-space: nowrap; font-size: 12px; border-inline-end: 1px solid var(--border-subtle); padding-inline-end: 10px; }
 .sv-inbox-summary-content { flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere; }
 .sv-inbox-summary-content strong { color: var(--foreground); font-weight: 600; }
 .sv-inbox-fields { display: flex; flex-wrap: wrap; gap: 4px; }
 .sv-inbox-actions { display: flex; align-items: center; justify-content: end; gap: 8px; }
-.sv-inbox-primary-action { min-inline-size: 6rem; border: 1px solid color-mix(in oklab, var(--primary) 15%, transparent); color: var(--primary); }
+.sv-inbox-primary-action {
+  min-inline-size: 6rem;
+  border: 1px solid color-mix(in oklab, var(--primary) 16%, transparent);
+  color: var(--primary);
+}
 .sv-inbox-primary-action:hover { background: var(--primary); color: var(--primary-foreground); }
+
 @container review-inbox (width >= 680px) {
   .sv-inbox-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: 18px; padding: 14px 18px; }
   .sv-inbox-identity { grid-column: auto; }

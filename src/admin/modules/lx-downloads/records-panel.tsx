@@ -1,5 +1,5 @@
 import { CircleCheck, Download, LoaderCircle, RefreshCw, TriangleAlert } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { DataPanel } from '@/components/admin'
 import { Badge } from '@/components/ui/badge'
@@ -183,10 +183,10 @@ export function RecordsPanel({ visible, status, batchId, queue, onChoose, onSear
   return <>
     <DownloadError error={queue.error} retry={queue.refresh} />
     <DataPanel className="sv-lx-queue-list" loading={queue.loading && !queue.counts.all} loadingLabel="读取队列…"
-      empty={!queue.displayed.length && !queue.loading && !queue.error && (queue.counts.all ? '本页暂无匹配任务' : '暂无下载任务')}
+      empty={!queue.displayed.length && !queue.loading && !queue.error && (queue.counts.all ? '无匹配项' : '—')}
       pagination={queue.list && queue.list.total > queue.list.size && <PageNav label="下载队列分页" data={queue.list} loading={queue.loading} unit="批" setPage={queue.setListPage} />}>
-      <ul className="divide-y divide-border" aria-label="下载任务">
-        {queue.displayed.map(batch => {
+      <ul className="divide-y divide-[var(--border-subtle)]" aria-label="下载任务">
+        {queue.displayed.map((batch, idx) => {
           const running = active(batch.status)
           const tone = batchTone(batch)
           const Icon = tone === 'success' ? CircleCheck : batch.status === 'RUNNING' ? LoaderCircle : running ? Download : TriangleAlert
@@ -197,7 +197,7 @@ export function RecordsPanel({ visible, status, batchId, queue, onChoose, onSear
           const label = percent !== undefined ? percent + '%' : item ? bytes(item.receivedBytes) : '—'
           const title = catalogText(batch.name)
           const titleId = 'lx-queue-title-' + batch.id
-          return <li key={batch.id} className="sv-lx-queue-row">
+          return <li key={batch.id} className="sv-lx-queue-row sv-motion-stagger" style={{ '--stagger-index': Math.min(idx, 10) } as CSSProperties}>
             <span className="sv-lx-queue-icon" data-tone={tone}><Icon className={batch.status === 'RUNNING' ? 'motion-safe:animate-spin' : undefined} aria-hidden="true" /></span>
             <div className="sv-lx-queue-copy">
               <strong id={titleId} title={title}>{title}</strong>

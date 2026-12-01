@@ -6,6 +6,10 @@
   --safe: env(safe-area-inset-bottom, 0px);
   --party-header-height: 54px;
   --party-dock-height: 138px;
+  --party-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --party-duration-fast: 150ms;
+  --party-duration-normal: 220ms;
+  --party-duration-moderate: 280ms;
 }
 
 /* Liquid Glass Skins */
@@ -281,8 +285,9 @@ body {
   height: 40px;
   border-radius: 999px;
   color: var(--lg-text);
-  transition: transform 0.15s ease, background-color 0.15s ease;
+  transition: transform var(--party-duration-fast) var(--party-ease), background-color var(--party-duration-fast) var(--party-ease);
 }
+.icon-btn:active:not(:disabled) { transform: scale(0.95); }
 
 .primary, .btn-glass, .subtle {
   display: inline-flex;
@@ -296,8 +301,11 @@ body {
   font-weight: 650;
   line-height: 1.3;
   outline: none;
-  transition: transform 0.15s ease, opacity 0.15s ease;
+  transition: transform var(--party-duration-fast) var(--party-ease), opacity var(--party-duration-fast) var(--party-ease), background-color var(--party-duration-fast) var(--party-ease);
 }
+.primary:active:not(:disabled),
+.btn-glass:active:not(:disabled),
+.subtle:active:not(:disabled) { transform: scale(0.975); }
 
 .primary {
   background: var(--lg-accent);
@@ -673,7 +681,7 @@ body {
   justify-content: center;
   gap: 7px;
   color: var(--lg-text);
-  transition: transform 0.14s ease;
+  transition: transform var(--party-duration-fast) var(--party-ease), box-shadow var(--party-duration-normal) var(--party-ease);
 }
 .kk-card:active { transform: scale(0.96); }
 .kk-icon-wrap {
@@ -728,7 +736,7 @@ body {
   position: relative;
   overflow: hidden;
   box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16);
-  transition: transform 0.14s ease;
+  transition: transform var(--party-duration-fast) var(--party-ease), box-shadow var(--party-duration-normal) var(--party-ease);
 }
 .pl-card:active { transform: scale(0.96); }
 .pl-card::before {
@@ -1352,8 +1360,9 @@ body {
   font-size: 12px;
   font-weight: 650;
   color: var(--lg-muted);
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition: background-color var(--party-duration-normal) var(--party-ease), color var(--party-duration-fast) var(--party-ease), transform var(--party-duration-fast) var(--party-ease);
 }
+.bottom-nav button:active { transform: scale(0.96); }
 .bottom-nav button.active {
   background: var(--lg-pill-active);
   color: var(--lg-accent-text);
@@ -1449,6 +1458,11 @@ body {
   overscroll-behavior: contain;
 }
 
+@keyframes party-sheet-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
 .sheet {
   width: 500px;
   max-width: 100%;
@@ -1459,6 +1473,7 @@ body {
   outline: none;
   overflow: hidden;
   color: var(--lg-text);
+  animation: party-sheet-in var(--party-duration-moderate) var(--party-ease) both;
 }
 
 .sheet.glass-dock {

@@ -44,7 +44,7 @@ export function PasswordRecovery({ initialUsername, onBack }: { initialUsername:
 
   async function copyCommands() {
     const copied = await copyText(commands, container.current ?? document.body)
-    setCopyMessage(copied ? '命令已复制' : '请选中命令手动复制')
+    setCopyMessage(copied ? '已复制' : '请手动复制')
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -90,37 +90,32 @@ export function PasswordRecovery({ initialUsername, onBack }: { initialUsername:
 
   return (
     <section ref={container} className="grid min-w-0 gap-4" aria-labelledby="recovery-title">
-      <h1 id="recovery-title" className="text-2xl font-semibold">忘记密码</h1>
-      <details className="min-w-0 rounded-lg border border-border px-4">
-        <summary className="py-3 text-sm font-semibold">如何获取重置码</summary>
-        <div className="grid min-w-0 gap-3 pb-4 text-sm leading-relaxed text-muted-foreground">
-          <p>在部署主机的 Go 后端项目目录执行命令，按提示输入 RESET。重新启动服务后输入重置码。重置码 15 分钟内有效，仅能使用一次。</p>
-          <label className="grid gap-1">运行方式
-            <select className={fieldClass} value={deployment} onChange={event => { setDeployment(event.currentTarget.value as Deployment); setCopyMessage('') }} disabled={busy}>
-              <option value="local">本地源码 Docker</option>
-              <option value="docker">正式镜像 Docker</option>
-              <option value="native">原生进程</option>
-            </select>
-          </label>
-          {deployment === 'native' && <p>先停止业务进程，沿用原配置执行命令，然后重新启动业务进程。</p>}
-          <pre tabIndex={0} aria-label="密码重置命令" className="rounded-md bg-background max-w-full overflow-x-auto p-3 font-mono text-xs whitespace-pre">{commands}</pre>
+      <h1 id="recovery-title" className="sv-text-title-lg">重置密码</h1>
+      <details className="min-w-0 rounded-[var(--sv-radius-md)] border border-[var(--border-subtle)] bg-[color-mix(in_oklab,var(--muted)_45%,transparent)] px-3.5">
+        <summary className="py-2.5 text-xs font-medium text-muted-foreground">获取主机重置码命令</summary>
+        <div className="grid min-w-0 gap-2.5 pb-3.5 text-xs text-muted-foreground">
+          <select aria-label="运行方式" className={fieldClass} value={deployment} onChange={event => { setDeployment(event.currentTarget.value as Deployment); setCopyMessage('') }} disabled={busy}>
+            <option value="local">本地源码 Docker</option>
+            <option value="docker">正式镜像 Docker</option>
+            <option value="native">原生进程</option>
+          </select>
+          <pre tabIndex={0} aria-label="密码重置命令" className="max-w-full overflow-x-auto rounded-[var(--sv-radius-sm)] bg-background/80 p-2.5 font-mono text-[11px] whitespace-pre">{commands}</pre>
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" variant="outline" onClick={() => void copyCommands()}><Clipboard aria-hidden="true" />复制命令</Button>
-            <span role="status">{copyMessage}</span>
+            <Button type="button" size="sm" variant="outline" onClick={() => void copyCommands()}><Clipboard aria-hidden="true" />复制命令</Button>
+            {copyMessage && <span role="status" className="text-primary">{copyMessage}</span>}
           </div>
-          <p>重置密码会退出所有设备，保留原有二次验证。若也丢失了二次验证方式，请在主机上使用管理员恢复命令。</p>
         </div>
       </details>
       {error && <Alert variant="destructive"><TriangleAlert aria-hidden="true" /><AlertDescription>{error}</AlertDescription></Alert>}
-      <WorkbenchForm className="grid gap-4" aria-busy={busy} onSubmit={submit}>
+      <WorkbenchForm className="grid gap-3.5" aria-busy={busy} onSubmit={submit}>
         <FormField label="账号" htmlFor="reset-username" error={invalid?.field === 'reset-username' ? invalid.message : undefined}>
           <TextInput {...fieldState('reset-username')} ref={initial} size="large" name="username" value={username} onChange={event => { setUsername(event.target.value); clearFieldError('reset-username') }} autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={32} disabled={busy} required />
         </FormField>
         <FormField label="一次性重置码" htmlFor="reset-token" error={invalid?.field === 'reset-token' ? invalid.message : undefined}>
-          <TextInput {...fieldState('reset-token')} size="large" name="resetToken" type="password" value={resetToken} onChange={event => { setResetToken(event.target.value); clearFieldError('reset-token') }} autoComplete="one-time-code" maxLength={43} placeholder="粘贴部署主机生成的重置码" disabled={busy} required />
+          <TextInput {...fieldState('reset-token')} size="large" name="resetToken" type="password" value={resetToken} onChange={event => { setResetToken(event.target.value); clearFieldError('reset-token') }} autoComplete="one-time-code" maxLength={43} placeholder="43 位重置码" disabled={busy} required />
         </FormField>
         <FormField label="新密码" htmlFor="reset-password" error={invalid?.field === 'reset-password' ? invalid.message : undefined}>
-          <TextInput {...fieldState('reset-password')} size="large" name="newPassword" type="password" value={password} onChange={event => { setPassword(event.target.value); clearFieldError('reset-password') }} autoComplete="new-password" maxLength={256} placeholder="15～128 个字符，支持空格" disabled={busy} required />
+          <TextInput {...fieldState('reset-password')} size="large" name="newPassword" type="password" value={password} onChange={event => { setPassword(event.target.value); clearFieldError('reset-password') }} autoComplete="new-password" maxLength={256} placeholder="15～128 位字符" disabled={busy} required />
         </FormField>
         <FormField label="确认新密码" htmlFor="reset-confirmation" error={invalid?.field === 'reset-confirmation' ? invalid.message : undefined}>
           <TextInput {...fieldState('reset-confirmation')} size="large" name="confirmPassword" type="password" value={confirmation} onChange={event => { setConfirmation(event.target.value); clearFieldError('reset-confirmation') }} autoComplete="new-password" maxLength={256} placeholder="再次输入新密码" disabled={busy} required />

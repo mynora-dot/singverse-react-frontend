@@ -44,10 +44,14 @@ function ReadError({ error, action, retry }: { error: string; action?: string; r
 function BatchStatus({ batch, previous, busy, loading, configured, notify, refresh }: { batch: MetadataBatch; previous: boolean; busy: boolean; loading: boolean; configured: boolean; notify: (kind: 'pause' | 'resume' | 'cancel') => void; refresh: () => void }) {
   const percent = batch.total ? Math.min(100, Math.round(batch.completed / batch.total * 100)) : 0
   const Icon = batch.status === 'COMPLETED' ? Check : Clock
-  return <section className="grid min-w-0 gap-0.5 rounded-[0.625rem] border border-border bg-card px-3 py-1 sm:px-4" aria-label="匹配批次">
-    <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs sm:text-sm">
-      <h2 className="sr-only lg:not-sr-only lg:font-semibold">{previous ? '上一次匹配结果' : '当前查看的匹配批次'}</h2>
-      <span className="inline-flex items-center gap-1 font-semibold text-primary"><Icon className="size-4" aria-hidden="true" />{batchNames[batch.status] || batch.status}</span>
+  const running = batch.status === 'RUNNING'
+  return <section className="grid min-w-0 gap-2 rounded-[var(--sv-radius-lg)] border border-[var(--border-subtle)] bg-[color-mix(in_oklab,var(--card)_86%,transparent)] px-4 py-3 shadow-[var(--surface-highlight),var(--shadow-sm)]" aria-label="匹配批次">
+    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm">
+      <h2 className="sr-only lg:not-sr-only lg:font-semibold">{previous ? '上一次匹配结果' : '当前匹配批次'}</h2>
+      <span className="inline-flex items-center gap-1.5 font-semibold text-primary">
+        {running ? <span className="sv-status-breathe size-2 rounded-full bg-primary" aria-hidden="true" /> : <Icon className="size-4" aria-hidden="true" />}
+        {batchNames[batch.status] || batch.status}
+      </span>
       <span><strong className="tabular-nums">{batch.completed} / {batch.total}</strong> 首已处理</span>
       <span className="text-muted-foreground"><strong>{batch.applied}</strong> 已采纳 · <strong>{batch.review}</strong> 待核对或未命中</span>
       {!!batch.failed && <span className="text-destructive"><strong>{batch.failed}</strong> 失败</span>}
@@ -499,7 +503,10 @@ export function MetadataBatchesView() {
           </div>
         </section>
       </div>
-    ) : !selectionPreview && !loading && !state.error && <DataPanel empty={<><h2 className="font-semibold">还没有匹配批次</h2><p>从媒体来源或已选歌曲开始，候选资料会集中在这里核对。</p><Button type="button" variant="outline" disabled={!canStart} onClick={openStart}>开始匹配</Button><Link className="text-sm text-primary hover:underline" to="/library/songs">返回全部歌曲</Link></>} />}
+    ) : !selectionPreview && !loading && !state.error && <DataPanel empty={<div className="flex flex-wrap items-center justify-center gap-3">
+      <Button type="button" size="sm" variant="outline" disabled={!canStart} onClick={openStart}><Play aria-hidden="true" />开始匹配</Button>
+      <Link className="text-xs text-muted-foreground hover:text-primary" to="/library/songs">全部歌曲</Link>
+    </div>} />}
     <Dialog open={startOpen} onOpenChange={open => { if (!open && !busy) setStartOpen(false) }}>
       <DialogContent showCloseButton={!busy} onInteractOutside={event => { if (busy) event.preventDefault() }} aria-describedby={undefined}
         header={<DialogHeader><DialogTitle>开始匹配歌曲资料</DialogTitle></DialogHeader>}

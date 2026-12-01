@@ -1,9 +1,11 @@
 import { KeyRound, LogOut, PanelLeftClose, PanelLeftOpen, Settings } from 'lucide-react'
+import { motion } from 'motion/react'
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { Link, useLocation } from 'react-router'
 import { ThemeToggle } from '@/components/site-header'
 import { Button } from '@/components/ui/button'
 import type { Account } from '@/lib/auth'
+import { svTransition } from '@/lib/motion'
 import { useAssistantSettings } from './modules/ai-settings/assistant-settings'
 import { useLivingTelevisions } from './modules/playback-history/living-status'
 import type { CachePage } from './modules/song-cache/api'
@@ -26,52 +28,36 @@ export function ReviewCountBadge({ count }: { count?: ReviewCount }) {
   return <span className="sv-sidebar-review-count" aria-hidden="true">{count.total > 99 ? '99+' : count.total + (count.partial ? '+' : '')}</span>
 }
 
-export function NavigationLinks({ active, review, statuses, onChoose }: {
-  active: string; review?: ReviewCount; statuses?: Record<string, Status>; onChoose?: () => void
+export function NavigationLinks({ active, review, statuses, indicatorId, onChoose }: {
+  active: string; review?: ReviewCount; statuses?: Record<string, Status>; indicatorId?: string; onChoose?: () => void
 }) {
   return <>{navigationGroups.map(group => <section className="sv-admin-nav-group" key={group.id} aria-label={group.label}>
     <h2 className="sv-sidebar-group-title" aria-label={group.label}><span className="sv-sidebar-copy">{group.label}</span></h2>
     {group.children.map(({ path, label, icon: Icon }) => {
       const status = statuses?.[path]
       const organize = path === reviewInboxPath
+      const isCurrent = active === path
       return <Link key={path} className="sv-admin-nav-link" to={path} onClick={onChoose} aria-label={label}
-        aria-current={active === path ? 'page' : undefined} aria-description={organize ? reviewLabel(review) : status?.text}
+        aria-current={isCurrent ? 'page' : undefined} aria-description={organize ? reviewLabel(review) : status?.text}
         data-sidebar-tooltip={label} data-sidebar-status={organize ? 'review' : status ? path : undefined}
-        data-sidebar-detail={active === path ? '当前页面' : undefined}>
+        data-sidebar-detail={isCurrent ? '当前页面' : undefined}>
+        {indicatorId && isCurrent && <motion.span layoutId={indicatorId} className="sv-sidebar-active-pill"
+          transition={svTransition.spring} aria-hidden="true" />}
         <Icon aria-hidden="true" />
         <span className="sv-admin-nav-label sv-sidebar-copy">{label}</span>
         {organize && <ReviewCountBadge count={review} />}
-        {status && <span className="sv-sidebar-status-dot sv-sidebar-copy" data-tone={status.tone} aria-hidden="true" title={status.text} />}
+        {status && <span className={status.tone !== 'idle' ? 'sv-sidebar-status-dot sv-status-breathe sv-sidebar-copy' : 'sv-sidebar-status-dot sv-sidebar-copy'}
+          data-tone={status.tone} aria-hidden="true" title={status.text} />}
       </Link>
     })}
   </section>)}</>
 }
 
 function SidebarNavigation({ active, review, statuses }: { active: string; review?: ReviewCount; statuses: Record<string, Status> }) {
-  const list = useRef<HTMLDivElement>(null)
-  const indicator = useRef<HTMLSpanElement>(null)
-  useLayoutEffect(() => {
-    const items = list.current
-    const pill = indicator.current
-    if (!items || !pill) return
-    function position() {
-      if (!items || !pill) return
-      const selected = items.querySelector<HTMLAnchorElement>('a[aria-current="page"]')
-      pill.hidden = !selected
-      if (!selected) return
-      pill.style.blockSize = selected.offsetHeight + 'px'
-      pill.style.transform = 'translateY(' + selected.offsetTop + 'px)'
-    }
-    position()
-    const observer = new ResizeObserver(position)
-    observer.observe(items)
-    return () => observer.disconnect()
-  }, [active])
-
+  const indicatorId = useId()
   return <nav id="sv-admin-sidebar-navigation" className="sv-admin-nav" aria-label="主导航">
-    <div className="sv-sidebar-nav-list" ref={list}>
-      <span className="sv-sidebar-indicator" ref={indicator} aria-hidden="true" hidden />
-      <NavigationLinks active={active} review={review} statuses={statuses} />
+    <div className="sv-sidebar-nav-list">
+      <NavigationLinks active={active} review={review} statuses={statuses} indicatorId={indicatorId} />
     </div>
   </nav>
 }
@@ -85,6 +71,7 @@ function SidebarAccount({ account, open, onToggle, onLogout, disabled }: {
 }) {
   const id = useId()
   const security = securityLabel(account)
+  const securityTone = account.defaultPassword ? 'warning' : account.mfaEnabled ? 'secure' : 'neutral'
   function keyboard(event: ReactKeyboardEvent<HTMLDivElement>) {
     const { key } = event
     if (!open) {
@@ -102,15 +89,19 @@ function SidebarAccount({ account, open, onToggle, onLogout, disabled }: {
   }
   return <div className="sv-sidebar-account-wrap" data-sidebar-popup="account" onKeyDown={keyboard}>
     <button className="sv-admin-account-trigger" type="button" aria-label={'账号菜单 ' + account.username} aria-description={security}
+      title={`${account.username} · ${security}`}
       aria-expanded={open} aria-haspopup="dialog" aria-controls={open ? id : undefined} data-sidebar-trigger=""
       data-sidebar-tooltip={account.username} data-sidebar-status="account" onClick={onToggle}>
       <span className="sv-admin-avatar" aria-hidden="true">{Array.from(account.username)[0]?.toUpperCase()}
-        {account.defaultPassword && <span className="sv-admin-avatar-badge" />}
+        {securityTone !== 'neutral' && <span className={securityTone === 'warning' ? 'sv-admin-avatar-badge sv-status-breathe' : 'sv-admin-avatar-badge'} data-tone={securityTone} />}
       </span>
-      <span className="sv-sidebar-account-meta sv-sidebar-copy"><strong>{account.username}</strong><small>{security}</small></span>
+      <span className="sv-sidebar-account-meta sv-sidebar-copy"><strong>{account.username}</strong></span>
     </button>
     {open && <div className="sv-sidebar-popover sv-sidebar-account-menu" role="dialog" id={id} tabIndex={-1} aria-label="账号菜单" data-sidebar-panel="">
-      <div className="sv-sidebar-popover-heading"><strong>{account.username}</strong><small>{security}</small></div>
+      <div className="sv-sidebar-popover-heading">
+        <strong>{account.username}</strong>
+        <small data-tone={securityTone}>{security}</small>
+      </div>
       <Button asChild size="sm" variant="ghost" className="justify-start"><Link to="/system/parameters"><KeyRound aria-hidden="true" />账号与安全</Link></Button>
       <Button type="button" size="sm" variant="ghost" className="justify-start" disabled={disabled} onClick={onLogout}><LogOut aria-hidden="true" />退出登录</Button>
     </div>}
@@ -219,9 +210,11 @@ export function AdminSidebar({ account, active, collapsed, onCollapse, review, c
         title={collapsed ? undefined : collapseLabel + ' (⌘B / Ctrl+B)'} data-sidebar-tooltip={collapseLabel} data-sidebar-detail="⌘B / Ctrl+B"
         aria-keyshortcuts="Meta+B Control+B" aria-expanded={!collapsed} aria-controls="sv-admin-sidebar-navigation" onClick={onCollapse}><CollapseIcon aria-hidden="true" /></button>
       <Link to={overviewEntry.path} className="sv-admin-brand sv-sidebar-copy" aria-label="SingVerse 家庭音乐中心首页" tabIndex={collapsed ? -1 : undefined}>
-        <img src="/assets/brand/logo-mark.svg" width="23" height="23" alt="" /><span>SingVerse<span className="text-primary">.</span></span>
+        <img src="/assets/brand/logo-mark.svg" width="22" height="22" alt="" /><span>SingVerse<span className="text-primary">.</span></span>
       </Link>
-      <span className="sv-admin-online sv-sidebar-copy" aria-label="NAS 已连接"><i aria-hidden="true" />NAS</span>
+      <span className="sv-admin-online sv-sidebar-copy" title="NAS 已连接" aria-label="NAS 已连接">
+        <i className="sv-status-breathe" aria-hidden="true" />
+      </span>
     </div>
     <SidebarNavigation active={active} review={review} statuses={status} />
     <div className="sv-admin-sidebar-footer">

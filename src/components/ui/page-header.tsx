@@ -10,10 +10,10 @@ export function PageActions({ title, context, children, className }: {
   const heading = <h1 className="sr-only">{title}</h1>
   if (!context && !children) return heading
 
-  return <header data-slot="page-actions" className={cn('flex min-h-9 min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5', className)}>
+  return <header data-slot="page-actions" className={cn('flex min-h-9 min-w-0 flex-wrap items-center gap-x-3 gap-y-2', className)}>
     {heading}
     {context}
-    {children && <div data-slot="page-actions-end" className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1.5 sm:gap-2">{children}</div>}
+    {children && <div data-slot="page-actions-end" className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">{children}</div>}
   </header>
 }
 
@@ -22,23 +22,25 @@ export function PageHeader({
   title,
   badge,
   description,
+  hideDescription = false,
   actions,
 }: {
   title: ReactNode
   badge?: ReactNode
   description?: ReactNode
+  hideDescription?: boolean
   actions?: ReactNode
 }) {
   return (
-    <header className="flex min-w-0 flex-wrap items-start justify-between gap-3">
-      <div className="grid min-w-0 gap-1.5">
+    <header className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+      <div className="grid min-w-0 gap-1">
         <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="min-w-0 text-2xl font-semibold tracking-tight wrap-anywhere sm:text-3xl">{title}</h1>
+          <h1 className="sv-text-title-lg min-w-0 wrap-anywhere">{title}</h1>
           {badge}
         </div>
-        {description && <p className="text-sm text-muted-foreground">{description}</p>}
+        {!hideDescription && description && <p className="text-xs leading-relaxed text-muted-foreground/80">{description}</p>}
       </div>
-      {actions && <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">{actions}</div>}
+      {actions && <div className="flex min-w-0 flex-wrap items-center gap-2">{actions}</div>}
     </header>
   )
 }

@@ -1,4 +1,4 @@
-import { ArrowRight, ExternalLink, Headphones, Monitor } from 'lucide-react'
+import { ArrowRight, ChevronDown, Cpu, ExternalLink, HardDrive, Headphones, LoaderCircle, MemoryStick, Monitor, Server, Sparkles, Zap } from 'lucide-react'
 import { useEffect, useImperativeHandle, useRef, useState, type KeyboardEvent, type Ref } from 'react'
 import { useLocation } from 'react-router'
 import { Alert, AlertTitle } from '@/components/ui/alert'
@@ -35,43 +35,112 @@ function AudioDevices({ node, profile, busy, verify, select, models, environment
 }) {
   const status = audioPlanStatus(node, profile)
   const locked = busy || working(node) || status.running
-  return <section className="grid gap-3" aria-label={generationProfileNames[profile] + '伴奏'}>
-    <h3 className="text-lg font-semibold" role="status">{status.tag}</h3>
-    {profile === 'DSP_FAST' ? <div className="flex flex-wrap gap-2">
-      <Button variant="outline" disabled={busy} onClick={refresh}>重新检查处理工具</Button>
-      {!status.ready && <Button onClick={environment}>查看处理方法</Button>}
-    </div> : <>
-      {status.running && <p className="rounded-lg bg-muted p-3 text-sm" role="status">正在等待或验证设备，请稍候…</p>}
-      {status.operation?.state === 'FAILED' && <Alert variant="destructive"><AlertTitle>上次操作未完成，请检查运行环境后重试。</AlertTitle></Alert>}
-      {status.entries.map(backend => <article className="grid gap-2 rounded-lg border border-border p-3" key={backend.id}>
-        <div className="flex flex-wrap items-center justify-between gap-2"><strong>{backendName(backend.id)}</strong>
-          <Badge variant="outline">{status.selected === backend.id && backend.state === 'AVAILABLE' ? '使用中' : backendStatus(backend)}</Badge></div>
-        {[backend.device?.name, backendReason(backend), backend.elapsedMs ? `上次试跑 ${backend.elapsedMs} ms` : null].filter(Boolean).map((text, index) =>
-          <p className="text-sm text-muted-foreground wrap-anywhere" key={index}>{text}</p>)}
-        <div className="flex flex-wrap gap-2">
-          {canVerify(backend) && <Button variant="outline" disabled={locked} aria-label={'验证' + backendName(backend.id)} onClick={() => verify(backend.id)}>
-            {backend.state === 'AVAILABLE' ? '重新验证' : backend.state === 'FAILED' ? '重试验证' : '验证此设备'}</Button>}
-          {profile === 'LEGACY_DEMUCS' && backend.state === 'AVAILABLE' && node.selection !== backend.id &&
-            <Button variant="outline" disabled={locked} onClick={() => select(backend.id)}>选用此设备</Button>}
-          {['IMAGE_MISSING','RUNTIME_MISSING','MODEL_UNSUPPORTED'].includes(backend.state) &&
-            <Button variant="ghost" disabled={busy} onClick={environment}>查看处理方法</Button>}
-          {backend.state === 'MODEL_MISSING' && <Button variant="ghost" disabled={busy} onClick={models}>准备伴奏</Button>}
+  return <section className="grid min-w-0 gap-4" aria-label={generationProfileNames[profile] + '伴奏'}>
+    <div className="flex items-center justify-between gap-3 rounded-2xl border border-(--border-subtle) bg-card/86 px-4 py-3 shadow-(--shadow-xs)" role="status">
+      <div className="flex min-w-0 items-center gap-2.5">
+        {status.running ? (
+          <LoaderCircle className="size-4 shrink-0 text-primary motion-safe:animate-spin" aria-hidden="true" />
+        ) : (
+          <span className={`size-2 shrink-0 rounded-full ${status.ready ? 'sv-status-breathe bg-success' : 'bg-warning'}`} aria-hidden="true" />
+        )}
+        <div className="min-w-0">
+          <h3 className="text-sm font-semibold">{status.tag}</h3>
+          {status.running && <p className="text-xs text-muted-foreground">正在验证设备，请稍候…</p>}
         </div>
-      </article>)}
-      {!status.entries.length && <p className="text-sm text-muted-foreground">尚未读取到此方案的处理设备。
-        <Button variant="ghost" size="sm" disabled={busy} onClick={refresh}>重新检测</Button></p>}
-      <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3 text-sm">
-        <span>{node.selection === 'auto' ? '自动选择设备' : '固定设备：' + backendName(node.selection)}</span>
-        {node.selection !== 'auto' && <Button variant="ghost" size="sm" disabled={locked} onClick={() => select('auto')}>恢复自动选择</Button>}
+      </div>
+      {profile === 'DSP_FAST' && (
+        <div className="flex shrink-0 items-center gap-1.5">
+          <Button size="sm" variant="outline" disabled={busy} onClick={refresh}>重新检测</Button>
+          {!status.ready && <Button size="sm" onClick={environment}>处理方法</Button>}
+        </div>
+      )}
+    </div>
+
+    {profile !== 'DSP_FAST' && <>
+      {status.operation?.state === 'FAILED' && <Alert variant="destructive"><AlertTitle>上次操作未完成，请检查运行环境后重试。</AlertTitle></Alert>}
+      <div className="grid min-w-0 gap-2.5">
+        {status.entries.map(backend => {
+          const isSelected = status.selected === backend.id && backend.state === 'AVAILABLE'
+          const isGpu = backend.id.toLowerCase() !== 'cpu'
+          const badgeVariant = isSelected || backend.state === 'AVAILABLE' ? 'success' : backend.state === 'FAILED' ? 'destructive' : 'secondary'
+          const reason = backendReason(backend)
+          return <article key={backend.id}
+            className="grid min-w-0 gap-3 rounded-2xl border border-(--border-subtle) bg-card/88 p-4 shadow-(--shadow-xs)">
+            <div className="flex min-w-0 items-start gap-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-secondary text-primary">
+                {isGpu ? <Zap className="size-4" aria-hidden="true" /> : <Cpu className="size-4" aria-hidden="true" />}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <strong className="text-sm font-semibold">{backendName(backend.id)}</strong>
+                  <div className="flex items-center gap-1.5">
+                    {backend.elapsedMs ? <span className="text-xs text-muted-foreground tabular-nums">{backend.elapsedMs} ms</span> : null}
+                    <Badge variant={badgeVariant}>{isSelected ? '使用中' : backendStatus(backend)}</Badge>
+                  </div>
+                </div>
+                {backend.device?.name && <p className="mt-0.5 truncate text-xs text-muted-foreground" title={backend.device.name}>{backend.device.name}</p>}
+                {reason && <p className="mt-1 text-xs text-muted-foreground wrap-anywhere">{reason}</p>}
+              </div>
+            </div>
+            {(canVerify(backend) || (profile === 'LEGACY_DEMUCS' && backend.state === 'AVAILABLE' && node.selection !== backend.id) || ['IMAGE_MISSING', 'RUNTIME_MISSING', 'MODEL_UNSUPPORTED', 'MODEL_MISSING'].includes(backend.state)) && (
+              <div className="flex flex-wrap items-center gap-2 border-t border-(--border-subtle) pt-3">
+                {canVerify(backend) && <Button size="sm" variant={backend.state === 'AVAILABLE' ? 'ghost' : 'outline'} disabled={locked} aria-label={'验证' + backendName(backend.id)} onClick={() => verify(backend.id)}>
+                  {backend.state === 'AVAILABLE' ? '重新验证' : backend.state === 'FAILED' ? '重试验证' : '验证此设备'}
+                </Button>}
+                {profile === 'LEGACY_DEMUCS' && backend.state === 'AVAILABLE' && node.selection !== backend.id &&
+                  <Button size="sm" variant="outline" disabled={locked} onClick={() => select(backend.id)}>选用此设备</Button>}
+                {['IMAGE_MISSING', 'RUNTIME_MISSING', 'MODEL_UNSUPPORTED'].includes(backend.state) &&
+                  <Button size="sm" variant="ghost" disabled={busy} onClick={environment}>查看处理方法</Button>}
+                {backend.state === 'MODEL_MISSING' && <Button size="sm" variant="ghost" disabled={busy} onClick={models}>准备伴奏</Button>}
+              </div>
+            )}
+          </article>
+        })}
+        {!status.entries.length && (
+          <div className="flex items-center justify-between gap-2 rounded-2xl border border-(--border-subtle) bg-card/70 px-4 py-3 text-sm text-muted-foreground">
+            <span>暂未检测到可用设备</span>
+            <Button variant="outline" size="sm" disabled={busy} onClick={refresh}>重新检测</Button>
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/45 px-3.5 py-2.5 text-xs">
+        <span className="flex items-center gap-2 font-medium text-foreground">
+          <Sparkles className="size-3.5 text-primary" aria-hidden="true" />
+          {node.selection === 'auto' ? '调度策略：自动选择设备' : '固定设备：' + backendName(node.selection)}
+        </span>
+        {node.selection !== 'auto' && <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" disabled={locked} onClick={() => select('auto')}>恢复自动</Button>}
       </div>
     </>}
-    <details className="border-t border-border pt-3 text-sm"><summary>内存、存储与节点信息</summary>
-      <div className="mt-2 grid gap-1 text-muted-foreground">
-        <p>{node.environment.system} / {node.environment.architecture}</p>
-        {node.environment.processor && <p>{node.environment.processor}</p>}
-        <p>可用内存 {bytes(node.memoryAvailableBytes)} · 工作目录剩余 {bytes(node.diskFreeBytes)}</p>
-        {node.limits && <p>运行内存预算 {bytes(node.limits.audioProcessBudgetBytes)} · 至少保留 {bytes(node.limits.minimumFreeBytes)} 磁盘空间</p>}
-        {node.environment.error && <p>{node.environment.error}</p>}
+
+    <details className="group min-w-0 overflow-hidden rounded-xl border border-(--border-subtle) bg-muted/35">
+      <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground [&::-webkit-details-marker]:hidden">
+        <span className="flex items-center gap-2"><Server className="size-3.5" aria-hidden="true" />内存、存储与节点信息</span>
+        <ChevronDown className="size-3.5 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" />
+      </summary>
+      <div className="grid gap-3 border-t border-(--border-subtle) px-3.5 py-3 text-xs">
+        <div className="grid grid-cols-2 gap-2">
+          <div className="flex items-center gap-2 rounded-lg bg-card/85 px-3 py-2 shadow-(--shadow-xs)">
+            <MemoryStick className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+            <div className="min-w-0">
+              <strong className="block truncate font-semibold tabular-nums">{bytes(node.memoryAvailableBytes)}</strong>
+              <span className="text-[11px] text-muted-foreground">可用内存</span>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 rounded-lg bg-card/85 px-3 py-2 shadow-(--shadow-xs)">
+            <HardDrive className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+            <div className="min-w-0">
+              <strong className="block truncate font-semibold tabular-nums">{bytes(node.diskFreeBytes)}</strong>
+              <span className="text-[11px] text-muted-foreground">剩余空间</span>
+            </div>
+          </div>
+        </div>
+        <dl className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-2 gap-y-1 text-muted-foreground">
+          <dt>运行平台</dt><dd className="text-foreground">{node.environment.system} / {node.environment.architecture}</dd>
+          {node.environment.processor && <><dt>处理器</dt><dd className="truncate text-foreground" title={node.environment.processor}>{node.environment.processor}</dd></>}
+          {node.limits && <><dt>资源预算</dt><dd className="tabular-nums">内存 {bytes(node.limits.audioProcessBudgetBytes)} · 预留磁盘 {bytes(node.limits.minimumFreeBytes)}</dd></>}
+        </dl>
+        {node.environment.error && <p className="rounded-lg bg-destructive/10 px-2.5 py-1.5 font-mono text-[11px] text-destructive wrap-anywhere">{node.environment.error}</p>}
       </div>
     </details>
   </section>
@@ -184,16 +253,16 @@ export function ComputeOverview({ connected, capabilities, onConnect, onGuard, r
 
   return <div className="grid min-w-0 gap-3">
     <div className="grid min-w-0 gap-3 md:grid-cols-2">
-      <section className="grid min-w-0 content-start gap-2.5 rounded-[0.625rem] border border-border bg-card p-3 sm:p-4">
-        <header className="flex items-center gap-2"><Monitor className="size-5" aria-hidden="true" /><h2 className="font-semibold">播放视频</h2></header>
+      <section className="grid min-w-0 content-start gap-2.5 rounded-2xl border border-(--border-subtle) bg-card/88 p-4 shadow-(--shadow-sm) sm:p-5">
+        <header className="flex items-center gap-2"><Monitor className="size-4 text-primary" aria-hidden="true" /><h2 className="text-sm font-semibold">播放视频</h2></header>
         <h3 className="text-[15px] font-semibold wrap-anywhere sm:text-base">{currentDescription}</h3>
         {videoHint && <p className="text-sm text-muted-foreground wrap-anywhere" role="status">{videoHint}</p>}
-        <Button variant="outline" className="justify-self-start" disabled={busy} onClick={() => video ? show('video') : onConnect()}>
+        <Button variant="outline" size="sm" className="justify-self-start" disabled={busy} onClick={() => video ? show('video') : onConnect()}>
           {video ? '查看播放设置' : '查看连接设置'}</Button>
       </section>
-      <section id="accompaniment-settings" className="grid min-w-0 content-start gap-2.5 rounded-[0.625rem] border border-border bg-card p-3 sm:p-4">
-        <header className="flex items-center gap-2"><Headphones className="size-5" aria-hidden="true" /><h2 className="font-semibold">生成伴奏</h2></header>
-        <div className="grid min-w-0 grid-cols-2 gap-1 rounded-md bg-muted p-0.5" role="tablist" aria-label="伴奏档位" onKeyDown={rotate}>
+      <section id="accompaniment-settings" className="grid min-w-0 content-start gap-2.5 rounded-2xl border border-(--border-subtle) bg-card/88 p-4 shadow-(--shadow-sm) sm:p-5">
+        <header className="flex items-center gap-2"><Headphones className="size-4 text-primary" aria-hidden="true" /><h2 className="text-sm font-semibold">生成伴奏</h2></header>
+        <div className="grid min-w-0 grid-cols-2 gap-1 rounded-xl bg-muted/70 p-0.5" role="tablist" aria-label="伴奏档位" onKeyDown={rotate}>
           {audioPlans.map(item => <Button size="sm" className="px-1.5 text-xs sm:text-sm" variant={profile === item.id ? 'outline' : 'ghost'} key={item.id} id={'plan-' + item.id}
             data-profile={item.id} type="button" role="tab" aria-selected={profile === item.id} tabIndex={profile === item.id ? 0 : -1}
             aria-controls="audio-plan-panel" disabled={busy} onClick={() => selectPlan(item.id)}>{item.label}</Button>)}

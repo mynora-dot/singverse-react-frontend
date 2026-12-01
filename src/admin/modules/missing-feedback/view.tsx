@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -274,14 +274,15 @@ export function MissingFeedbackView() {
         {opening && !detail && <p role="status" className="text-sm text-muted-foreground">读取中…</p>}
         {!loading && !error && result && <p role="status" className="sr-only">共 {result.totalElements} 条</p>}
         <DataPanel className="sv-feedback-list" aria-busy={loading} loading={loading && !result?.items.length} loadingLabel="读取心愿…"
-          empty={!loading && !error && result?.items.length === 0 && (filter.q || filter.status !== 'ALL' ? '暂无匹配心愿' : '暂无缺歌心愿')}
+          empty={!loading && !error && result?.items.length === 0 && (filter.q || filter.status !== 'ALL' ? '无匹配心愿' : '—')}
           pagination={pageTotal !== undefined && pageTotal > pageSize && <Pagination page={filter.page} total={pageTotal} loading={loading || !result} onPage={page => setFilter({ ...filter, page })} />}>
-          {!!result?.items.length && <div className="sv-feedback-row sv-feedback-head border-b border-border bg-muted/60 text-xs font-medium text-muted-foreground" aria-hidden="true">
+          {!!result?.items.length && <div className="sv-feedback-row sv-feedback-head border-b border-[var(--border-subtle)] text-[11px] font-medium tracking-[0.02em] text-muted-foreground" aria-hidden="true">
             <span>缺歌心愿</span><span>来源 / 时间</span><span>状态</span><span className="text-right">操作</span>
           </div>}
         {!!result?.items.length && (
-          <div className="divide-y divide-border">{result.items.map(item => (
-            <article className="sv-feedback-row hover:bg-muted/40" key={item.id}>
+          <div className="divide-y divide-[var(--border-subtle)]">{result.items.map((item, idx) => (
+            <article className="sv-feedback-row sv-motion-stagger hover:bg-[color-mix(in_oklab,var(--foreground)_3.8%,transparent)]"
+              style={{ '--stagger-index': Math.min(idx, 10) } as CSSProperties} key={item.id}>
               <div className="min-w-0 wrap-anywhere"><h3 className="text-[15px] font-semibold sm:text-base">{item.title}</h3><p className="text-sm text-muted-foreground">{item.artist || '歌手未填写'}{item.versionLabel && ' · ' + item.versionLabel}</p>{item.description && <p className="line-clamp-1 text-xs text-muted-foreground" title={item.description}>{item.description}</p>}</div>
               <div className="sv-feedback-origin min-w-0 text-xs text-muted-foreground">
                 <p className="truncate" title={sourceName(item) + ' · ' + (item.submittedBy || '管理员')}>{sourceName(item)} · {item.submittedBy || '管理员'}</p>

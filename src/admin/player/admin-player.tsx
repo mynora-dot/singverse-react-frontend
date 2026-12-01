@@ -131,11 +131,9 @@ export function AdminPlayerProvider({ children }: { children: ReactNode }) {
       : <footer className="sv-player-dock sv-player-idle" aria-label="底部播放坞">
         <div className="sv-player-identity">
           <span className="sv-player-idle-icon"><Disc3 aria-hidden="true" /></span>
-          <div className="min-w-0"><strong>未播放</strong><p className="sv-player-idle-hint">从曲库或歌单选择歌曲</p></div>
+          <strong className="sv-player-idle-label">未播放</strong>
         </div>
         <div className="sv-player-end">
-          <Roles />
-          <button type="button" className="sv-player-icon sv-player-skip" aria-label="下一首" disabled><SkipForward aria-hidden="true" /></button>
           {queue}
         </div>
       </footer>}
@@ -153,9 +151,9 @@ function PlayerQueue({ selection, jump }: { selection: Selection | null; jump: (
     </DialogTrigger>
     <DialogContent className="sv-admin-compact-dialog max-w-md" header={<DialogHeader>
       <DialogTitle>已点歌单</DialogTitle>
-      <DialogDescription>{count ? `当前播放队列 · ${count} 首` : '暂无已点歌曲'}</DialogDescription>
+      <DialogDescription>{count ? `${count} 首` : '空队列'}</DialogDescription>
     </DialogHeader>}>
-      {selection ? <ol className="sv-player-queue-list" aria-label="播放顺序">{selection.songs.map((song, index) => (
+      {selection && <ol className="sv-player-queue-list" aria-label="播放顺序">{selection.songs.map((song, index) => (
         <li key={song.id + ':' + index}>
           <button type="button" aria-current={index === selection.index ? 'true' : undefined} disabled={index === selection.index}
             onClick={() => { jump(index - selection.index); setOpen(false) }}>
@@ -164,7 +162,7 @@ function PlayerQueue({ selection, jump }: { selection: Selection | null; jump: (
             {index === selection.index ? <span className="sv-player-queue-current">当前曲目</span> : <Play aria-hidden="true" />}
           </button>
         </li>
-      ))}</ol> : <p className="text-sm text-muted-foreground">点唱一首歌曲或播放歌单后，可以在这里查看播放顺序。</p>}
+      ))}</ol>}
     </DialogContent>
   </Dialog>
 }
@@ -305,17 +303,17 @@ function ActivePlayer({ song, sessionKey, controller, sound, mini, left, previou
   const StageIcon = video ? Expand : Settings2
 
   return <>
-    <footer className="sv-player-dock" data-player="active" aria-label="底部播放坞">
+    <footer className="sv-player-dock sv-motion-route" data-player="active" aria-label="底部播放坞">
       <div className="sv-player-identity">
         <button type="button" className={cn('sv-player-art', video && 'is-video')} aria-label={stageTitle} onClick={openTheater}>
-          <SongCover songId={id} title={song.title} className="size-full rounded-none" />
+          <SongCover songId={id} title={song.title} artist={song.artist} className="size-full rounded-none ring-0" />
         </button>
         <div className="min-w-0">
           <div className="flex min-w-0 items-center gap-2"><strong className="truncate" title={song.title}>{song.title}</strong>
             {song.specs && <small className={cn('sv-media-spec', video && 'is-video')}>{song.specs}</small>}</div>
           <div className="sv-player-meta">
             <span className="sv-player-status" data-playing={statusLabel === '播放中' || undefined} data-error={!!state.failure || undefined} role="status" title={statusLabel}>
-              <i aria-hidden="true" /><span>{statusLabel}</span>
+              <i className={statusLabel === '播放中' ? 'sv-status-breathe' : undefined} aria-hidden="true" /><span>{statusLabel}</span>
             </span>
             {detail && <span className="truncate" title={detail}>{detail}</span>}
           </div>
@@ -347,7 +345,7 @@ function ActivePlayer({ song, sessionKey, controller, sound, mini, left, previou
           <div className="sv-player-mount" ref={mount} />
           {video && !state.loading && !state.failure && <button className="sv-player-screen-toggle" type="button"
             aria-label={state.playing ? '从画面暂停' : '从画面播放'} onClick={() => controller.current?.togglePlay()}><PlayIcon aria-hidden="true" /></button>}
-          {!video && <div className="sv-player-disc"><SongCover songId={id} title={song.title} className="size-28 rounded-full" /></div>}
+          {!video && <div className="sv-player-disc"><SongCover songId={id} title={song.title} artist={song.artist} className="size-28 rounded-full" /></div>}
           {state.loading && <div className="sv-player-screen-status" role="status"><LoaderCircle className="size-5 motion-safe:animate-spin" aria-hidden="true" />准备播放…</div>}
           {state.failure && <div className="sv-player-screen-status" role="status"><p>{state.failure}</p>
             <button className="sv-player-action" type="button" onClick={() => controller.current?.retry()}><RotateCcw aria-hidden="true" />重新加载</button></div>}

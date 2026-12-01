@@ -4,8 +4,8 @@
   min-inline-size: 0;
   block-size: 5px;
   overflow: hidden;
-  border-radius: 999px;
-  background-color: var(--muted);
+  border-radius: var(--sv-radius-pill);
+  background-color: color-mix(in oklab, var(--muted-foreground) 16%, transparent);
 }
 
 .sv-progress-fill {
@@ -13,9 +13,9 @@
   width: 100%;
   height: 100%;
   border-radius: inherit;
-  background-image: linear-gradient(to right, transparent 30%, rgb(255 255 255 / 22%));
+  background-image: linear-gradient(to right, transparent 35%, rgb(255 255 255 / 24%));
   transform-origin: left center;
-  transition: transform 240ms var(--ease-out);
+  transition: transform var(--duration-normal) var(--ease-standard);
 }
 .sv-progress:dir(rtl) .sv-progress-fill { transform-origin: right center; }
 .sv-progress[data-state="indeterminate"] .sv-progress-fill {
@@ -35,15 +35,15 @@
   user-select: none;
 }
 
-.sv-slider[data-disabled] { opacity: .5; cursor: not-allowed; }
+.sv-slider[data-disabled] { opacity: 0.45; cursor: not-allowed; }
 .sv-slider-track {
   position: relative;
   flex: 1;
   block-size: 4px;
   overflow: hidden;
-  border-radius: 999px;
-  background-color: color-mix(in oklab, var(--muted-foreground) 27%, transparent);
-  transition: block-size 140ms var(--ease-out), background-color 140ms;
+  border-radius: var(--sv-radius-pill);
+  background-color: color-mix(in oklab, var(--muted-foreground) 22%, transparent);
+  transition: block-size var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard);
 }
 .sv-slider-range { position: absolute; block-size: 100%; border-radius: inherit; background-color: var(--primary); }
 .sv-slider-thumb {
@@ -53,14 +53,17 @@
   border: 2px solid var(--card);
   border-radius: 50%;
   background-color: var(--primary);
-  box-shadow: 0 1px 4px rgb(0 0 0 / 30%);
+  box-shadow: var(--shadow-xs);
   opacity: 0;
-  scale: .74;
-  transition: opacity 130ms, scale 150ms var(--ease-out);
+  scale: 0.75;
+  transition:
+    opacity var(--duration-fast) var(--ease-standard),
+    scale var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard);
 }
 .sv-slider:not([data-disabled]):is(:hover, :active, :focus-within) .sv-slider-track { block-size: 6px; }
 .sv-slider:not([data-disabled]):is(:hover, :active, :focus-within) .sv-slider-thumb { opacity: 1; scale: 1; }
-.sv-slider-thumb:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.sv-slider-thumb:focus-visible { outline: none; box-shadow: var(--control-glow); }
 
 @media (pointer: coarse) {
   .sv-slider-thumb { opacity: 1; scale: 1; }

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { AlertCircle, FileAudio, LockKeyhole, Play, RotateCw, ZoomIn, ZoomOut } from 'lucide-react'
+import { AlertCircle, ArrowRight, Calendar, ChevronDown, Disc3, FileAudio, Film, Globe, HardDrive, Headphones, LockKeyhole, Pencil, Play, Plus, RotateCw, ZoomIn, ZoomOut } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -21,9 +21,9 @@ import './song-detail.css'
 const FormalVersions = lazy(async () => ({ default: (await import('../formal-library')).FormalSongsView }))
 const SongReviewDialog = lazy(async () => ({ default: (await import('../song-review')).SongReviewDialog }))
 const panels = [
-  { id: 'overview', label: '概览、歌词与内嵌流' },
-  { id: 'versions', label: '版本与文件管理' },
-  { id: 'review', label: '多平台刮削对比' },
+  { id: 'overview', label: '概览' },
+  { id: 'versions', label: '版本与文件' },
+  { id: 'review', label: '匹配资料' },
   { id: 'audio', label: '原唱与伴奏' },
 ] as const
 type Panel = (typeof panels)[number]['id']
@@ -182,33 +182,48 @@ export function SongDetailDialog({ song, tags, opener, initialTab, onClose, onPl
     buttons[next]?.focus()
   }
 
+  const videoStream = technical?.streams?.find(stream => stream.codec_type === 'video')
+  const audioStreams = technical?.streams?.filter(stream => stream.codec_type === 'audio') ?? []
+  const videoTitle = videoStream
+    ? [videoStream.codec_name?.toUpperCase(), videoStream.height ? `${videoStream.height}p` : null].filter(Boolean).join(' · ')
+    : format
+  const videoSub = videoStream?.width && videoStream.height ? `${videoStream.width} × ${videoStream.height}` : (duration || '纯音频')
+  const audioTitle = audioStreams.length > 0 ? `${audioStreams.length} 条音轨` : (audio?.tag || '音轨待读')
+  const audioSub = audioStreams[0]
+    ? [audioStreams[0].codec_name?.toUpperCase(), audioStreams[0].channels ? `${audioStreams[0].channels}ch` : null, audioStreams[0].sample_rate ? `${Math.round(Number(audioStreams[0].sample_rate) / 1000)}kHz` : null].filter(Boolean).join(' · ')
+    : (song.sourceName || '媒体流')
+
   return (
     <Sheet open onOpenChange={open => { if (!open) void closeDetail() }}>
-      <SheetContent className="sv-song-workbench max-w-[780px]" scrollBody={{ className: 'px-4 sm:px-5' }}
+      <SheetContent className="sv-song-workbench max-w-[880px]" scrollBody={{ className: tab === 'review' ? 'px-4 py-2 sm:px-5 flex flex-col' : 'px-4 py-4 sm:px-6' }}
         header={<>
-          <SheetHeader>
+          <SheetHeader className="pr-8">
             <SheetDescription className="sr-only">单曲工作台</SheetDescription>
-          <section aria-label="歌曲概览" className="grid min-w-0 grid-cols-[3.25rem_minmax(0,1fr)] items-center gap-3 sm:grid-cols-[3.75rem_minmax(0,1fr)]">
-            <button ref={artworkTrigger} type="button" className="relative aspect-square w-full cursor-zoom-in overflow-hidden rounded-lg" aria-label="放大歌曲封面" onClick={() => setArtworkOpen(true)}>
-              {embeddedArtwork && !embeddedCoverFailed ? <img src={embeddedArtwork} alt="" className="size-full object-cover" onError={() => setEmbeddedCoverFailed(true)} /> :
-                <SongCover songId={song.id} title={title} metadata={song.metadata} className="size-full" />}
-              <ZoomIn className="pointer-events-none absolute right-1 bottom-1 size-4 rounded bg-black/55 p-0.5 text-white" aria-hidden="true" />
-            </button>
-            <div className="grid min-w-0 gap-0.5">
-              <SheetTitle className="text-lg">{title}</SheetTitle>
-              <p className="text-sm text-muted-foreground wrap-anywhere">{songArtists(song).join('、') || '未知歌手'}</p>
-              {album && !['未知专辑', 'Unknown Album'].includes(album) && <p className="text-sm wrap-anywhere">{album}</p>}
-              <div className="flex flex-wrap gap-1.5">
-                <Badge variant="secondary">{format}</Badge>
-                {duration && <Badge variant="secondary" title="媒体实际时长"><span className="sr-only">媒体实际时长 </span>{duration}</Badge>}
-                {reference && <Badge variant="secondary" title="曲目参考时长，不作为播放时间轴">
-                  <span>曲目参考 {reference}</span><span className="sr-only">，不作为播放时间轴</span>
-                </Badge>}
-                {song.sourceName && <Badge variant="secondary" title={`媒体库：${song.sourceName}`}>{song.sourceName}</Badge>}
-                {needsReview(song) && <Badge variant="warning">待核对</Badge>}
+            <section aria-label="歌曲概览" className="sv-detail-hero">
+              <button ref={artworkTrigger} type="button" className="sv-detail-hero-cover cursor-zoom-in" aria-label="放大歌曲封面" onClick={() => setArtworkOpen(true)}>
+                {embeddedArtwork && !embeddedCoverFailed ? <img src={embeddedArtwork} alt="" className="size-full object-cover" onError={() => setEmbeddedCoverFailed(true)} /> :
+                  <SongCover songId={song.id} title={title} artist={songArtists(song).join(' / ')} metadata={song.metadata} ambient className="size-full rounded-none ring-0" />}
+                <ZoomIn className="pointer-events-none absolute right-1.5 bottom-1.5 size-4 rounded-full bg-black/55 p-0.5 text-white backdrop-blur-sm" aria-hidden="true" />
+              </button>
+              <div className="grid min-w-0 gap-1">
+                <SheetTitle className="truncate text-lg font-semibold tracking-tight sm:text-xl">{title}</SheetTitle>
+                <p className="truncate text-sm text-muted-foreground">{songArtists(song).join('、') || '未知歌手'}{album && !['未知专辑', 'Unknown Album'].includes(album) ? ` · ${album}` : ''}</p>
+                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  <Badge variant="secondary">{format}</Badge>
+                  {duration && <Badge variant="secondary" title="媒体实际时长">{duration}</Badge>}
+                  {song.sourceName && <Badge variant="secondary" title={`媒体库：${song.sourceName}`}>{song.sourceName}</Badge>}
+                  {needsReview(song) && <Badge variant="warning">待核对</Badge>}
+                </div>
               </div>
-            </div>
-          </section>
+              <div className="sv-detail-hero-actions">
+                {tab !== 'review' && (
+                  <Button type="button" size="sm" variant="outline" onClick={() => void changeTab('review')}>
+                    <Pencil className="size-3.5" aria-hidden="true" />{needsReview(song) ? '核对' : '编辑'}
+                  </Button>
+                )}
+                <Button type="button" size="sm" onClick={onPlay}><Play className="size-3.5" aria-hidden="true" />播放</Button>
+              </div>
+            </section>
           </SheetHeader>
           <div role="tablist" aria-label="单曲工作台" className="sv-song-workbench-tabs" onKeyDown={tabKeys}>
             {panels.map(panel => <button key={panel.id} type="button" id={region + '-tab-' + panel.id} role="tab"
@@ -217,10 +232,6 @@ export function SongDetailDialog({ song, tags, opener, initialTab, onClose, onPl
               {panel.id === tab && <SelectionIndicator id={region + '-tabs'} underline />}{panel.label}
             </button>)}
           </div>
-        </>}
-        footer={<>
-          {tab !== 'review' && <Button type="button" variant="outline" onClick={() => void changeTab('review')}>{needsReview(song) ? '核对信息' : '编辑信息'}</Button>}
-          <Button type="button" onClick={onPlay}><Play aria-hidden="true" />播放</Button>
         </>}
         onCloseAutoFocus={event => {
           if (!dismissed.current || !opener?.isConnected) return
@@ -232,58 +243,133 @@ export function SongDetailDialog({ song, tags, opener, initialTab, onClose, onPl
           event.preventDefault()
           setConfirmDeep(false)
         }}>
-        <div role="tabpanel" id={region + '-panel-' + tab} aria-labelledby={region + '-tab-' + tab} className="grid min-w-0 gap-3">
+        <div role="tabpanel" id={region + '-panel-' + tab} aria-labelledby={region + '-tab-' + tab}
+          className={tab === 'review' ? 'flex min-h-0 flex-1 flex-col' : 'grid min-w-0 gap-4'}>
           {tab === 'overview' && <>
-          {song.mediaVerification && <p role="status" className="text-sm text-muted-foreground">{mediaVerification(song.mediaVerification)}</p>}
-          {metadata?.stale && <Alert><AlertCircle aria-hidden="true" /><AlertDescription>媒体属性需要重新核验，已保存的歌曲资料会保留。</AlertDescription></Alert>}
-          {!!displayedIdentityFacts.length && <dl className="flex flex-wrap gap-x-5 gap-y-2 text-sm">{displayedIdentityFacts.map(([label, value]) =>
-            <div className="flex gap-2" key={label}><dt className="text-muted-foreground">{label}</dt><dd>{value}</dd></div>)}</dl>}
-          <SongLyrics songId={song.id} lyrics={actualLyrics} warning={lyrics?.warning} />
-          <section className="grid min-w-0 gap-2 border-t border-border pt-2.5" aria-label="歌曲分类">
-            <div className="flex items-center justify-between"><h3 className="font-semibold">分类标签</h3><Button type="button" variant="ghost" size="sm" onClick={onClassify}>编辑标签</Button></div>
-            {classifications.length ? <div className="flex flex-wrap gap-2">{classifications.map(({ id, dimension, locked, tag }) => <Badge key={`${dimension}:${id}`} variant="secondary" data-dimension={tag?.active ? dimension : undefined} className="sv-song-tag"
-              title={`${dimensionNames[dimension as Dimension] ?? dimension}${locked ? ' · 已锁定' : ''}`}>{locked && <LockKeyhole className="size-3" aria-label="已锁定" />}{tag?.name ?? '标签信息未加载'}</Badge>)}</div> : <p className="text-sm text-muted-foreground">还没有分类标签</p>}
-          </section>
-          <section className="border-t border-border pt-2.5" aria-label="文件与技术信息">
-            <h3 className="mb-2 font-semibold">文件与技术信息</h3>
-            <div className="grid gap-3 pb-3 text-sm">
-              <p className="flex items-start gap-2 text-muted-foreground wrap-anywhere"><FileAudio className="size-4 shrink-0" aria-hidden="true" /><span>{song.relativePath}</span></p>
-              <dl className="grid gap-2 sm:grid-cols-2">{facts.map(([label, value]) => <div key={label} className="grid grid-cols-[5rem_minmax(0,1fr)] gap-1"><dt className="text-muted-foreground">{label}</dt><dd className="wrap-anywhere">{value}</dd></div>)}</dl>
-              {embeddedRead.error && <div role="alert" className="flex items-center gap-2 text-destructive">{embeddedRead.error}<Button type="button" variant="ghost" size="sm" disabled={extracting} onClick={() => void readEmbedded()}>重试</Button></div>}
-              {embedded && embedded.state !== 'NOT_WEBDAV' && (
-                <section aria-label="文件内歌曲信息" className="grid gap-2 border-t border-border pt-3">
-                  {embedded.result?.evidence === 'FILENAME' && <p>信息来自分享者的文件名解析，尚未读取媒体内嵌标签。</p>}
-                  <p>{embeddedState(embedded.state)}{embedded.changed ? ' · 文件可能已变化，仍使用已提取缓存' : ''}{embedded.missing_scans ? ' · 文件待确认删除' : ''}</p>
-                  {embedded.bytes_read !== undefined && <p>累计读取 {(embedded.bytes_read / 1048576).toFixed(1)} MiB · {embedded.request_count ?? 0} 次请求</p>}
-                  {technical && <dl className="grid grid-cols-[5rem_minmax(0,1fr)] gap-2">
-                    <dt>文件格式</dt><dd>{technical.container || '未取得'}</dd>
-                    <dt>时长</dt><dd>{durationLabel(Number(technical.duration)) || '未取得'}</dd>
-                    {technical.streams?.map((stream, index) => <div className="contents" key={index}>
-                      <dt>{stream.codec_type === 'audio' ? '音轨' : stream.codec_type === 'video' ? '画面' : '媒体流'} {index + 1}</dt>
-                      <dd>{[stream.codec_name ?? '未知编码', stream.width && `${stream.width} × ${stream.height}`, stream.channels && `${stream.channels} 声道`, stream.sample_rate && `${stream.sample_rate} Hz`].filter(Boolean).join(' · ')}</dd>
-                    </div>)}
-                  </dl>}
-                  <div className="flex flex-wrap gap-2">
-                    <Button type="button" variant="outline" disabled={extracting} onClick={() => void extract(false)}>重新读取文件信息</Button>
-                    <Button ref={deepReadButton} type="button" variant="outline" disabled={extracting || embedded.state === 'RUNNING'} onClick={() => setConfirmDeep(true)}>深入读取 128 MiB</Button>
-                    <Button type="button" variant="outline" disabled={extracting} onClick={() => void readEmbedded()}>刷新状态</Button>
-                  </div>
-                </section>
-              )}
+            {song.mediaVerification && <p role="status" className="text-xs text-muted-foreground">{mediaVerification(song.mediaVerification)}</p>}
+            {metadata?.stale && <Alert><AlertCircle aria-hidden="true" /><AlertDescription>媒体属性需重新核验</AlertDescription></Alert>}
+
+            <div className="sv-detail-spec-grid" aria-label="媒体规格">
+              <div className="sv-detail-spec-tile">
+                <span className="sv-detail-spec-icon">{videoStream ? <Film aria-hidden="true" /> : <Disc3 aria-hidden="true" />}</span>
+                <div className="min-w-0">
+                  <strong className="block truncate text-sm font-semibold tabular-nums">{videoTitle}</strong>
+                  <small className="block truncate text-xs text-muted-foreground tabular-nums">{videoSub}</small>
+                </div>
+              </div>
+              <button type="button" className="sv-detail-spec-tile cursor-pointer text-left transition-colors hover:bg-card" onClick={() => void changeTab('audio')}>
+                <span className="sv-detail-spec-icon"><Headphones aria-hidden="true" /></span>
+                <div className="min-w-0">
+                  <strong className="block truncate text-sm font-semibold tabular-nums">{audioTitle}</strong>
+                  <small className="block truncate text-xs text-muted-foreground tabular-nums">{audioSub}</small>
+                </div>
+              </button>
+              <div className="sv-detail-spec-tile">
+                <span className="sv-detail-spec-icon"><HardDrive aria-hidden="true" /></span>
+                <div className="min-w-0">
+                  <strong className="block truncate text-sm font-semibold tabular-nums">{sizeLabel(song.fileSize)}</strong>
+                  <small className="block truncate text-xs text-muted-foreground">{format}{reference ? ` · 参考 ${reference}` : ''}</small>
+                </div>
+              </div>
             </div>
-          </section>
+
+            <section aria-label="歌曲标签与档案" className="flex min-w-0 flex-wrap items-center gap-2 rounded-2xl border border-(--border-subtle) bg-card/80 px-4 py-3 shadow-(--shadow-xs)">
+              {releaseDate && <span className="inline-flex items-center gap-1.5 rounded-full bg-muted/60 px-2.5 py-1 text-xs font-medium tabular-nums text-foreground">
+                <Calendar className="size-3 text-muted-foreground" aria-hidden="true" />{releaseDate}
+              </span>}
+              {song.result.language && song.result.language !== 'UNKNOWN' && songLanguageNames[song.result.language] && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-muted/60 px-2.5 py-1 text-xs font-medium text-foreground">
+                  <Globe className="size-3 text-muted-foreground" aria-hidden="true" />{songLanguageNames[song.result.language]}
+                </span>
+              )}
+              {displayedIdentityFacts.filter(([label]) => label === '版本').map(([, value]) => (
+                <Badge key="version" variant="secondary">{value}</Badge>
+              ))}
+              {classifications.map(({ id, dimension, locked, tag }) => (
+                <Badge key={`${dimension}:${id}`} variant="secondary" data-dimension={tag?.active ? dimension : undefined} className="sv-song-tag"
+                  title={`${dimensionNames[dimension as Dimension] ?? dimension}${locked ? ' · 已锁定' : ''}`}>
+                  {locked && <LockKeyhole className="size-3" aria-label="已锁定" />}{tag?.name ?? '标签'}
+                </Badge>
+              ))}
+              <Button type="button" variant="ghost" size="sm" className="ml-auto h-7 rounded-full px-2.5 text-xs text-primary" onClick={onClassify}>
+                <Plus className="size-3.5" aria-hidden="true" />{classifications.length ? '编辑标签' : '添加标签'}
+              </Button>
+            </section>
+
+            <SongLyrics songId={song.id} lyrics={actualLyrics} warning={lyrics?.warning} onMatch={() => void changeTab('review')} />
+
+            <details className="sv-detail-tech-disclosure">
+              <summary>
+                <span className="flex min-w-0 items-center gap-2">
+                  <FileAudio className="size-4 shrink-0" aria-hidden="true" />
+                  <span className="truncate">技术详情与文件探测</span>
+                </span>
+                <ChevronDown className="size-4 shrink-0 transition-transform" aria-hidden="true" />
+              </summary>
+              <div className="grid gap-3 border-t border-(--border-subtle) px-4 py-3.5 text-xs">
+                <p className="font-mono text-muted-foreground wrap-anywhere">{song.relativePath}</p>
+                <dl className="grid gap-2 sm:grid-cols-2">{facts.map(([label, value]) => <div key={label} className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-1"><dt className="text-muted-foreground">{label}</dt><dd className="wrap-anywhere">{value}</dd></div>)}</dl>
+                {embeddedRead.error && <div role="alert" className="flex items-center gap-2 text-destructive">{embeddedRead.error}<Button type="button" variant="ghost" size="sm" disabled={extracting} onClick={() => void readEmbedded()}>重试</Button></div>}
+                {embedded && embedded.state !== 'NOT_WEBDAV' && (
+                  <div className="grid gap-2.5 border-t border-(--border-subtle) pt-3">
+                    <p className="text-muted-foreground">{embeddedState(embedded.state)}{embedded.bytes_read !== undefined ? ` · 已读 ${(embedded.bytes_read / 1048576).toFixed(1)} MiB (${embedded.request_count ?? 0} 次)` : ''}</p>
+                    {technical?.streams?.length ? (
+                      <dl className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-1.5">
+                        {technical.streams.map((stream, index) => <div className="contents" key={index}>
+                          <dt className="text-muted-foreground">{stream.codec_type === 'audio' ? '音轨' : stream.codec_type === 'video' ? '画面' : '流'} {index + 1}</dt>
+                          <dd className="tabular-nums">{[stream.codec_name ?? '未知', stream.width && `${stream.width}×${stream.height}`, stream.channels && `${stream.channels}ch`, stream.sample_rate && `${stream.sample_rate}Hz`].filter(Boolean).join(' · ')}</dd>
+                        </div>)}
+                      </dl>
+                    ) : null}
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <Button type="button" size="sm" variant="outline" disabled={extracting} onClick={() => void extract(false)}>重新读取</Button>
+                      <Button ref={deepReadButton} type="button" size="sm" variant="outline" disabled={extracting || embedded.state === 'RUNNING'} onClick={() => setConfirmDeep(true)}>深入读取 128 MiB</Button>
+                      <Button type="button" size="sm" variant="ghost" disabled={extracting} onClick={() => void readEmbedded()}>刷新状态</Button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </details>
           </>}
-          {tab === 'versions' && <Suspense fallback={<p role="status">正在加载版本工作台…</p>}><FormalVersions mediaId={song.id} /></Suspense>}
-          {tab === 'review' && <Suspense fallback={<p role="status">正在加载资料对比…</p>}>
+          {tab === 'versions' && <Suspense fallback={<div role="status" aria-label="正在加载版本工作台" className="grid gap-3 py-2">{Array.from({ length: 3 }, (_, i) => <div key={i} className="sv-skeleton h-16 rounded-2xl" />)}</div>}><FormalVersions mediaId={song.id} /></Suspense>}
+          {tab === 'review' && <Suspense fallback={<div role="status" aria-label="正在加载资料对比" className="grid flex-1 grid-cols-1 gap-4 py-2 md:grid-cols-[280px_minmax(0,1fr)]"><div className="grid content-start gap-2">{Array.from({ length: 5 }, (_, i) => <div key={i} className="sv-skeleton h-12 rounded-xl" />)}</div><div className="grid content-start gap-3">{Array.from({ length: 4 }, (_, i) => <div key={i} className="sv-skeleton h-14 rounded-xl" />)}</div></div>}>
             <SongReviewDialog songId={song.id} presentation="inline" leaveRef={reviewLeave} onClose={() => setTab('overview')} onApplied={onApplied} />
           </Suspense>}
-          {tab === 'audio' && <>
-          <section className="grid min-w-0 gap-2 rounded-lg border border-border p-3" aria-label="原唱与伴奏">
-            <div className="flex flex-wrap items-center justify-between"><h3 className="font-semibold">原唱与伴奏</h3><Button asChild variant="ghost" size="sm"><Link to={'/library/audio-processing?' + new URLSearchParams({ song: song.id })}>{audio?.tone === 'warning' && audio.tag ? '去处理' : '管理音轨'}</Link></Button></div>
-            <div className="flex flex-wrap items-center gap-2 text-sm">{audio?.tag && <Badge variant="secondary">{audio.tag}</Badge>}<span>{audio?.title ?? '正在读取音轨信息'}</span></div>
-            {audio?.hint && <p className="text-sm text-muted-foreground">{audio.hint}</p>}
-          </section>
-          </>}
+          {tab === 'audio' && (
+            <section className="grid min-w-0 gap-3 rounded-2xl border border-(--border-subtle) bg-card/86 p-4 shadow-(--shadow-sm)" aria-label="原唱与伴奏">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <span className="sv-detail-spec-icon"><Headphones aria-hidden="true" /></span>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-sm font-semibold">{audio?.title ?? '音轨状态'}</h3>
+                      {audio?.tag && <Badge variant={audio.tone === 'warning' ? 'warning' : 'secondary'}>{audio.tag}</Badge>}
+                    </div>
+                  </div>
+                </div>
+                <Button asChild size="sm">
+                  <Link to={'/library/audio-processing?' + new URLSearchParams({ song: song.id })}>
+                    {audio?.tone === 'warning' && audio.tag ? '标记原伴奏' : '管理音轨'}<ArrowRight className="size-3.5" aria-hidden="true" />
+                  </Link>
+                </Button>
+              </div>
+              {audioStreams.length > 0 && (
+                <div className="grid gap-2 border-t border-(--border-subtle) pt-3">
+                  {audioStreams.map((stream, index) => (
+                    <div key={index} className="flex items-center justify-between gap-3 rounded-xl bg-muted/45 px-3.5 py-2.5 text-sm">
+                      <div className="flex items-center gap-2.5">
+                        <span className="grid size-7 place-items-center rounded-lg bg-card text-xs font-semibold tabular-nums text-primary shadow-(--shadow-xs)">{index + 1}</span>
+                        <span className="font-medium">音轨 {index + 1}</span>
+                      </div>
+                      <span className="text-xs text-muted-foreground tabular-nums">
+                        {[stream.codec_name?.toUpperCase(), stream.channels ? `${stream.channels} 声道` : null, stream.sample_rate ? `${Math.round(Number(stream.sample_rate) / 1000)} kHz` : null].filter(Boolean).join(' · ')}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
         </div>
         {artworkOpen && <ArtworkPreview title={title} opener={artworkTrigger.current} onClose={() => setArtworkOpen(false)}>
           {embeddedArtwork && !embeddedCoverFailed ? <img className="max-h-[62dvh] max-w-full object-contain" src={embeddedArtwork} alt={title + '的封面'} /> :

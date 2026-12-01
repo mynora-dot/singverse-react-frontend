@@ -377,10 +377,10 @@ export function SongLibrary({ searchParams, lenses, addSource }: { searchParams:
           {paginationControls}
         </div> : <DataPanel className={view === 'list' ? 'sv-track-panel' : undefined} aria-busy={loading} loading={loading && !items.length} loadingLabel="等待曲库数据"
           pagination={paginationControls}>
-          {!loading && !error && page?.items.length === 0 && <div className="grid justify-items-start gap-2 p-5 text-muted-foreground">
-            {page.totalElements > 0 ? <><p>这一页已经没有歌曲</p><Button type="button" variant="outline" onClick={() => applyFilter()}>返回第一页</Button></> :
-              filtered ? <><p>未找到符合条件的歌曲</p><Button type="button" variant="outline" onClick={clearFilters}>清除筛选</Button></> :
-                <><p>曲库还是空的</p><p className="text-sm">添加本地文件夹或导入资料包，歌曲会出现在这里。</p><Button asChild variant="outline"><Link to="/library/media">前往添加来源</Link></Button></>}
+          {!loading && !error && page?.items.length === 0 && <div className="flex flex-col items-center justify-center gap-3 py-10 text-center text-sm text-muted-foreground">
+            {page.totalElements > 0 ? <><p>当前页无曲目</p><Button type="button" size="sm" variant="outline" onClick={() => applyFilter()}>返回第一页</Button></> :
+              filtered ? <><p>无匹配曲目</p><Button type="button" size="sm" variant="outline" onClick={clearFilters}>清除筛选</Button></> :
+                <><Button asChild size="sm" variant="outline"><Link to="/library/media">添加歌曲来源</Link></Button></>}
           </div>}
           {items.length > 0 && <SongTable items={items} tags={tagIndex} sources={sourceLabels} selection={selection} actions={actions} loading={loading}
             visible={visibleColumns} compact={compact} offset={pageIndex * (page?.size ?? pageSize)} pathSearch={!!filters.get('q')} />}

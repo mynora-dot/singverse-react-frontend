@@ -269,7 +269,7 @@ input.seek-range:disabled { cursor: default; }
   color: var(--lg-text);
   font-size: 12px;
   font-weight: 650;
-  transition: transform 0.12s ease;
+  transition: transform var(--party-duration-fast, 150ms) var(--party-ease, cubic-bezier(0.22, 1, 0.36, 1));
 }
 .reaction-btn:active { transform: scale(0.95); }
 .reaction-btn .icon { width: 16px; height: 16px; color: var(--lg-accent-text); }

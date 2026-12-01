@@ -6,8 +6,13 @@ import { activeTask, childTaskCount, date, frameProgress, isScan, progressStatus
 
 export function TaskStatus({ status }: { status: string }) {
   const variant = tone(status)
-  const badgeVariant = variant === 'primary' ? 'default' : variant === 'success' ? 'success' : variant === 'warning' ? 'warning' : variant === 'danger' ? 'destructive' : 'secondary'
-  return <Badge variant={badgeVariant}>{status === 'QUEUED' && <Clock className="size-3" aria-hidden="true" />}{statusNames[status] || status}</Badge>
+  const isRunning = activeTask(status)
+  const badgeVariant = variant === 'primary' ? 'secondary' : variant === 'success' ? 'success' : variant === 'warning' ? 'warning' : variant === 'danger' ? 'destructive' : 'secondary'
+  return <Badge variant={badgeVariant}>
+    {isRunning && status !== 'QUEUED' && <span className="sv-status-breathe size-1.5 rounded-full bg-current" aria-hidden="true" />}
+    {status === 'QUEUED' && <Clock className="size-3" aria-hidden="true" />}
+    {statusNames[status] || status}
+  </Badge>
 }
 
 export function ProgressBar({ task, showNumber = false }: { task: BackgroundTask; showNumber?: boolean }) {
@@ -62,7 +67,7 @@ export function TaskProgressOverview({ task, children = [] }: { task: Background
       {phases.map(({ label, detail, time, icon, state }) => {
         const Icon = state === 'done' ? Check : state === 'error' ? CircleAlert : icon
         return <li key={label} aria-current={state === 'current' ? 'step' : undefined}
-          className="flex min-w-0 items-start gap-2 rounded-md bg-muted/45 p-2 text-sm">
+          className="flex min-w-0 items-start gap-2.5 rounded-[var(--sv-radius-md)] border border-[var(--border-subtle)] bg-[color-mix(in_oklab,var(--card)_78%,transparent)] p-3 text-sm">
           <span className={`grid size-7 shrink-0 place-items-center rounded-full ${state === 'current' ? 'bg-secondary text-primary' : state === 'error' ? 'text-destructive' : state === 'done' ? 'text-success' : 'text-muted-foreground'}`}><Icon className="size-4" aria-hidden="true" /></span>
           <div className="min-w-0"><strong className="block">{label}</strong><small className="text-muted-foreground">{detail || '等待开始'}{time && ' · ' + time}</small></div>
         </li>

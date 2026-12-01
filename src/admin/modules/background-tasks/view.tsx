@@ -78,7 +78,7 @@ interface ReadState {
 }
 function LocalUploads({ items }: { items: readonly PackageUpload[] }) {
   return (
-    <section aria-label="当前标签页的资料包上传" className="divide-y divide-border border-b border-border bg-card">
+    <section aria-label="当前标签页的资料包上传" className="divide-y divide-[var(--border-subtle)] border-b border-[var(--border-subtle)]">
       {items.map(item => (
         <article key={item.source.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-4">
           <div className="min-w-0 wrap-anywhere"><h2 className="font-semibold">{item.source.name} · {item.file.name}</h2><p role="status" className="text-sm text-muted-foreground">{item.controller ? '正在上传，完成前请保留此标签页' : item.error}</p></div>
@@ -320,11 +320,9 @@ export function BackgroundTasksView({ id }: { id?: string } = {}) {
             </div>
           </DataToolbar>
           <DataPanel aria-busy={loading} loading={loading && !list && !localUploads.length} loadingLabel="正在读取后台任务…"
-            empty={!loading && !error && !list?.items.length && !localUploads.length && <>
-              <p>{usingFilters ? '没有符合筛选条件的任务' : filter.view === 'ACTIVE' ? '所有任务都已完成' : '暂无任务历史'}</p>
-              {!usingFilters && filter.view === 'ACTIVE' && <p className="text-xs">下载、扫描和整理任务运行时会显示在这里。</p>}
-              {usingFilters && <Button type="button" variant="outline" onClick={clearFilters}>清除筛选</Button>}
-            </>}
+            empty={!loading && !error && !list?.items.length && !localUploads.length && (
+              usingFilters ? <div className="flex items-center gap-3"><span>无匹配任务</span><Button type="button" size="sm" variant="outline" onClick={clearFilters}>清除筛选</Button></div> : '—'
+            )}
             pagination={listTotal !== undefined && (listTotal > 0 || !!localUploads.length) && <div className="flex flex-wrap items-center justify-between gap-2 text-muted-foreground">
               <span>共 {listTotal.toLocaleString()} 个批次</span><TaskPagination page={filter.page} total={listTotal} onChange={page => change({ page: page ? String(page) : undefined })} />
             </div>}>

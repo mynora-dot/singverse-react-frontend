@@ -52,7 +52,7 @@ function CurrentSong({ values, coverUrl }: { values: Values; coverUrl?: string }
   const title = display(values, 'title')
   const artists = display(values, 'artists')
   return <div className="flex min-w-0 items-center gap-2.5">
-    <CoverImage src={coverUrl} label="当前歌曲封面" className="size-10 rounded-lg [&_small]:hidden" empty="暂无封面" />
+    <CoverImage src={coverUrl} label="当前歌曲封面" className="size-9 rounded-lg [&_small]:hidden" empty="暂无封面" />
     <div className="min-w-0">
       <p className="truncate text-sm leading-5 font-semibold" title={title}>{title}</p>
       <p className="truncate text-xs leading-4 text-muted-foreground" title={artists}>{artists}</p>
@@ -265,19 +265,33 @@ function SongReview({ songId, initialCandidates, batchId, itemId, autoSelectThre
     .map(field => reviewFieldName(field, draft.values)).join('、') : ''
   const appliedSummary = appliedNames ? `将更新：${appliedNames}` : ''
   const isDrawer = presentation === 'drawer'
-  const header = (<div className="grid min-w-0 gap-2.5">
-          <DialogHeader className="relative min-h-8 flex-row items-center justify-between gap-2 pr-0">
-            {inline ? <h3 className="text-sm font-semibold">核对歌曲信息</h3> : <>
-              <DialogTitle ref={dialogTitle} tabIndex={-1} className="shrink-0 text-base font-semibold outline-none sm:text-lg">核对歌曲信息</DialogTitle>
+  const header = inline ? (
+    context && draft && !result ? <div className="grid min-w-0 gap-2">
+      <ReviewSearch
+        keyword={state.keyword} platforms={state.platforms} available={state.available}
+        pending={state.pending} progress={state.progress} blocked={busy} settingsError={state.settingsError}
+        onKeyword={state.setKeyword} onPlatforms={state.setPlatforms} onSearch={search} onSettings={openSettings} />
+    </div> : null
+  ) : (<div className="grid min-w-0 gap-2">
+          <DialogHeader className="relative min-h-9 flex-row items-center justify-between gap-3 pr-0">
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+              <DialogTitle ref={dialogTitle} tabIndex={-1} className="shrink-0 text-base font-semibold outline-none">核对歌曲信息</DialogTitle>
               <DialogDescription className="sr-only">搜索歌曲候选，核对字段并应用所选变更。</DialogDescription>
-            </>}
-            <div className="flex min-w-0 items-center gap-2">
+              {context && draft && !result && (
+                <>
+                  <span aria-hidden="true" className="hidden h-4 w-px shrink-0 bg-border sm:block" />
+                  <div className="hidden min-w-0 sm:block"><CurrentSong values={context.values} coverUrl={currentCover?.url} /></div>
+                </>
+              )}
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
               {context && draft && !result && <MediaInfo context={context} />}
-              {!inline && !busy && <Button type="button" size="icon" variant="ghost" className="size-8 rounded-full text-muted-foreground hover:text-foreground"
+              {!busy && <Button type="button" size="icon" variant="ghost" className="size-8 rounded-full text-muted-foreground hover:text-foreground"
                 aria-label="关闭" onClick={() => void close()}><X aria-hidden="true" /></Button>}
             </div>
           </DialogHeader>
-          {context && draft && !result && <ReviewSearch song={<CurrentSong values={context.values} coverUrl={currentCover?.url} />}
+          {context && draft && !result && <div className="sm:hidden"><CurrentSong values={context.values} coverUrl={currentCover?.url} /></div>}
+          {context && draft && !result && <ReviewSearch
             keyword={state.keyword} platforms={state.platforms} available={state.available}
             pending={state.pending} progress={state.progress} blocked={busy} settingsError={state.settingsError}
             onKeyword={state.setKeyword} onPlatforms={state.setPlatforms} onSearch={search} onSettings={openSettings} />}
@@ -294,7 +308,17 @@ function SongReview({ songId, initialCandidates, batchId, itemId, autoSelectThre
         </>
   const body = <>
         {result ? <ReviewSummary result={result} songId={songId} /> : <div className="flex min-h-0 min-w-0 flex-auto flex-col">
-          {state.loading && <p role="status" className="p-4 text-sm text-muted-foreground">正在读取当前歌曲…</p>}
+          {state.loading && <div role="status" aria-label="正在读取当前歌曲" className="grid flex-1 grid-cols-1 gap-4 p-6 md:grid-cols-[310px_minmax(0,1fr)]">
+            <div className="grid content-start gap-2.5" aria-hidden="true">
+              {Array.from({ length: 6 }, (_, i) => <div key={i} className="flex items-center gap-2.5 py-1">
+                <div className="sv-skeleton sv-skeleton-cover size-8" />
+                <div className="grid flex-1 gap-1.5"><div className="sv-skeleton sv-skeleton-line h-3 w-3/4" /><div className="sv-skeleton sv-skeleton-line h-2.5 w-1/2 opacity-70" /></div>
+              </div>)}
+            </div>
+            <div className="grid content-start gap-3" aria-hidden="true">
+              {Array.from({ length: 4 }, (_, i) => <div key={i} className="sv-skeleton h-14 rounded-xl" />)}
+            </div>
+          </div>}
           {state.error && <Alert variant="destructive" className="mx-6 my-1 px-2 py-1.5">
             <AlertDescription className="flex flex-wrap items-center gap-x-2 text-xs">
               <span>{state.error}</span><Button type="button" variant="ghost" size="sm" onClick={reload} disabled={busy}>重新加载歌曲</Button>
@@ -343,10 +367,10 @@ function SongReview({ songId, initialCandidates, batchId, itemId, autoSelectThre
         </div>}
   </>
 
-  if (inline) return <section className="sv-song-review sv-song-review--inline" aria-label="多平台刮削对比">
-    <div className="min-w-0 border-b border-border px-1 pb-2">{header}</div>
+  if (inline) return <section className="sv-song-review sv-song-review--inline flex min-h-0 flex-1 flex-col" aria-label="多平台刮削对比">
+    {header && <div className="min-w-0 shrink-0 border-b border-(--border-subtle) pb-2.5">{header}</div>}
     {body}
-    <footer className="flex min-w-0 flex-wrap justify-end gap-2 border-t border-border p-2">{footer}</footer>
+    <footer className="sv-glass-panel sticky bottom-0 z-10 mt-auto flex min-w-0 shrink-0 flex-wrap items-center justify-end gap-2 border-t border-(--border-subtle) px-2 py-2.5">{footer}</footer>
     {dialog}
   </section>
 
@@ -367,7 +391,7 @@ function SongReview({ songId, initialCandidates, batchId, itemId, autoSelectThre
           if (coverOpen) { event.preventDefault(); setCoverOpen(false); document.getElementById(id + '-cover-toggle')?.focus() }
         }}
         className={cn('sv-song-review max-h-[92dvh]', result ? 'max-w-3xl' : isDrawer
-          ? 'top-0 right-0 left-auto h-dvh max-h-dvh w-[min(900px,100vw)] max-w-none translate-none rounded-none border-0 border-l border-border'
+          ? 'top-0 right-0 left-auto h-dvh max-h-dvh w-[min(980px,76vw)] max-sm:w-screen max-w-none translate-none rounded-none border-0 border-l border-(--border-subtle)'
           : 'sv-song-review--workspace h-[calc(100dvh-1rem)] max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-[85rem] sm:h-[92dvh] sm:max-h-[92dvh] sm:w-[calc(100%-2rem)]')}
         header={header} footer={footer}>
         {body}

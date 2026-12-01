@@ -26,11 +26,11 @@ const actions: Record<Operation, { title: string; endpoint: string }> = {
 function SecurityRow({ icon: Icon, title, description, status, children }: {
   icon: LucideIcon; title: string; description?: string; status?: ReactNode; children?: ReactNode
 }) {
-  return <section className="sv-setting-row flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 sm:px-4">
-    <div className="flex min-w-0 flex-1 basis-36 items-center gap-2.5">
-      <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-secondary text-primary"><Icon className="size-4" aria-hidden="true" /></span>
+  return <section className="sv-setting-row flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 sm:px-5">
+    <div className="flex min-w-0 flex-1 basis-36 items-center gap-3">
+      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-secondary/85 text-primary"><Icon className="size-4" aria-hidden="true" /></span>
       <div className="min-w-0">
-        <h2 className="flex flex-wrap items-center gap-1.5 text-[15px] font-semibold sm:text-base">{title}{status}</h2>
+        <h2 className="flex flex-wrap items-center gap-1.5 text-[15px] font-semibold">{title}{status}</h2>
         {description && <p className="text-sm text-muted-foreground wrap-anywhere">{description}</p>}
       </div>
     </div>

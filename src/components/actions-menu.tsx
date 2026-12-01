@@ -65,7 +65,7 @@ export function ActionsMenu({ label, children, triggerRef, floating = false, tri
   }, [open, trigger])
 
   const options = open && <div ref={menu} id={menuId} role="group" aria-label={label} className={cn(
-    'grid min-w-44 max-w-[calc(100vw-0.5rem)] gap-1 rounded-lg border border-border bg-card p-1 shadow-lg',
+    'sv-glass-overlay sv-motion-modal grid min-w-44 max-w-[calc(100vw-0.5rem)] gap-1 rounded-[var(--sv-radius-md)] p-1.5',
     floating ? 'fixed z-40 overflow-y-auto overscroll-contain' : 'absolute top-full right-0 z-20 mt-2',
     menuClassName,
   )}

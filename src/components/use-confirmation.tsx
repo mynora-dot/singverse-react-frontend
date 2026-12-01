@@ -23,7 +23,7 @@ export function useConfirmation() {
     resolve?.(value)
   }
   const dialog = copy && <Dialog open onOpenChange={open => { if (!open) close(false) }}>
-    <DialogContent onPointerDownOutside={event => event.preventDefault()}
+    <DialogContent className="max-w-sm" onPointerDownOutside={event => event.preventDefault()}
       header={<DialogHeader><DialogTitle>{copy.title}</DialogTitle></DialogHeader>}
       footer={<>
         <Button type="button" variant="outline" onClick={() => close(false)}>{copy.cancel ?? '取消'}</Button>

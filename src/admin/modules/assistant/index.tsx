@@ -1,4 +1,4 @@
-import { ArrowRight, ClipboardCheck, Clock3, List, MessageSquare, Plus, Search, Settings, Trash2, X } from 'lucide-react'
+import { ArrowRight, ClipboardCheck, Clock3, List, MessageSquare, Plus, Search, Settings, Sparkles, Trash2, X } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -188,10 +188,55 @@ export function AssistantWorkbench() {
     setTab('results')
   }
 
+  const initialLoading = !state.status && !state.error && !state.detail
+  const needsSetup = !!state.status && !state.status.ready && !state.detail?.messages.length && !state.conversations.length
+
+  if (initialLoading) {
+    return (
+      <AdminPage className="items-center justify-center py-12">
+        <div role="status" aria-label="正在读取 AI 助手状态" className="grid w-full max-w-md justify-items-center gap-4 rounded-2xl border border-(--border-subtle) bg-card/86 px-6 py-10 shadow-(--shadow-sm)">
+          <div className="sv-skeleton sv-skeleton-cover size-12 rounded-2xl" aria-hidden="true" />
+          <div className="sv-skeleton sv-skeleton-line h-4 w-24" aria-hidden="true" />
+          <div className="sv-skeleton sv-skeleton-pill h-6 w-20" aria-hidden="true" />
+          <div className="flex gap-2 pt-1" aria-hidden="true">
+            <div className="sv-skeleton sv-skeleton-pill h-9 w-28" />
+            <div className="sv-skeleton sv-skeleton-pill h-9 w-24" />
+          </div>
+        </div>
+        {dialog}
+      </AdminPage>
+    )
+  }
+
+  if (needsSetup) {
+    return (
+      <AdminPage className="items-center justify-center py-12">
+        <section className="sv-glass-panel sv-motion-modal grid w-full max-w-md justify-items-center gap-4 rounded-2xl border border-(--border-subtle) px-6 py-10 text-center shadow-(--shadow-md)" aria-label="AI 助手配置引导">
+          <span className="grid size-12 place-items-center rounded-2xl bg-secondary text-primary">
+            <Sparkles className="size-6" aria-hidden="true" />
+          </span>
+          <div className="grid gap-1">
+            <h2 className="text-lg font-semibold tracking-tight">AI 助手</h2>
+            <Badge variant="secondary" className="mx-auto" role="status">等待配置</Badge>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+            <Button asChild size="sm">
+              <Link to="/system/ai/features/assistant"><Settings aria-hidden="true" />配置 AI 助手</Link>
+            </Button>
+            <Button asChild variant="outline" size="sm">
+              <Link to="/system/ai/models">模型服务<ArrowRight aria-hidden="true" /></Link>
+            </Button>
+          </div>
+        </section>
+        {dialog}
+      </AdminPage>
+    )
+  }
+
   return (
     <AdminPage className="gap-3 sm:gap-4">
-      <div className="grid min-w-0 overflow-hidden rounded-2xl border border-border bg-card md:h-[max(28rem,calc(100dvh-var(--sv-player-floor)-6.75rem))] md:grid-cols-[minmax(0,1.65fr)_minmax(15rem,1fr)] md:grid-rows-[auto_minmax(0,1fr)]">
-        <header className="sv-inline-tools border-b border-border px-3 py-2 md:col-span-full sm:px-4">
+      <div className="grid min-w-0 overflow-hidden rounded-2xl border border-(--border-subtle) bg-card/88 shadow-(--shadow-sm) md:h-[max(28rem,calc(100dvh-var(--sv-player-floor)-6.75rem))] md:grid-cols-[minmax(0,1.65fr)_minmax(15rem,1fr)] md:grid-rows-[auto_minmax(0,1fr)]">
+        <header className="sv-inline-tools border-b border-border/50 px-3 py-2.5 md:col-span-full sm:px-4">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <h2 className="flex items-center gap-2 font-semibold"><MessageSquare className="size-4 text-primary" aria-hidden="true" />与助手对话</h2>
             <Badge variant={state.status?.ready ? 'success' : 'secondary'} role="status">{statusLabel}</Badge>

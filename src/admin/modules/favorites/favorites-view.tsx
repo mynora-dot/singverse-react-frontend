@@ -61,18 +61,19 @@ function Pagination({ label, page, total, disabled, onChange }: { label: string;
 }
 
 function SongIdentity({ song, fallbackOnly, showMobileMetadata }: { song: FavoriteSong; fallbackOnly?: boolean; showMobileMetadata?: boolean }) {
+  const artistText = artist(song)
   return (
     <>
-      <SongCover songId={song.id} title={song.title} coverVersion={song.coverVersion || (song.coverPath ? song.revision : undefined)} fallbackOnly={fallbackOnly} />
+      <SongCover songId={song.id} title={song.title} artist={artistText} coverVersion={song.coverVersion || (song.coverPath ? song.revision : undefined)} fallbackOnly={fallbackOnly} />
       <span className="grid min-w-0 gap-0.5">
         <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-          <strong className="min-w-0 text-[15px] font-semibold wrap-anywhere sm:text-base">{song.title}</strong>
+          <strong className="min-w-0 text-sm font-semibold wrap-anywhere sm:text-[15px]">{song.title}</strong>
           {fallbackOnly && <Badge variant="warning" className="shrink-0">暂不可用</Badge>}
         </span>
-        <span className="text-xs text-muted-foreground wrap-anywhere sm:text-sm">{artist(song)}</span>
+        <span className="text-xs text-muted-foreground wrap-anywhere">{artistText}</span>
         {showMobileMetadata && (
           <span className="flex min-w-0 gap-2 text-xs text-muted-foreground lg:hidden">
-            <span className="truncate" title={song.album || undefined}>{song.album || '专辑未知'}</span>
+            <span className="truncate" title={song.album || undefined}>{song.album || '—'}</span>
             <time className="shrink-0" dateTime={song.addedAt}>{displayDate(song.addedAt)}</time>
           </span>
         )}
@@ -274,9 +275,9 @@ export function FavoritesView({ embedded = false, onCount }: { embedded?: boolea
             <span>{loading ? '正在刷新…' : lastRead ? `最近读取 ${lastRead}` : '等待服务器响应'}</span>
             <Pagination label="收藏分页" page={filter.page} total={page?.totalElements ?? 0} disabled={busy || loading} onChange={page => changeFilter({ page })} />
           </div>}>
-          <div className="divide-y divide-border">
+          <div className="divide-y divide-[var(--border-subtle)]">
         {!!items.length && (
-          <div className={cn(bulk ? bulkRowClass : normalRowClass, 'min-h-9 bg-muted/70 text-xs text-muted-foreground', !bulk && 'hidden lg:grid')}>
+          <div className={cn(bulk ? bulkRowClass : normalRowClass, 'min-h-10 text-[11px] font-medium tracking-[0.02em] text-muted-foreground', !bulk && 'hidden lg:grid')}>
             {bulk && <label className={checkboxTargetClass}>
               <Checkbox aria-label="选择当前页全部收藏" checked={allSelected} indeterminate={selected.size > 0 && !allSelected}
                 disabled={busy || loading || !!readError} onChange={event => setSelected(event.target.checked ? new Set(items.map(song => song.id)) : new Set())} />
@@ -286,21 +287,21 @@ export function FavoritesView({ embedded = false, onCount }: { embedded?: boolea
           </div>
         )}
         {items.map(song => (
-          <article key={song.id} className={cn(bulk ? bulkRowClass : normalRowClass, 'min-h-16 hover:bg-muted/40', selected.has(song.id) && 'bg-secondary')}>
+          <article key={song.id} className={cn(bulk ? bulkRowClass : normalRowClass, 'group min-h-[60px] transition-colors duration-150 hover:bg-[color-mix(in_oklab,var(--foreground)_3.8%,transparent)]', selected.has(song.id) && 'bg-secondary')}>
             {bulk && <label className={checkboxTargetClass}>
               <Checkbox aria-label={`选择 ${song.title}`} checked={selected.has(song.id)}
                 disabled={busy || loading || !!readError} onChange={event => setSelected(current => toggled(current, song.id, event.target.checked))} />
             </label>}
-            <button type="button" aria-label={`查看 ${song.title} 的详情`} className="flex min-h-16 min-w-0 items-center gap-3 rounded-md text-left" onClick={event => { rememberFocus(event.currentTarget); setDetail(song) }}>
+            <button type="button" aria-label={`查看 ${song.title} 的详情`} className="flex min-h-[60px] min-w-0 items-center gap-3 rounded-md text-left" onClick={event => { rememberFocus(event.currentTarget); setDetail(song) }}>
               <SongIdentity song={song} fallbackOnly={!song.available} showMobileMetadata />
             </button>
             <span className="hidden truncate text-sm text-muted-foreground lg:block" title={song.album ?? ''}>{song.album || '—'}</span>
-            <time className="hidden text-sm text-muted-foreground lg:block" dateTime={song.addedAt}>{displayDate(song.addedAt)}</time>
-            <div className="flex items-center justify-end gap-0.5">
-              {song.available && !bulk && <Button type="button" variant="ghost" size="icon" className="size-9" aria-label={'播放 ' + song.title} disabled={byId.loadingId === song.id}
+            <time className="hidden text-xs text-muted-foreground tabular-nums lg:block" dateTime={song.addedAt}>{displayDate(song.addedAt)}</time>
+            <div className="flex items-center justify-end gap-1">
+              {song.available && !bulk && <Button type="button" variant="ghost" size="icon" className="size-8 rounded-full opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100" aria-label={'播放 ' + song.title} disabled={byId.loadingId === song.id}
                 onClick={() => void byId.playById(song.id)}><Play aria-hidden="true" /></Button>}
-            <Button type="button" variant="ghost" size="sm" className="justify-self-end text-muted-foreground hover:bg-destructive/10 hover:text-destructive lg:justify-self-center" disabled={busy || loading || !!readError} aria-label={`取消收藏 ${song.title}`} onClick={event => beginRemove([song], event.currentTarget)}>
-              <Trash2 className="lg:hidden" aria-hidden="true" /><span className="hidden lg:inline">取消收藏</span>
+            <Button type="button" variant="ghost" size="sm" className="justify-self-end text-muted-foreground opacity-100 transition-opacity hover:bg-destructive/10 hover:text-destructive sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 lg:justify-self-center" disabled={busy || loading || !!readError} aria-label={`取消收藏 ${song.title}`} onClick={event => beginRemove([song], event.currentTarget)}>
+              <Trash2 className="lg:hidden" aria-hidden="true" /><span className="hidden lg:inline">移除</span>
             </Button>
             </div>
           </article>

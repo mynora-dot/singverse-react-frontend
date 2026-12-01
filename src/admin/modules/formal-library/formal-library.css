@@ -1,5 +1,30 @@
-.sv-formal-version-button { display: inline-flex; align-items: center; gap: 3px; min-height: 30px; flex: none; padding-inline: 8px; border: 1px solid var(--border); border-radius: 999px; background: var(--card); color: var(--muted-foreground); font-size: 12px; font-weight: 550; white-space: nowrap; cursor: pointer; }
-.sv-formal-version-button:is(:hover, [aria-expanded="true"]) { background: var(--secondary); color: var(--primary); }
-.sv-formal-version-button svg { width: 12px; height: 12px; }
+.sv-formal-version-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  flex: none;
+  padding-inline: 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--sv-radius-pill);
+  background: color-mix(in oklab, var(--card) 82%, transparent);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 560;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-standard);
+}
+.sv-formal-version-button:is(:hover, [aria-expanded="true"]) {
+  border-color: transparent;
+  background: var(--secondary);
+  color: var(--primary);
+}
+.sv-formal-version-button:active { transform: scale(0.97); }
+.sv-formal-version-button svg { width: 12px; height: 12px; transition: rotate var(--duration-normal) var(--ease-standard); }
 .sv-formal-version-button[aria-expanded="true"] svg { rotate: 180deg; }
 @media (pointer: coarse) { .sv-formal-version-button { min-height: 44px; min-width: 44px; justify-content: center; } }

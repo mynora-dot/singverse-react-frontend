@@ -36,7 +36,7 @@ export function FormField({ className, htmlFor, error, label, extra, children, .
   return <div {...props} className={cn('sv-form-field', className)}>
     {label && <label htmlFor={htmlFor}>{label}</label>}
     {children}
-    {error && <p role="alert" id={htmlFor && `${htmlFor}-error`} className="text-sm text-destructive">{error}</p>}
-    {extra && <div className="text-xs text-muted-foreground">{extra}</div>}
+    {error && <p role="alert" id={htmlFor && `${htmlFor}-error`} className="text-xs font-medium text-destructive">{error}</p>}
+    {extra && <div className="text-[11px] leading-relaxed text-muted-foreground/75">{extra}</div>}
   </div>
 }

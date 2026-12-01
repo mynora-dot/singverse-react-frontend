@@ -1,5 +1,5 @@
 import { Info, RefreshCw, Tags, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { AdminPage } from '@/components/admin'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -252,16 +252,16 @@ export function ReviewInbox() {
     {visible.map(([key, group]) => group.error && <Alert key={key} variant="destructive"><AlertDescription className="flex flex-wrap items-center gap-2">
       {filters[key as Filter]} · {group.error}<Button type="button" variant="ghost" size="sm" onClick={group.retry}>重试</Button>
     </AlertDescription></Alert>)}
-    {!rows.length && <p className="sv-inbox-empty" role="status">{visible.some(([, group]) => group.busy) ? '正在读取待核对项…'
-      : visible.some(([, group]) => group.error) ? '部分待核对项暂不可用' : '目前没有待核对项'}</p>}
+    {!rows.length && <p className="sv-inbox-empty" role="status">{visible.some(([, group]) => group.busy) ? '读取中…'
+      : visible.some(([, group]) => group.error) ? '部分待核对项暂不可用' : '—'}</p>}
     {!!rows.length && <ul aria-label="待核对项" className="sv-inbox-list">
-      {rows.map(row => {
+      {rows.map((row, idx) => {
         const info = describe(row, tagsById)
         const title = info.title?.trim() || '待补齐'
-        return <li key={rowKey(row)} className="sv-inbox-row">
+        return <li key={rowKey(row)} className="sv-inbox-row sv-motion-stagger" style={{ '--stagger-index': Math.min(idx, 10) } as CSSProperties}>
           <div className="sv-inbox-identity">
-            {row.kind === 'formal' ? <Artwork cover={row.document.fields.cover} className="size-12 rounded-xl" />
-              : <SongCover songId={info.songId} title={title} className="size-12 rounded-xl" />}
+            {row.kind === 'formal' ? <Artwork cover={row.document.fields.cover} className="size-12 rounded-[10px]" />
+              : <SongCover songId={info.songId} title={title} artist={info.artists} className="size-12 rounded-[10px]" />}
             <div className="min-w-0">
               <strong title={title}>{title}</strong>
               {info.artists && <small title={info.artists}>{info.artists}</small>}

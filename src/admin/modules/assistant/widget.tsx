@@ -1,5 +1,5 @@
-import { ArrowRight, MessageSquare, X } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
+import { ArrowRight, ChevronLeft, ChevronRight, MessageSquare, X } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -13,6 +13,7 @@ import './widget.css'
 type Position = { x: number; y: number }
 type Gesture = { id: number; x: number; y: number; left: number; top: number }
 const positionStorageKey = (account: string) => `singverse.react.assistant-position:${account}`
+const tuckedStorageKey = (account: string) => `singverse.react.assistant-tucked:${account}`
 function readStoredPosition(account: string): Position | null {
   try {
     const raw = localStorage.getItem(positionStorageKey(account))
@@ -27,6 +28,20 @@ function readStoredPosition(account: string): Position | null {
 function saveStoredPosition(account: string, value: Position | null) {
   try {
     if (value) localStorage.setItem(positionStorageKey(account), JSON.stringify(value))
+  } catch {
+    // Ignore storage quota or privacy-mode errors.
+  }
+}
+function readStoredTucked(account: string): boolean {
+  try {
+    return localStorage.getItem(tuckedStorageKey(account)) === '1'
+  } catch {
+    return false
+  }
+}
+function saveStoredTucked(account: string, value: boolean) {
+  try {
+    localStorage.setItem(tuckedStorageKey(account), value ? '1' : '0')
   } catch {
     // Ignore storage quota or privacy-mode errors.
   }
@@ -47,7 +62,7 @@ export function WidgetConversation({ onClose }: { onClose: () => void }) {
   return (
     <>
       <ConversationPane compact />
-      <footer className="flex flex-wrap justify-between gap-1 border-t border-border bg-muted px-3 py-1">
+      <footer className="flex flex-wrap justify-between gap-1 border-t border-border/50 px-3 py-1.5">
         <Button asChild variant="ghost" size="sm"><Link to={id ? '/system/assistant?' + new URLSearchParams({ conversation: id }) : '/system/assistant'} onClick={onClose}>展开工作台<ArrowRight aria-hidden="true" /></Link></Button>
         <Button asChild variant="ghost" size="sm"><Link to="/system/ai/features/assistant" onClick={onClose}>助手设置</Link></Button>
       </footer>
@@ -58,6 +73,7 @@ export function WidgetConversation({ onClose }: { onClose: () => void }) {
 export function AssistantWidget({ account }: { account: string }) {
   const settings = useAssistantSettings()
   const [open, setOpen] = useState(false)
+  const [tucked, setTucked] = useState(() => readStoredTucked(account))
   const layout = useAdminPlayerLayout()
   const [position, setPosition] = useState<Position | null>(() => readStoredPosition(account))
   const [safePosition, setSafePosition] = useState<Position | null>(null)
@@ -72,6 +88,12 @@ export function AssistantWidget({ account }: { account: string }) {
   const suppress = useRef(false)
   const petMode = settings?.displayMode !== 'CHAT'
 
+  function updateTucked(next: boolean) {
+    setTucked(next)
+    saveStoredTucked(account, next)
+    if (next) setOpen(false)
+  }
+
   function floor() {
     const bars = [...document.querySelectorAll('.sv-player-dock, .sv-admin-mobile-tabs')].filter(element => element.getClientRects().length)
     return Math.min(window.innerHeight, ...bars.map(element => element.getBoundingClientRect().top))
@@ -83,13 +105,13 @@ export function AssistantWidget({ account }: { account: string }) {
 
   function clamp(x: number, y: number) {
     const box = launcher.current?.getBoundingClientRect()
-    const width = box?.width ?? 100
-    const height = box?.height ?? 48
-    const left = Math.max(8, Math.min(x, window.innerWidth - width - 8))
-    let top = Math.max(8, Math.min(y, floor() - height - 8))
+    const width = box?.width ?? 76
+    const height = box?.height ?? 76
+    const left = Math.max(12, Math.min(x, window.innerWidth - width - 16))
+    let top = Math.max(12, Math.min(y, floor() - height - 22))
     const pip = pipBounds()
-    if (pip && left < pip.right + 8 && left + width + 8 > pip.left && top + height + 8 > pip.top && top < pip.bottom + 8) {
-      top = Math.max(8, pip.top - height - 8)
+    if (pip && left < pip.right + 12 && left + width + 12 > pip.left && top + height + 12 > pip.top && top < pip.bottom + 12) {
+      top = Math.max(12, pip.top - height - 16)
     }
     return { x: left, y: top }
   }
@@ -115,6 +137,7 @@ export function AssistantWidget({ account }: { account: string }) {
   }, [position, layout, settings?.enabled, settings?.displayMode])
 
   useEffect(() => {
+    setTucked(readStoredTucked(account))
     setPosition(() => {
       const stored = readStoredPosition(account)
       return stored ? clamp(stored.x, stored.y) : null
@@ -149,7 +172,7 @@ export function AssistantWidget({ account }: { account: string }) {
   useEffect(() => () => greeting.current?.cancel(), [petMode, settings?.enabled, settings?.petId])
 
   function begin(event: ReactPointerEvent<HTMLButtonElement>) {
-    if (event.button !== 0 || gesture.current) return
+    if (event.button !== 0 || gesture.current || tucked) return
     const box = event.currentTarget.getBoundingClientRect()
     gesture.current = { id: event.pointerId, x: event.clientX, y: event.clientY, left: box.left, top: box.top }
     suppress.current = false
@@ -183,37 +206,72 @@ export function AssistantWidget({ account }: { account: string }) {
   }
 
   if (!settings?.enabled) return null
+  const launcherClick = (event: ReactMouseEvent<HTMLButtonElement>) => {
+    if (suppress.current && event.detail !== 0) { suppress.current = false; return }
+    if (tucked) {
+      updateTucked(false)
+      setOpen(true)
+      return
+    }
+    if (petMode && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      greeting.current?.cancel()
+      greeting.current = reaction.current?.animate?.(greetingFrames, { duration: 600, easing: 'ease-out' }) ?? null
+    }
+    if (open) close()
+    else setOpen(true)
+  }
+
   return (
-    <aside className="sv-assistant-widget fixed right-4 z-30 sm:right-6" aria-label="AI 助手"
-      style={safePosition ? { top: safePosition.y, left: safePosition.x, right: 'auto', bottom: 'auto' } : undefined}
+    <aside className="sv-assistant-widget fixed right-5 z-30 sm:right-6" aria-label="AI 助手"
+      data-tucked={tucked ? 'true' : undefined}
+      data-open={open ? 'true' : undefined}
+      data-mode={petMode ? 'pet' : 'chat'}
+      style={safePosition && !tucked ? { top: safePosition.y, left: safePosition.x, right: 'auto', bottom: 'auto' } : safePosition && tucked ? { top: safePosition.y, bottom: 'auto' } : undefined}
       onKeyDown={event => { if (event.key === 'Escape' && open) { event.stopPropagation(); close() } }}>
-      {open && <section id="sv-assistant-panel" role="dialog" aria-label="SingVerse AI 助手" className="fixed w-[min(370px,calc(100vw-32px))] overflow-y-auto overscroll-contain rounded-xl border border-border bg-card shadow-xl" style={panelStyle}>
-        <header className="flex items-center gap-2 border-b border-border p-2 pl-3">
-          <span className="grid size-9 place-items-center rounded-md bg-secondary text-primary">
+      {open && <section id="sv-assistant-panel" role="dialog" aria-label="SingVerse AI 助手" className="sv-glass-overlay sv-motion-modal fixed w-[min(370px,calc(100vw-32px))] overflow-y-auto overscroll-contain rounded-2xl border border-(--glass-border-outer) shadow-(--shadow-lg)" style={panelStyle}>
+        <header className="flex items-center gap-2 border-b border-border/50 p-2.5 pl-3.5">
+          <span className="grid size-9 place-items-center rounded-lg bg-secondary/80 text-primary">
             {petMode ? <PetAppearance id={settings.petId} className="size-9!" /> : <MessageSquare className="size-5" aria-hidden="true" />}
           </span>
-          <strong className="grow text-sm">AI 助手</strong>
+          <strong className="grow text-sm font-semibold">AI 助手</strong>
           <Button ref={closer} type="button" variant="ghost" size="icon" aria-label="收起 AI 助手" onClick={close}><X aria-hidden="true" /></Button>
         </header>
         <WidgetConversation onClose={close} />
       </section>}
-      <Button ref={launcher} type="button" className={cn('touch-none rounded-full shadow-lg select-none max-sm:size-11 max-sm:px-0', dragging ? 'cursor-grabbing' : 'cursor-grab')}
-        aria-label={open ? '关闭 AI 助手面板' : '打开 AI 助手'} aria-expanded={open} aria-controls={open ? 'sv-assistant-panel' : undefined}
-        title="拖动可移动，点击打开 AI 助手"
-        onPointerDown={begin} onLostPointerCapture={end}
-        onClick={event => {
-          if (suppress.current && event.detail !== 0) { suppress.current = false; return }
-          if (petMode && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            greeting.current?.cancel()
-            greeting.current = reaction.current?.animate?.(greetingFrames, { duration: 600, easing: 'ease-out' }) ?? null
-          }
-          if (open) close()
-          else setOpen(true)
-        }}>
-        {petMode ? <span ref={reaction} className={cn('assistant-pet-reaction', dragging && 'is-dragging')}>
-          <PetAppearance id={settings.petId} still={false} paused={hidden || dragging} className="size-8!" />
-        </span> : <MessageSquare aria-hidden="true" />}<span className="hidden sm:inline">AI 助手</span>
-      </Button>
+      {!open && (
+        <button type="button" className="sv-assistant-tuck-btn sv-glass-overlay"
+          aria-label={tucked ? '展开 AI 助手' : '收起至右边缘'}
+          title={tucked ? '展开' : '收起至右边缘'}
+          onClick={() => updateTucked(!tucked)}>
+          {tucked ? <ChevronLeft className="size-3.5" aria-hidden="true" /> : <ChevronRight className="size-3.5" aria-hidden="true" />}
+        </button>
+      )}
+      {petMode ? (
+        <button ref={launcher} type="button"
+          className={cn('sv-assistant-pet-launcher', dragging ? 'cursor-grabbing' : tucked ? 'cursor-pointer' : 'cursor-grab')}
+          data-dragging={dragging ? 'true' : undefined}
+          data-paused={hidden || dragging || tucked ? 'true' : undefined}
+          aria-label={open ? '关闭 AI 助手面板' : '打开 AI 助手'} aria-expanded={open} aria-controls={open ? 'sv-assistant-panel' : undefined}
+          onPointerDown={begin} onLostPointerCapture={end} onClick={launcherClick}>
+          <span className="sv-assistant-hover-tip sv-glass-overlay" aria-hidden="true">AI 助手</span>
+          <span className="sv-assistant-pet-inner">
+            <span ref={reaction} className={cn('assistant-pet-reaction', dragging && 'is-dragging')}>
+              <PetAppearance id={settings.petId} still={false} paused={hidden || dragging || tucked} className="sv-assistant-pet-figure" />
+            </span>
+          </span>
+          <span className="sv-assistant-pet-shadow" aria-hidden="true" />
+        </button>
+      ) : (
+        <button ref={launcher} type="button"
+          className={cn('sv-assistant-chat-launcher sv-glass-overlay', dragging ? 'cursor-grabbing' : tucked ? 'cursor-pointer' : 'cursor-grab')}
+          data-dragging={dragging ? 'true' : undefined}
+          aria-label={open ? '关闭 AI 助手面板' : '打开 AI 助手'} aria-expanded={open} aria-controls={open ? 'sv-assistant-panel' : undefined}
+          onPointerDown={begin} onLostPointerCapture={end} onClick={launcherClick}>
+          <span className="sv-status-breathe size-2 shrink-0 rounded-full bg-success" aria-hidden="true" />
+          <MessageSquare className="size-4 shrink-0 text-primary" aria-hidden="true" />
+          <span className="hidden sm:inline">AI 助手</span>
+        </button>
+      )}
     </aside>
   )
 }

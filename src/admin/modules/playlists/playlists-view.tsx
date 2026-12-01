@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, ArrowUpRight, CircleAlert, Headphones, Heart, Play, Plus, Sparkles, Trash2 } from 'lucide-react'
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { useAdminPlayer } from '@/admin/player/admin-player'
 import { useAdminNavigationBlocker } from '@/admin/navigation-blocker'
@@ -462,7 +462,7 @@ export function PlaylistsView({ searchParams = '' }: { searchParams?: string }) 
           <SearchToolbar inline label="搜索歌单" placeholder="歌单名称或简介" clearLabel="清除搜索" maxLength={200}
             value={query} onChange={setQuery} onClear={() => { setQuery(''); setFilter({ ...filter, q: '', page: 1 }) }}
             onSubmit={event => { event.preventDefault(); setFilter({ ...filter, q: query, page: 1 }) }}
-            filters={<p role="status" className="text-sm text-muted-foreground">{loading ? '正在读取歌单…' : `共 ${total} 张歌单`}</p>} />
+            filters={<p role="status" className="text-sm text-muted-foreground">{loading ? <span className="sv-skeleton sv-skeleton-line inline-block h-3 w-14 align-middle" aria-label="正在读取歌单" /> : `共 ${total} 张歌单`}</p>} />
           <div className="flex flex-wrap items-center gap-2">
             <select className={cn(fieldClass, 'min-h-9')} aria-label="歌单排序" value={filter.sort} onChange={event => setFilter({ q: query, page: 1, sort: event.target.value })}>
               <option value="UPDATED_DESC">最近更新</option><option value="NAME_ASC">名称排序</option><option value="SONGS_DESC">歌曲最多</option>
@@ -472,28 +472,36 @@ export function PlaylistsView({ searchParams = '' }: { searchParams?: string }) 
         </div>
         {filter.q && !items.length && !loading && !readError && <p className="text-sm text-muted-foreground">没有找到符合条件的歌单</p>}
         <div className="sv-collection-grid" data-three={overview && items.length === 1 || undefined} aria-busy={loading}>
-          {overview && <Link to="/library/favorites" className="sv-collection-favorites">
+          {overview && <Link to="/library/favorites" className="sv-collection-favorites sv-motion-stagger" style={{ '--stagger-index': 0 } as CSSProperties}>
             <div className="flex items-center justify-between gap-2">
               <span className="sv-collection-heart"><Heart aria-hidden="true" /></span>
               <ArrowUpRight className="text-muted-foreground" aria-hidden="true" />
             </div>
-            <div><h2>家庭红心收藏</h2><p>{favoriteCount === undefined ? '电视与手机同步' : favoriteCount + ' 首 · 电视与手机同步'}</p></div>
+            <div><h2>家庭红心收藏</h2>{favoriteCount !== undefined && <p>{favoriteCount} 首</p>}</div>
           </Link>}
-          {loading && !items.length && Array.from({ length: overview ? 2 : 3 }, (_, index) => <div key={index} className="sv-playlist-collage motion-safe:animate-pulse" />)}
-          {items.map(item => (
-            <article key={item.id} className="grid min-w-0 overflow-hidden rounded-[0.625rem] border border-border bg-card">
-              <button type="button" className="grid min-w-0 gap-2 rounded-lg p-2.5 text-left hover:bg-muted/60" aria-label={`查看歌单 ${item.name}`}
+          {loading && !items.length && Array.from({ length: overview ? 2 : 3 }, (_, index) => (
+            <article key={index} className="grid min-w-0 overflow-hidden p-3" aria-hidden="true">
+              <div className="sv-playlist-collage sv-skeleton sv-skeleton-cover" />
+              <div className="grid gap-1.5 px-0.5 pt-2.5">
+                <div className="sv-skeleton sv-skeleton-line h-3.5 w-2/3" />
+                <div className="sv-skeleton sv-skeleton-line h-2.5 w-1/3 opacity-70" />
+              </div>
+            </article>
+          ))}
+          {items.map((item, idx) => (
+            <article key={item.id} className="sv-motion-stagger grid min-w-0 overflow-hidden" style={{ '--stagger-index': Math.min(idx + 1, 10) } as CSSProperties}>
+              <button type="button" className="grid min-w-0 gap-2.5 p-3 text-left" aria-label={`查看歌单 ${item.name}`}
                 disabled={busy} onClick={event => { opener.current = event.currentTarget; void loadPlaylist(item.id, false) }}>
                 <PlaylistCover item={item} songs={cardSongs[item.id + ':' + item.revision]} />
-                <div className="grid min-w-0 gap-0.5">
-                  <h2 className="truncate text-[15px] font-semibold sm:text-base" title={item.name}>{item.name}</h2>
-                  <p className="text-sm text-muted-foreground">{item.count} 首可用歌曲{item.missingCount ? ` · ${item.missingCount} 首已移除` : ''}</p>
-                  {item.description && <p className="truncate text-xs text-muted-foreground" title={item.description}>{item.description}</p>}
+                <div className="grid min-w-0 gap-0.5 px-0.5">
+                  <h2 className="truncate text-[15px] font-semibold" title={item.name}>{item.name}</h2>
+                  <p className="text-xs text-muted-foreground">{item.count} 首{item.missingCount ? ` · ${item.missingCount} 首失效` : ''}</p>
+                  {item.description && <p className="truncate text-xs text-muted-foreground/80" title={item.description}>{item.description}</p>}
                 </div>
               </button>
-              <div className="flex flex-wrap items-center justify-between gap-1 border-t border-border px-2 py-1">
-                <Button variant="ghost" size="sm" className="px-1.5 sm:px-2.5" disabled={busy} onClick={event => { opener.current = event.currentTarget; void loadPlaylist(item.id, true) }}>编辑歌单</Button>
-                <Button variant="ghost" size="sm" className="px-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive sm:px-2.5" disabled={busy} onClick={event => { opener.current = event.currentTarget; setRemoving(item); setRemoveError(''); setRemoveConflict(false) }}><Trash2 className="hidden sm:inline" aria-hidden="true" />删除</Button>
+              <div className="flex flex-wrap items-center justify-between gap-1 border-t border-[var(--border-subtle)] px-2.5 py-1.5">
+                <Button variant="ghost" size="sm" className="px-2" disabled={busy} onClick={event => { opener.current = event.currentTarget; void loadPlaylist(item.id, true) }}>编辑</Button>
+                <Button variant="ghost" size="sm" className="px-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" disabled={busy} onClick={event => { opener.current = event.currentTarget; setRemoving(item); setRemoveError(''); setRemoveConflict(false) }}><Trash2 className="hidden sm:inline" aria-hidden="true" />删除</Button>
               </div>
             </article>
           ))}
@@ -532,7 +540,7 @@ export function PlaylistsView({ searchParams = '' }: { searchParams?: string }) 
               <ol className="divide-y divide-border" aria-label="歌单歌曲">
                 {detail.songs.map(song => (
                   <li key={song.id} className="flex min-w-0 items-center gap-3 py-3">
-                    <SongCover songId={song.id} title={song.title} coverVersion={song.coverVersion} fallbackOnly={!song.coverPath} />
+                    <SongCover songId={song.id} title={song.title} artist={song.artists.join(' / ')} coverVersion={song.coverVersion} fallbackOnly={!song.coverPath} />
                     <div className="min-w-0 space-y-1">
                       <Link className="font-semibold hover:text-primary wrap-anywhere" to={`/library/songs?${new URLSearchParams({ lens: 'songs', detailSongId: song.id })}`} onClick={closeDetail}>{song.title}</Link>
                       <p className="text-sm text-muted-foreground wrap-anywhere">{song.artists.join(' / ') || '歌手未补充'}</p>

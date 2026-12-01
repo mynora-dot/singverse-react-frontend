@@ -1,4 +1,4 @@
-import type { KeyboardEvent } from 'react'
+import { useState, type KeyboardEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { providerIcons } from '../music-platforms/icons'
@@ -33,6 +33,7 @@ export function CandidateList({ candidates, total, selected, busy, pending, sear
   onSettings: () => void
   onEdit: () => void
 }) {
+  const [failedCovers, setFailedCovers] = useState<Record<string, true>>({})
   const filtered = total !== candidates.length
   return <>
     <div className="sv-review-pane-heading h-11 min-w-0 shrink-0 items-center justify-between gap-2 px-5">
@@ -46,7 +47,7 @@ export function CandidateList({ candidates, total, selected, busy, pending, sear
         onClick={onSettings} disabled={busy}>平台设置</Button>}
     </div>
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" role="region" aria-label="匹配候选列表" tabIndex={0}>
-      {candidates.length ? <ul className="space-y-2 p-3" onKeyDown={navigateCandidates}>
+      {candidates.length ? <ul className="space-y-1 p-2.5" onKeyDown={navigateCandidates}>
         {candidates.map(candidate => {
           const { track } = candidate
           const subtitle = [track.artists?.join('、'), track.album].filter(Boolean).join(' · ')
@@ -54,24 +55,33 @@ export function CandidateList({ candidates, total, selected, busy, pending, sear
           const duration = track.durationMs != null && track.durationMs > 0 && Number.isFinite(track.durationMs) ? formatReviewDuration(track.durationMs) : null
           const timing = [track.releaseDate, duration].filter(Boolean).join(' · ')
           const version = candidateVersion(candidate)
+          const pct = Math.round(candidate.score * 100)
+          const tier = pct >= 85 ? 'high' : pct >= 70 ? 'mid' : 'low'
           return <li key={candidate.id}>
             <button type="button" aria-pressed={selected === candidate.id} aria-description={subtitle || undefined} disabled={busy}
-              title={subtitle ? `${title} · ${subtitle}` : title} onClick={() => onSelect(candidate)}
-              className="sv-review-candidate flex w-full min-w-0 items-center gap-2.5 rounded-lg border border-transparent px-2.5 py-2 text-start focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
+              onClick={() => onSelect(candidate)}
+              className="sv-review-candidate flex w-full min-w-0 items-center gap-2.5 rounded-xl px-2.5 py-2 text-start focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
               <span aria-hidden="true" className="shrink-0">
-                <CoverImage src={track.coverUrl ? reviewPlatforms.candidateCover(candidate.id, 'ORIGINAL') : null}
-                  label="" className="size-11 rounded-lg [&_small]:hidden" />
+                {track.coverUrl && !failedCovers[candidate.id] ? (
+                  <CoverImage src={reviewPlatforms.candidateCover(candidate.id, 'ORIGINAL')}
+                    label="" className="size-9 rounded-lg [&_small]:hidden"
+                    onFailure={() => setFailedCovers(prev => (prev[candidate.id] ? prev : { ...prev, [candidate.id]: true }))} />
+                ) : (
+                  <span className="grid size-8 place-items-center rounded-lg bg-card/85 ring-1 ring-inset ring-(--border-subtle)">
+                    <img src={providerIcons[track.provider]} width={16} height={16} alt="" />
+                  </span>
+                )}
               </span>
-              <span className="grid min-w-0 flex-1 gap-1">
+              <span className="grid min-w-0 flex-1 gap-0.5">
                 <span className="flex min-w-0 items-center justify-between gap-2">
-                  <strong className="min-w-0 truncate text-sm font-semibold">{title}{version && <> <span className="text-xs font-normal text-muted-foreground" aria-hidden="true">· </span>
+                  <strong className="min-w-0 truncate text-[13.5px] font-semibold" title={title}>{title}{version && <> <span className="text-xs font-normal text-muted-foreground" aria-hidden="true">· </span>
                     <span className="text-xs font-normal text-muted-foreground">{version}</span></>}</strong>
-                  <Badge variant="secondary" className="sv-review-candidate-score shrink-0 rounded-full px-1.5 py-0 tabular-nums" title="匹配度">{Math.round(candidate.score * 100)}%</Badge>
+                  <Badge variant="secondary" data-tier={tier} className="sv-review-candidate-score shrink-0 rounded-full px-1.5 py-0 text-[11px] tabular-nums" title="匹配度">{pct}%</Badge>
                 </span>
                 <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
-                  <img src={providerIcons[track.provider]} width={12} height={12} className="shrink-0" alt="" />
+                  {track.coverUrl && !failedCovers[candidate.id] && <img src={providerIcons[track.provider]} width={12} height={12} className="shrink-0" alt="" />}
                   <span className="min-w-0 truncate">{providerNames[track.provider]}</span>
-                  {timing && <span className="min-w-0 truncate tabular-nums" title={timing}>{`· ${timing}`}</span>}
+                  {timing && <span className="min-w-0 truncate tabular-nums">{`· ${timing}`}</span>}
                 </span>
               </span>
             </button>

@@ -287,24 +287,35 @@ export function SongsTab({ songId, initialSelection = '', visible, readiness, ba
         </div>} />
         <ErrorNotice error={sourcesError} retry={() => setSourcesRetry(value => value + 1)} />
       </section>}
-    <DataToolbar className="gap-y-0 text-sm" actions={<div className="flex min-w-0 flex-wrap items-center gap-x-2" role="region" aria-label="选择批量处理的歌曲">
-      <label className="flex min-h-8 items-center gap-2"><input ref={pageCheck} type="checkbox" aria-label="选择本页歌曲" className="size-4 accent-primary" checked={checked} disabled={!rows.length} onChange={event => select(rows.map(row => row.id), event.target.checked)} />共 {total} 首</label>
-      {all ? <span className={muted}>已选择全部筛选结果</span> : total > rows.length && <Button type="button" size="sm" className="h-8 [@media(pointer:coarse)]:h-11" variant="ghost" disabled={loading} onClick={() => { setAll(true); setSelected(new Set()) }}>选择全部 {total} 首</Button>}
+    <DataToolbar className="gap-y-0 text-sm" actions={<div className="flex min-w-0 flex-wrap items-center gap-x-2" role="region" aria-label="歌曲数量与选择状态">
+      <span className={muted + ' tabular-nums'}>共 {total} 首</span>
+      {all ? <span className={muted}>· 已选择全部筛选结果</span> : total > rows.length && checked && <Button type="button" size="sm" className="h-8 [@media(pointer:coarse)]:h-11" variant="ghost" disabled={loading} onClick={() => { setAll(true); setSelected(new Set()) }}>选择全部 {total} 首</Button>}
     </div>}>
       {!songId && <fieldset className="flex min-w-0 flex-wrap items-center gap-0.5 sm:gap-1"><legend className="sr-only">按状态查看</legend>{basicStates.map(item => <label key={item.value} className={`inline-flex min-h-8 items-center rounded-full px-1.5 text-xs sm:px-2.5 sm:text-sm ${applied.state === item.value ? 'bg-secondary font-semibold text-primary' : ''}`}><input type="radio" name="audio-state" value={item.value} className="mr-1 accent-primary" checked={applied.state === item.value} onChange={() => search({ ...filter, state: item.value })} />{item.label}</label>)}{advancedLabel && <span className={muted}>{advancedLabel}</span>}{filtered && <Button type="button" variant="ghost" size="sm" onClick={() => search(defaultFilter(songId))}>清除筛选</Button>}</fieldset>}
     </DataToolbar>
     {preparingIndex ? <p className={muted} role="status">正在准备歌曲列表，稍后自动重试…</p> : building && <p className={muted} role="status">正在更新歌曲状态…</p>}
     <ErrorNotice error={error} retry={() => setRetry(value => value + 1)} />
     <DataPanel aria-busy={loading} loading={loading && !currentPage} loadingLabel="正在读取歌曲"
+      bulkActions={!!count && <div className={group + ' w-full'} role="region" aria-label="批量处理所选歌曲">
+        <strong className="text-sm">已选 {count} 首</strong>
+        {!all && total > rows.length && <Button type="button" size="sm" variant="ghost" className="text-primary" disabled={busy || loading} onClick={() => { setAll(true); setSelected(new Set()) }}>选择全部 {total} 首</Button>}
+        <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={resetSelection}>取消选择</Button>
+        <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+          <Button type="button" size="sm" variant="outline" disabled={busy || loading} onClick={() => configure('recognize')}>批量识别原唱 / 伴奏</Button>
+          <Button type="button" size="sm" disabled={busy || loading} onClick={() => configure('generate')}>批量生成伴奏</Button>
+        </div>
+      </div>}
       empty={currentPage && !rows.length && (filtered ? '没有符合条件的歌曲' : '曲库里还没有歌曲')}
       pagination={!!total && <div className={group + ' justify-end'}><label className={group + ' text-sm'}>每页<select aria-label="每页歌曲数" className={field} value={size} onChange={event => { setSize(Number(event.target.value)); setPage(0) }}>{[20, 30, 50, 100].map(value => <option key={value} value={value}>{value}</option>)}</select>首</label><PageNav label="音轨歌曲分页" page={page} size={size} total={total} disabled={loading} onSelect={setPage} /></div>}>
     {!!rows.length && <WorkbenchTable label="歌曲" aria-busy={loading} stacked className="sv-table--with-index" dataSource={rows} rowKey="id"
       rowClassName={row => (all || selected.has(row.id)) ? 'sv-row-selected' : ''} columns={[
-        { key: 'select', title: '选择', width: 50, render: (_, row) => <label className="grid size-11 cursor-pointer place-items-center md:size-auto">
+        { key: 'select', width: 48, title: <label className="grid cursor-pointer place-items-center" title={checked ? '取消全选本页' : '全选本页歌曲'}>
+          <input ref={pageCheck} type="checkbox" aria-label="选择本页歌曲" className="size-4 accent-primary" checked={checked} disabled={!rows.length} onChange={event => select(rows.map(row => row.id), event.target.checked)} />
+        </label>, render: (_, row) => <label className="grid size-11 cursor-pointer place-items-center md:size-auto">
           <input type="checkbox" aria-label={'选择' + row.title} className="size-4" disabled={all} checked={all || selected.has(row.id)} onChange={event => select([row.id], event.target.checked)} />
         </label> },
         { key: 'song', title: '歌曲 / 歌手', className: 'col-start-2', render: (_, row) => <div className="flex items-center gap-2">
-          <SongCover songId={row.id} title={row.title} fallbackOnly={!row.coverAvailable} variant="original" className="size-9 rounded-md" />
+          <SongCover songId={row.id} title={row.title} artist={row.artists?.join(' / ')} fallbackOnly={!row.coverAvailable} variant="original" className="size-9 rounded-md" />
           <button type="button" className="min-h-11 min-w-0 text-left hover:text-primary" onClick={event => setEditor({ song: row, opener: event.currentTarget })}>
             <strong className="text-[15px] sm:text-base">{row.title}</strong><small className={muted + ' block'}>{row.artists?.join(' / ') || '未知歌手'}</small>
           </button>
@@ -323,7 +334,6 @@ export function SongsTab({ songId, initialSelection = '', visible, readiness, ba
         ) },
       ]} />}
     </DataPanel>
-    {!!count && <div className={group + ' sticky bottom-2 z-10 rounded-[0.625rem] border border-border bg-card p-2.5 shadow-sm'} role="region" aria-label="批量处理所选歌曲"><strong>已选 {count} 首</strong><Button type="button" size="sm" variant="ghost" disabled={busy} onClick={resetSelection}>取消选择</Button><Button type="button" variant="outline" className="sm:ml-auto" disabled={busy || loading} onClick={() => configure('recognize')}>批量识别原唱 / 伴奏</Button><Button type="button" disabled={busy || loading} onClick={() => configure('generate')}>批量生成伴奏</Button></div>}
     {visible && options && <BatchOptions mode={options.mode} count={options.count} busy={busy} error={optionError} profile={profile} backend={backend} devices={devices} separation={separation} readiness={readiness} ready={generationReady} recognitionKind={recognition} recognitionReady={recognitionReady} fastReady={fastReady} onProfile={setProfile} onBackend={setBackend} onRecognition={setRecognition} close={() => setOptions(undefined)} confirm={() => void prepare()} setup={() => { setOptions(undefined); onSetup() }} />}
     {visible && editor && <AudioRolesDialog key={editor.song.id} song={editor.song} opener={editor.opener} readiness={readiness} separation={separation} backends={backends} close={() => setEditor(undefined)} onChanged={() => setRetry(value => value + 1)} onSetup={() => { setEditor(undefined); onSetup() }} />}
   </section>

@@ -68,7 +68,7 @@ function CleanupStatus({ cleanup }: { cleanup: ReturnType<typeof useCleanupJob> 
   if (!job && !error && !restoring) return null
   const active = running(job)
   const hasWatermarkTarget = !job?.mode || job.mode === 'POLICY'
-  return <section aria-label="缓存清理任务" className="grid min-w-0 gap-2 rounded-[0.625rem] border border-border bg-card px-3 py-2.5 sm:px-4">
+  return <section aria-label="缓存清理任务" className="grid min-w-0 gap-2 rounded-2xl border border-(--border-subtle) bg-card/88 px-4 py-3 shadow-(--shadow-sm) sm:px-5">
     <div className={flex + ' justify-between'}><div role="status"><h2 className={panelTitle}>{job ? jobStates[job.state] || job.state : '读取清理任务'}</h2>{job && <p className={muted}>已清理 {job.removed} 份缓存，释放 {bytes(job.freedBytes)}，跳过 {job.skipped} 份，失败 {job.failed} 份。</p>}</div>
       {job && <div className={flex}>{active && <Button type="button" variant="destructive-outline" size="sm" disabled={busy || job.state === 'CANCELLING'} onClick={cancel}>取消清理</Button>}<Button type="button" variant="ghost" size="sm" aria-expanded={details} aria-controls="cache-job-details" onClick={() => setDetails(!details)}>任务详情<ChevronDown aria-hidden="true" /></Button></div>}
     </div>
@@ -292,9 +292,9 @@ export function SongCacheView() {
     </PageActions>
     {error && <p role="alert" className={errorClass}>{error}</p>}{notice && <p className={muted} role="status">{notice}</p>}
     {listError && <p role="alert" className={errorClass}>{listError}</p>}
-    {!result ? <DataPanel loading={loading} loadingLabel="正在读取缓存…" empty={<><h2 className={panelTitle}>暂时无法读取歌曲缓存</h2><Button type="button" variant="outline" onClick={() => reload()}>重试</Button></>} /> : (
-        <div className="sv-setting-group grid min-w-0 grid-cols-2">
-            <section aria-labelledby="cache-storage-title" className="grid min-w-0 content-center gap-1 px-3 py-1.5 sm:px-4">
+    {!result ? <DataPanel loading={loading} loadingVariant="form" loadingCount={4} loadingLabel="正在读取缓存…" empty={<><h2 className={panelTitle}>暂时无法读取歌曲缓存</h2><Button type="button" variant="outline" onClick={() => reload()}>重试</Button></>} /> : (
+        <div className="sv-setting-group grid min-w-0 gap-y-2 py-2 sm:grid-cols-2 sm:divide-x sm:divide-border/50">
+            <section aria-labelledby="cache-storage-title" className="grid min-w-0 content-center gap-1.5 px-4 py-2 sm:px-5">
               <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
                 <h2 id="cache-storage-title" className="text-sm font-semibold">缓存占用</h2>
                 <div className="flex flex-wrap items-baseline gap-x-1.5"><strong className="text-sm font-semibold tabular-nums sm:text-base" role={usagePending ? 'status' : undefined}>{usagePending ? '正在计算…' : bytes(result.usageBytes)}</strong><span className="text-xs text-muted-foreground">/ {bytes(result.settings.maxBytes)}</span></div>

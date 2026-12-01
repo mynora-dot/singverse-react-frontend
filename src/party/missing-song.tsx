@@ -39,9 +39,8 @@ export function MissingSongForm({ keyword, session }: { keyword: string; session
     }
   }
 
-  if (done) return <div className="empty-state compact" role="status"><h3>缺歌反馈已记录</h3><p>已进入本 NAS 的处理列表，管理员补齐后就能点唱。</p></div>
+  if (done) return <div className="empty-state compact" role="status"><h3>缺歌心愿已提交</h3></div>
   return <form className="stack" onSubmit={submit}>
-    <p className="muted">没找到想唱的歌？留下歌名，交给家里的管理员补齐。</p>
     <label className="field"><span className="field-label">歌名<span className="required">必填</span></span>
       <input value={title} onChange={event => setTitle(event.currentTarget.value)} required maxLength={200} disabled={frozen} autoComplete="off" placeholder="想唱哪一首？" />
     </label>

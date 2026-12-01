@@ -1,4 +1,4 @@
-import { ArrowRight, Cable, MessageSquare, Plus, RefreshCw, Search, Settings, Sparkles } from 'lucide-react'
+import { ArrowRight, Cable, Check, MessageSquare, Plus, RefreshCw, Search, Settings, Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -266,7 +266,7 @@ export function AiSettingsView() {
           : !data && <Button type="button" variant="ghost" size="sm" onClick={() => void loadConfiguration()}>重新加载</Button>}
       </AlertDescription></Alert>}
       {status && <p role="status" className="text-sm text-muted-foreground">{status}</p>}
-      {loading && !data && <DataPanel loading loadingLabel="正在读取 AI 配置…" />}
+      {loading && !data && <DataPanel loading loadingVariant={featurePage ? 'form' : 'grid'} loadingCount={featurePage ? 4 : 2} loadingLabel="正在读取 AI 配置…" />}
       {data && !featurePage && (
         <>
           {kind === 'SEARCH' && <label className="flex flex-wrap items-center gap-2.5 text-sm">默认搜索服务
@@ -277,23 +277,22 @@ export function AiSettingsView() {
           </label>}
           {!services.length && <DataPanel empty={<>
             {kind === 'MODEL' ? <Sparkles className="size-7 text-primary" aria-hidden="true" /> : <Search className="size-7 text-primary" aria-hidden="true" />}
-            <h2 className="font-semibold text-foreground">{kind === 'MODEL' ? '连接你的模型服务' : '连接搜索服务'}</h2>
-            <p>{kind === 'MODEL' ? '添加兼容的模型服务后，即可用于歌曲分类与 AI 助手。' : '启用搜索服务后，AI 助手可以查询最新资料。'}</p>
+            <h2 className="font-semibold text-foreground">{kind === 'MODEL' ? '暂未添加模型服务' : '暂未添加搜索服务'}</h2>
           </>} />}
-          <div className="grid min-w-0 gap-3 md:grid-cols-2">
-            {services.map(service => <Card key={service.id} className="min-w-0 gap-2.5 rounded-[0.625rem] py-3 shadow-none">
-              <CardHeader className="flex flex-wrap items-start justify-between px-3 sm:px-4">
-                <div className="flex items-start gap-2"><span className="grid size-9 shrink-0 place-items-center rounded-md bg-secondary text-primary">{kind === 'MODEL' ? <Sparkles className="size-4" aria-hidden="true" /> : <Search className="size-4" aria-hidden="true" />}</span>
+          <div className="sv-motion-stagger grid min-w-0 gap-3 md:grid-cols-2">
+            {services.map(service => <Card key={service.id} className="sv-motion-card min-w-0 gap-2.5 rounded-2xl border-(--border-subtle) bg-card/88 py-3.5 shadow-(--shadow-sm)">
+              <CardHeader className="flex flex-wrap items-start justify-between px-4">
+                <div className="flex items-start gap-2.5"><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-secondary text-primary">{kind === 'MODEL' ? <Sparkles className="size-4" aria-hidden="true" /> : <Search className="size-4" aria-hidden="true" />}</span>
                   <div className="min-w-0"><CardTitle className="text-[15px] wrap-anywhere sm:text-base">{service.name}</CardTitle><small className="text-muted-foreground">{data.providers.find(item => item.id === service.provider)?.name ?? service.provider}</small></div>
                 </div><Badge variant={service.enabled ? 'success' : 'secondary'}>{service.enabled ? '已启用' : '已停用'}</Badge>
               </CardHeader>
-              <CardContent className="px-3 sm:px-4">
+              <CardContent className="px-4">
                 <dl className="grid grid-cols-[4.25rem_minmax(0,1fr)] gap-x-2 gap-y-1 text-sm">
                   <dt className="text-muted-foreground">{kind === 'MODEL' ? '模型 ID' : '接口协议'}</dt><dd className="wrap-anywhere">{kind === 'MODEL' ? service.model : service.protocol}</dd>
                   <dt className="text-muted-foreground">服务地址</dt><dd className="wrap-anywhere">{service.endpoint}</dd>
                   <dt className="text-muted-foreground">凭据</dt><dd>{service.hasKey ? '密钥已保存' : '未配置密钥'} · {service.timeoutSeconds} 秒超时</dd>
                 </dl>
-                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-2.5">
                   <Button type="button" variant="outline" size="sm" disabled={busy} onClick={event => setTesting({ service, trigger: event.currentTarget })}><Cable aria-hidden="true" />{kind === 'MODEL' ? '测试服务' : '测试查询'}</Button>
                   <div className="flex gap-2"><Button type="button" variant="ghost" size="sm" disabled={busy} onClick={event => openEditor(event.currentTarget, service)}>编辑</Button>
                     <Button type="button" variant="ghost" size="sm" className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive" disabled={busy} onClick={() => deleteService(service)}>删除</Button></div>
@@ -346,16 +345,21 @@ export function AiSettingsView() {
                   <option value="">不使用联网搜索</option>{enabledSearches.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
                 </select></label>
                 </div>
-                <fieldset className="flex min-w-0 flex-wrap gap-2 border-t border-border pt-2"><legend className="text-sm font-semibold">助手展示形态</legend>{(['PET', 'CHAT'] as const).map(option => (
-                  <label key={option} className="flex min-h-11 items-center gap-2 rounded-md border border-border px-3 text-sm"><input type="radio" name="display-mode" checked={(assistant.displayMode ?? 'PET') === option} disabled={featureBusy} onChange={() => setAssistant({ ...assistant, displayMode: option })} />{option === 'PET' ? '宠物形态' : '聊天框形态'}</label>
+                <fieldset className="flex min-w-0 flex-wrap gap-2 border-t border-border/50 pt-3"><legend className="mb-2 text-sm font-semibold">助手展示形态</legend>{(['PET', 'CHAT'] as const).map(option => (
+                  <label key={option} className="flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-(--border-subtle) px-4 text-sm font-medium transition-colors hover:bg-muted/40 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary has-[:checked]:border-primary/45 has-[:checked]:bg-secondary has-[:checked]:text-primary">
+                    <input type="radio" className="sr-only" name="display-mode" checked={(assistant.displayMode ?? 'PET') === option} disabled={featureBusy} onChange={() => setAssistant({ ...assistant, displayMode: option })} />
+                    {option === 'PET' ? '宠物形态' : '聊天框形态'}
+                  </label>
                 ))}</fieldset>
-                {(assistant.displayMode ?? 'PET') === 'PET' ? <fieldset className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4"><legend className="mb-2 text-sm font-semibold">宠物形象</legend>
-                  {assistantPets.map(pet => <label key={pet.id} className="grid min-w-0 cursor-pointer justify-items-center gap-1.5 rounded-[0.625rem] border border-border p-2 text-center text-sm has-[:checked]:border-primary has-[:checked]:bg-secondary">
-                    <input type="radio" name="assistant-pet" checked={(assistant.petId ?? 'music-sprite') === pet.id} disabled={featureBusy} onChange={() => setAssistant({ ...assistant, petId: pet.id })} />
-                    <PetAppearance id={pet.id} className="max-w-full" /><strong className="wrap-anywhere">{pet.name}</strong>
+                {(assistant.displayMode ?? 'PET') === 'PET' ? <fieldset className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"><legend className="mb-2 text-sm font-semibold">宠物形象</legend>
+                  {assistantPets.map(pet => <label key={pet.id} className="sv-pet-card">
+                    <input type="radio" className="sr-only" name="assistant-pet" checked={(assistant.petId ?? 'music-sprite') === pet.id} disabled={featureBusy} onChange={() => setAssistant({ ...assistant, petId: pet.id })} />
+                    <span className="sv-pet-check" aria-hidden="true"><Check className="size-3 stroke-[2.75]" /></span>
+                    <PetAppearance id={pet.id} className="max-w-full" />
+                    <strong className="font-medium wrap-anywhere">{pet.name}</strong>
                   </label>)}
-                </fieldset> : <div className="flex items-center gap-2 rounded-md bg-muted/65 p-3 text-primary"><Cable aria-hidden="true" />AI 助手</div>}
-                <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
+                </fieldset> : <div className="flex items-center gap-2 rounded-xl bg-muted/50 p-3 text-sm font-medium text-primary"><Cable className="size-4" aria-hidden="true" />AI 助手</div>}
+                <div className="flex flex-wrap items-center gap-2 border-t border-border/50 pt-3">
                   <Button type="submit" disabled={!assistantDirty || featureBusy || !!featureConflict}>保存助手配置</Button><Button asChild variant="ghost"><Link to="/system/assistant">打开管理助手与工具目录</Link></Button>
                 </div>
               </WorkbenchForm>

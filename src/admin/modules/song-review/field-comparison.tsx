@@ -1,7 +1,8 @@
-import { TriangleAlert, X } from 'lucide-react'
+import { ChevronDown, TriangleAlert, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { CoverComparison, CoverDetails, CoverPickerButton, LyricsComparison, ReviewValuePair } from './comparison-values'
 import { CoverImage, type CoverReviewPreview } from './cover-picker'
 import { isCoverUpgrade, type ImageSize } from './cover-quality'
@@ -43,6 +44,7 @@ export function FieldComparison({ idPrefix, before, draft, currentCover, draftCo
   onClearCandidate: () => void
 }) {
   const [onlyChanges, setOnlyChanges] = useState(false)
+  const [showUnchanged, setShowUnchanged] = useState(false)
   const [sizes, setSizes] = useState<Record<string, ImageSize>>({})
   const scroll = useRef<HTMLDivElement>(null)
   const changed = reviewChangeOrder.filter(field => fieldChanged(before, draft.values, field))
@@ -50,12 +52,12 @@ export function FieldComparison({ idPrefix, before, draft, currentCover, draftCo
   const coverChanged = changed.includes('cover')
   const coverInOtherFields = !coverChanged && !onlyChanges
   const showCoverDetails = coverOpen || !!zoom
-  const cards: (ReviewField | 'other-fields' | 'cover-details')[] = [...changed]
-  if (coverChanged && showCoverDetails) cards.splice(1, 0, 'cover-details')
-  if (!changed.includes('lyrics') && (lyricsState === 'LOADING' || lyricsState === 'ERROR')) cards.push('lyrics')
-  if (ordinary.length || coverInOtherFields) cards.push('other-fields')
-  if (coverInOtherFields && showCoverDetails) cards.push('cover-details')
-  if (!onlyChanges && !cards.includes('lyrics')) cards.push('lyrics')
+  const primaryFields: ReviewField[] = [...changed]
+  if (!changed.includes('lyrics') && (lyricsState === 'LOADING' || lyricsState === 'ERROR')) primaryFields.push('lyrics')
+  const unchangedLyrics = !onlyChanges && !primaryFields.includes('lyrics')
+  const unchangedCount = ordinary.length + (coverInOtherFields ? 1 : 0) + (unchangedLyrics ? 1 : 0)
+  const forceUnchangedOpen = (!!edit && ordinary.includes(edit.field)) || (coverInOtherFields && showCoverDetails)
+  const unchangedExpanded = showUnchanged || forceUnchangedOpen || !primaryFields.length
 
   const currentSize = currentCover ? sizes[currentCover.url] ?? draft.currentCoverSize : undefined
   const draftSize = draftCover ? sizes[draftCover.url] ?? (draftCover.width && draftCover.height ? { width: draftCover.width, height: draftCover.height } : undefined) : undefined
@@ -74,6 +76,32 @@ export function FieldComparison({ idPrefix, before, draft, currentCover, draftCo
   function editor(field: EditableReviewField) {
     return <InlineMetadataField field={field} values={draft.values} id={idPrefix + '-' + field + '-edit'}
       edit={edit} disabled={busy} onEdit={onEdit} onInput={onEditInput} onCommit={onCommit} />
+  }
+
+  function renderFieldRow(field: ReviewField) {
+    const isChanged = changed.includes(field)
+    const changeLabel = !fieldPresent(before, field) ? '新增' : field === 'cover' && upgrade || field === 'lyrics' &&
+      currentLyrics?.timing === 'none' && draftLyrics && draftLyrics.timing !== 'none' ? '升级' : '修改'
+    const rowId = idPrefix + '-' + field
+    return <article key={field} data-field={field} data-changed={isChanged} aria-labelledby={rowId + '-label'}
+      className="sv-review-field-card min-w-0 p-3.5 text-sm">
+      <div className="sv-review-card-heading flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+        <label className="flex min-h-7 items-center gap-1.5 font-semibold">
+          <input type="checkbox" aria-label={'更新' + fieldNames[field]} className="size-3.5 shrink-0 accent-primary"
+            checked={isChanged && draft.checked.includes(field)} disabled={!isChanged || busy} onChange={event => onChecked(field, event.target.checked)} />
+          <span id={rowId + '-label'} className="whitespace-nowrap">{reviewFieldName(field, draft.values)}</span>
+        </label>
+        {isChanged && <Badge variant="outline" data-added={changeLabel === '新增'}
+          className="sv-review-status-badge rounded-full px-1.5 py-0 whitespace-nowrap">{changeLabel}</Badge>}
+      </div>
+      {field === 'cover' ? <CoverComparison id={idPrefix} current={currentCover} draft={draftCover}
+        currentSize={currentSize} draftSize={draftSize} upgrade={upgrade} changed={isChanged}
+        pickerOpen={coverOpen} preview={zoom} busy={busy} onSize={rememberSize}
+        onTogglePicker={onCoverToggle} onPreview={onZoom} onClosePreview={onCloseZoom} />
+        : field === 'lyrics' ? <LyricsComparison id={rowId} candidateId={draft.selected?.id} current={currentLyrics} draft={draftLyrics}
+          status={lyricsState} error={lyricsError} changed={isChanged} busy={busy} onRetry={onRetryLyrics} />
+        : <ReviewValuePair wideDraft changed current={<span className="text-muted-foreground">{display(before, field)}</span>} draft={editor(field)} />}
+    </article>
   }
 
   return <>
@@ -99,69 +127,82 @@ export function FieldComparison({ idPrefix, before, draft, currentCover, draftCo
     </div>
     <div ref={scroll} className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
       role="region" aria-label="字段对比列表" tabIndex={0}>
-      <div className="grid min-w-0 gap-2.5 px-[var(--review-gutter)] pt-1 pb-3">
-        {cards.map(field => {
-          if (field === 'cover-details') return <CoverDetails key={field} id={idPrefix} current={currentCover} draft={draftCover}
-            preview={zoom} picker={coverOpen ? coverPicker : null} onClose={onCloseZoom} />
-          if (field === 'other-fields') return <table key={field} role="table" aria-label="其他字段"
-            className="sv-review-ordinary-fields w-full min-w-0 rounded-xl border text-sm">
-            <thead role="rowgroup" className="text-xs text-muted-foreground">
-              <tr role="row" className="sv-review-ordinary-row min-h-9">
-                <th role="columnheader" scope="col" className="text-start font-semibold text-foreground">其他字段</th>
-                <th role="columnheader" scope="col" className="text-start font-medium">当前值</th>
-                <th role="columnheader" scope="col" className="text-start font-medium">草稿值</th>
-              </tr>
-            </thead>
-            <tbody role="rowgroup">
-              {ordinary.map(field => <tr key={field} role="row" data-field={field} data-changed={false}
-                className="sv-review-ordinary-row min-h-10 text-muted-foreground">
-                <th role="rowheader" scope="row" className="text-start font-medium">{fieldNames[field]}</th>
-                <td role="cell" className="min-w-0 wrap-anywhere">{display(before, field)}</td>
-                <td role="cell" className="min-w-0">{editor(field)}</td>
-              </tr>)}
-              {coverInOtherFields && <tr role="row" data-field="cover" data-changed={false}
-                className="sv-review-ordinary-row min-h-10 py-1 text-muted-foreground">
-                <th role="rowheader" scope="row" className="text-start font-medium">专辑封面</th>
-                <td role="cell" className="flex min-w-0 flex-wrap items-center gap-1.5">
-                  {currentCover ? <>
-                    <CoverImage src={currentCover.url} label="当前有效封面" empty="暂无封面" retryable className="size-8 rounded-md [&_small]:hidden"
-                      onSize={size => rememberSize(currentCover.url, size)}
-                      preview={{ id: idPrefix + '-cover-preview', expanded: !!zoom && 'src' in zoom, onOpen: onZoom }} />
-                    {currentSize && <span className="text-xs tabular-nums">{currentSize.width} × {currentSize.height}</span>}
-                  </> : <span>—</span>}
-                </td>
-                <td role="cell" className="flex min-w-0 justify-end">
-                  <CoverPickerButton id={idPrefix} open={coverOpen} disabled={busy} onToggle={onCoverToggle} />
-                </td>
-              </tr>}
-            </tbody>
-          </table>
-
-          const isChanged = changed.includes(field)
-          const changeLabel = !fieldPresent(before, field) ? '新增' : field === 'cover' && upgrade || field === 'lyrics' &&
-            currentLyrics?.timing === 'none' && draftLyrics && draftLyrics.timing !== 'none' ? '升级' : '修改'
-          const rowId = idPrefix + '-' + field
-          return <article key={field} data-field={field} data-changed={isChanged} aria-labelledby={rowId + '-label'}
-            className="sv-review-field-card min-w-0 rounded-xl border p-3.5 text-sm">
-            <div className="sv-review-card-heading flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
-              <label className="flex min-h-7 items-center gap-1.5 font-semibold">
-                <input type="checkbox" aria-label={'更新' + fieldNames[field]} className="size-3.5 shrink-0 accent-primary"
-                  checked={isChanged && draft.checked.includes(field)} disabled={!isChanged || busy} onChange={event => onChecked(field, event.target.checked)} />
-                <span id={rowId + '-label'} className="whitespace-nowrap">{reviewFieldName(field, draft.values)}</span>
-              </label>
-              {isChanged && <Badge variant="outline" data-added={changeLabel === '新增'}
-                className="sv-review-status-badge rounded-full px-1.5 py-0 whitespace-nowrap">{changeLabel}</Badge>}
-            </div>
-            {field === 'cover' ? <CoverComparison id={idPrefix} current={currentCover} draft={draftCover}
-              currentSize={currentSize} draftSize={draftSize} upgrade={upgrade} changed={isChanged}
-              pickerOpen={coverOpen} preview={zoom} busy={busy} onSize={rememberSize}
-              onTogglePicker={onCoverToggle} onPreview={onZoom} onClosePreview={onCloseZoom} />
-              : field === 'lyrics' ? <LyricsComparison id={rowId} candidateId={draft.selected?.id} current={currentLyrics} draft={draftLyrics}
-                status={lyricsState} error={lyricsError} changed={isChanged} busy={busy} onRetry={onRetryLyrics} />
-              : <ReviewValuePair wideDraft changed current={<span className="text-muted-foreground">{display(before, field)}</span>} draft={editor(field)} />}
-          </article>
-        })}
-        {!cards.length && <p className="rounded-xl border border-border p-4 text-sm text-muted-foreground">暂无变更</p>}
+      <div className="grid min-w-0 gap-3 px-[var(--review-gutter)] pt-1 pb-4">
+        {!!primaryFields.length && (
+          <div className="sv-review-changes-group divide-y divide-(--border-subtle) overflow-hidden rounded-2xl border border-(--border-subtle) bg-card/90 shadow-(--shadow-xs)">
+            {primaryFields.map(field => (
+              <div key={field} className="min-w-0">
+                {renderFieldRow(field)}
+                {field === 'cover' && coverChanged && showCoverDetails && (
+                  <div className="border-t border-(--border-subtle) p-3.5">
+                    <CoverDetails id={idPrefix} current={currentCover} draft={draftCover}
+                      preview={zoom} picker={coverOpen ? coverPicker : null} onClose={onCloseZoom} />
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+        {!onlyChanges && unchangedCount > 0 && (
+          <section className="sv-review-unchanged-section overflow-hidden rounded-2xl border border-(--border-subtle)">
+            {primaryFields.length > 0 && (
+              <button type="button" aria-expanded={unchangedExpanded}
+                className="flex min-h-10 w-full items-center justify-between gap-2 px-4 py-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                onClick={() => setShowUnchanged(value => !value)}>
+                <span>其余 {unchangedCount} 项未变更字段</span>
+                <ChevronDown className={cn('size-3.5 transition-transform', unchangedExpanded && 'rotate-180')} aria-hidden="true" />
+              </button>
+            )}
+            {unchangedExpanded && (
+              <div className={cn('grid min-w-0', primaryFields.length > 0 && 'border-t border-(--border-subtle)')}>
+                {(ordinary.length > 0 || coverInOtherFields) && (
+                  <table role="table" aria-label="其他字段" className="sv-review-ordinary-fields w-full min-w-0 text-sm">
+                    <thead role="rowgroup" className="text-xs text-muted-foreground">
+                      <tr role="row" className="sv-review-ordinary-row min-h-9">
+                        <th role="columnheader" scope="col" className="text-start font-medium">字段</th>
+                        <th role="columnheader" scope="col" className="text-start font-medium">当前值</th>
+                        <th role="columnheader" scope="col" className="text-start font-medium">草稿值</th>
+                      </tr>
+                    </thead>
+                    <tbody role="rowgroup">
+                      {ordinary.map(field => <tr key={field} role="row" data-field={field} data-changed={false}
+                        className="sv-review-ordinary-row min-h-10 text-muted-foreground">
+                        <th role="rowheader" scope="row" className="text-start font-medium">{fieldNames[field]}</th>
+                        <td role="cell" className="min-w-0 wrap-anywhere">{display(before, field)}</td>
+                        <td role="cell" className="min-w-0">{editor(field)}</td>
+                      </tr>)}
+                      {coverInOtherFields && <tr role="row" data-field="cover" data-changed={false}
+                        className="sv-review-ordinary-row min-h-10 py-1 text-muted-foreground">
+                        <th role="rowheader" scope="row" className="text-start font-medium">专辑封面</th>
+                        <td role="cell" className="flex min-w-0 flex-wrap items-center gap-1.5">
+                          {currentCover ? <>
+                            <CoverImage src={currentCover.url} label="当前有效封面" empty="暂无封面" retryable className="size-8 rounded-md [&_small]:hidden"
+                              onSize={size => rememberSize(currentCover.url, size)}
+                              preview={{ id: idPrefix + '-cover-preview', expanded: !!zoom && 'src' in zoom, onOpen: onZoom }} />
+                            {currentSize && <span className="text-xs tabular-nums">{currentSize.width} × {currentSize.height}</span>}
+                          </> : <span>—</span>}
+                        </td>
+                        <td role="cell" className="flex min-w-0 justify-end">
+                          <CoverPickerButton id={idPrefix} open={coverOpen} disabled={busy} onToggle={onCoverToggle} />
+                        </td>
+                      </tr>}
+                    </tbody>
+                  </table>
+                )}
+                {coverInOtherFields && showCoverDetails && (
+                  <div className="border-t border-(--border-subtle) p-3.5">
+                    <CoverDetails id={idPrefix} current={currentCover} draft={draftCover}
+                      preview={zoom} picker={coverOpen ? coverPicker : null} onClose={onCloseZoom} />
+                  </div>
+                )}
+                {unchangedLyrics && (
+                  <div className="border-t border-(--border-subtle)">{renderFieldRow('lyrics')}</div>
+                )}
+              </div>
+            )}
+          </section>
+        )}
+        {!primaryFields.length && (onlyChanges || !unchangedCount) && <p className="py-6 text-center text-sm text-muted-foreground">暂无变更</p>}
       </div>
     </div>
   </>

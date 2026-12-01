@@ -1,33 +1,47 @@
 .sv-dialog-backdrop {
-  background: rgb(0 0 0 / 45%);
-  backdrop-filter: blur(3px);
+  background: var(--backdrop-scrim);
+  backdrop-filter: blur(6px);
 }
 
 .sv-dialog-surface {
   background-color: var(--card);
+  border-color: var(--glass-border-outer);
+  box-shadow: var(--surface-highlight), var(--shadow-lg);
   transform-origin: center;
 }
 
-@supports (backdrop-filter: blur(20px)) {
+@supports (backdrop-filter: blur(24px)) {
   .sv-dialog-surface {
-    background-color: color-mix(in oklab, var(--card) 95%, transparent);
-    backdrop-filter: blur(20px) saturate(165%);
+    background-color: var(--glass-overlay-bg);
+    backdrop-filter: blur(var(--glass-overlay-blur)) saturate(var(--glass-overlay-sat));
   }
 }
 
-.sv-dialog-backdrop[data-state="open"] { animation: sv-dialog-fade 160ms ease-out both; }
-.sv-dialog-backdrop[data-state="closed"] { animation: sv-dialog-fade-out 130ms ease-in both; }
-.sv-dialog-surface[data-state="open"] { animation: sv-dialog-open 210ms var(--ease-out) both; }
-.sv-dialog-surface[data-state="closed"] { animation: sv-dialog-close 145ms ease-in both; }
-.sv-dialog-surface[data-surface="sheet"][data-state="open"] { animation: sv-sheet-open 225ms var(--ease-out) both; }
-.sv-dialog-surface[data-surface="sheet"][data-state="closed"] { animation: sv-sheet-close 160ms ease-in both; }
+.sv-dialog-backdrop[data-state="open"] { animation: sv-dialog-fade var(--duration-normal) var(--ease-standard) both; }
+.sv-dialog-backdrop[data-state="closed"] { animation: sv-dialog-fade-out var(--duration-fast) var(--ease-exit) both; }
+.sv-dialog-surface[data-state="open"] { animation: sv-dialog-open var(--duration-moderate) var(--ease-standard) both; }
+.sv-dialog-surface[data-state="closed"] { animation: sv-dialog-close var(--duration-fast) var(--ease-exit) both; }
+.sv-dialog-surface[data-surface="sheet"][data-state="open"] { animation: sv-sheet-open var(--duration-moderate) var(--ease-standard) both; }
+.sv-dialog-surface[data-surface="sheet"][data-state="closed"] { animation: sv-sheet-close var(--duration-fast) var(--ease-exit) both; }
 
 @keyframes sv-dialog-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sv-dialog-fade-out { from { opacity: 1; } to { opacity: 0; } }
-@keyframes sv-dialog-open { from { opacity: 0; scale: .96; } to { opacity: 1; scale: 1; } }
-@keyframes sv-dialog-close { from { opacity: 1; scale: 1; } to { opacity: 0; scale: .975; } }
-@keyframes sv-sheet-open { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
-@keyframes sv-sheet-close { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(16px); } }
+@keyframes sv-dialog-open {
+  from { opacity: 0; scale: 0.965; filter: blur(6px); }
+  to { opacity: 1; scale: 1; filter: blur(0); }
+}
+@keyframes sv-dialog-close {
+  from { opacity: 1; scale: 1; filter: blur(0); }
+  to { opacity: 0; scale: 0.975; filter: blur(3px); }
+}
+@keyframes sv-sheet-open {
+  from { opacity: 0; transform: translateX(28px); filter: blur(4px); }
+  to { opacity: 1; transform: none; filter: blur(0); }
+}
+@keyframes sv-sheet-close {
+  from { opacity: 1; transform: none; filter: blur(0); }
+  to { opacity: 0; transform: translateX(18px); filter: blur(2px); }
+}
 
 @media (prefers-reduced-transparency: reduce) {
   .sv-dialog-backdrop, .sv-dialog-surface { backdrop-filter: none; }

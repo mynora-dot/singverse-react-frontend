@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { CircleAlert, Copy, Download, Info, LoaderCircle, PackageOpen, RefreshCw, Smartphone, Tv } from 'lucide-react'
+import { CircleAlert, Copy, Download, PackageOpen, RefreshCw, Smartphone, Tv } from 'lucide-react'
 import { Alert, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { StatusStrip } from '@/components/admin'
 import { FormField } from '@/components/workbench/fields'
 import { copyText } from '@/lib/copy-text'
 import { readRelease, reachableOrigin, type AvailableClientRelease, type ClientRelease, type Platform } from './api'
@@ -152,7 +151,7 @@ function DownloadCard({ platform, origin }: { platform: typeof platforms[number]
   }
 
   return (
-    <article id={id} aria-labelledby={id + '-title'} className="sv-download-card">
+    <article id={id} aria-labelledby={id + '-title'} className="sv-download-card sv-motion-card">
       <header data-platform={id}>
         <div className="sv-download-device"><Icon aria-hidden="true" /></div>
         <div className="min-w-0">
@@ -160,11 +159,15 @@ function DownloadCard({ platform, origin }: { platform: typeof platforms[number]
           <Badge variant="secondary">{minimum}</Badge>
         </div>
       </header>
-      <div className="min-w-0 p-4 sm:p-5">
+      <div className="min-w-0 px-4 py-3.5 sm:px-5 sm:py-4">
           {state.status === 'loading' && (
-            <p role="status" className="flex items-center gap-2 rounded-lg bg-muted p-4 text-sm text-muted-foreground">
-              <LoaderCircle className="size-4 shrink-0 motion-safe:animate-spin" aria-hidden="true" />正在读取安装包…
-            </p>
+            <div role="status" aria-label={`正在读取${title}安装包`} className="grid gap-3 py-1">
+              <div className="grid gap-2" aria-hidden="true">
+                <div className="sv-skeleton sv-skeleton-line h-3.5 w-2/5" />
+                <div className="sv-skeleton sv-skeleton-line h-2.5 w-3/5 opacity-70" />
+              </div>
+              <div className="sv-skeleton sv-skeleton-pill h-9 w-36" aria-hidden="true" />
+            </div>
           )}
           {state.status === 'error' && (
             <div className="grid gap-3">
@@ -180,10 +183,11 @@ function DownloadCard({ platform, origin }: { platform: typeof platforms[number]
           {state.status === 'resolved' && (state.release.available ? (
             <ReleaseDetails id={id} title={title} origin={origin} release={state.release} />
           ) : (
-            <p role="status" className="flex items-start gap-3 rounded-lg bg-muted p-4 text-sm leading-relaxed text-muted-foreground">
-              <PackageOpen className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-              <span>当前 NAS 尚未提供{title}安装包。</span>
-            </p>
+            <div role="status" className="flex items-center">
+              <Badge variant="secondary" className="gap-1.5 font-normal">
+                <PackageOpen className="size-3.5 shrink-0" aria-hidden="true" />暂未上传安装包
+              </Badge>
+            </div>
           ))}
       </div>
     </article>
@@ -195,17 +199,8 @@ export function ClientDownloads() {
   const canShare = reachableOrigin(origin)
 
   return (
-    <div className="grid gap-3">
-      <div className="sv-download-grid">
-        {platforms.map(platform => <DownloadCard key={platform.id} platform={platform} origin={canShare ? origin : undefined} />)}
-      </div>
-      {!canShare && (
-        <StatusStrip role="status" className="[&>div:first-child]:flex-nowrap [&>div:first-child]:gap-x-2">
-          <Info className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <span className="min-w-0 text-muted-foreground">当前使用本机地址，其他设备无法通过此地址访问。请使用 NAS 局域网地址扫码。</span>
-        </StatusStrip>
-      )}
-      <p className="text-sm text-muted-foreground">首次安装时按 Android 提示授权。微信内无法下载时，请用系统浏览器打开。</p>
+    <div className="sv-download-grid">
+      {platforms.map(platform => <DownloadCard key={platform.id} platform={platform} origin={canShare ? origin : undefined} />)}
     </div>
   )
 }

@@ -1,7 +1,119 @@
-.sv-song-workbench > [data-slot="dialog-fixed-header"] { padding: 12px 16px 0; }
-.sv-song-workbench-tabs { position: relative; display: flex; min-width: 0; margin-block-start: 9px; padding-block-end: 3px; gap: 2px; overflow-x: auto; scrollbar-width: thin; }
-.sv-song-workbench-tabs button { position: relative; isolation: isolate; display: inline-flex; align-items: center; flex: none; min-height: 41px; padding-inline: 9px; border-radius: var(--radius-control); color: var(--muted-foreground); font-size: 13px; font-weight: 540; white-space: nowrap; }
+.sv-song-workbench > [data-slot="dialog-fixed-header"] {
+  padding: 18px 24px 0;
+  border-block-end: 1px solid var(--border-subtle);
+}
+
+.sv-detail-hero {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.sv-detail-hero-cover {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  overflow: hidden;
+  border-radius: var(--sv-radius-md);
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--duration-fast) var(--ease-standard);
+}
+.sv-detail-hero-cover:hover { transform: scale(1.03); }
+
+.sv-detail-hero-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+.sv-song-workbench-tabs {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  margin-block-start: 14px;
+  padding-block-end: 4px;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.sv-song-workbench-tabs button {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  min-height: 36px;
+  padding-inline: 10px;
+  border-radius: var(--sv-radius-sm);
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 540;
+  white-space: nowrap;
+  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+}
 .sv-song-workbench-tabs button:focus-visible { outline-offset: -3px; }
-.sv-song-workbench-tabs button[aria-selected="true"] { color: var(--primary); font-weight: 610; }
-.sv-song-workbench-tabs button:hover { background-color: var(--muted); }
+.sv-song-workbench-tabs button[aria-selected="true"] { color: var(--primary); font-weight: 620; }
+.sv-song-workbench-tabs button:hover { background-color: color-mix(in oklab, var(--foreground) 4.5%, transparent); color: var(--foreground); }
+
+/* Visual Spec Tiles (Tab 1) */
+.sv-detail-spec-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.sv-detail-spec-tile {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--sv-radius-md);
+  background: color-mix(in oklab, var(--card) 86%, transparent);
+  box-shadow: var(--surface-highlight), var(--shadow-xs);
+}
+.sv-detail-spec-icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  place-items: center;
+  border-radius: var(--sv-radius-sm);
+  background: var(--secondary);
+  color: var(--primary);
+}
+.sv-detail-spec-icon svg { width: 16px; height: 16px; }
+
+.sv-detail-tech-disclosure {
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--sv-radius-md);
+  background: color-mix(in oklab, var(--muted) 36%, var(--card));
+}
+.sv-detail-tech-disclosure > summary {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 14px;
+  list-style: none;
+  font-size: 13px;
+  font-weight: 560;
+  color: var(--muted-foreground);
+  transition: color var(--duration-fast) var(--ease-standard);
+}
+.sv-detail-tech-disclosure > summary::-webkit-details-marker { display: none; }
+.sv-detail-tech-disclosure > summary:hover { color: var(--foreground); }
+.sv-detail-tech-disclosure[open] > summary svg { transform: rotate(180deg); }
+
+@media (width <= 600px) {
+  .sv-detail-hero { grid-template-columns: 56px minmax(0, 1fr); gap: 12px; }
+  .sv-detail-hero-cover { width: 56px; height: 56px; }
+  .sv-detail-hero-actions { grid-column: 1 / -1; justify-content: flex-end; }
+  .sv-detail-spec-grid { grid-template-columns: minmax(0, 1fr); }
+}
 @media (pointer: coarse) { .sv-song-workbench-tabs button { min-height: 44px; } }

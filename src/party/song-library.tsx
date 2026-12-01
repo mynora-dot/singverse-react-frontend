@@ -160,8 +160,7 @@ export function SongLibrary({ hidden, session, library, scroll, canAdd, onDetail
       return (
         <div className="empty-state glass-card">
           <PartyIcon name={catalog.entry === 'favorites' ? 'heart' : 'search'} />
-          <h3>{catalog.query ? `暂时没找到 “${catalog.query}”` : catalog.entry === 'favorites' ? '把全家爱唱的歌放在这里' : '这里还没有歌曲'}</h3>
-          <p>{catalog.query ? '试试更短的关键词或拼音首字母，也可以直接反馈缺歌。' : catalog.entry === 'recent' || catalog.entry === 'popular' ? '唱过之后，这里会逐渐留下大家的好歌。' : '先去分类里挑一首喜欢的歌。'}</p>
+          <h3>{catalog.query ? `未找到 “${catalog.query}”` : catalog.entry === 'favorites' ? '暂无收藏' : '暂无歌曲'}</h3>
           {catalog.query && <button type="button" className="subtle" onClick={onMissing}>去登记缺歌</button>}
         </div>
       )
@@ -236,7 +235,7 @@ export function SongLibrary({ hidden, session, library, scroll, canAdd, onDetail
             type="search"
             enterKeyHint="search"
             maxLength={200}
-            placeholder="搜歌名、歌手、拼音首字母 (如 qt / hktx)"
+            placeholder="搜歌名、歌手或拼音"
             aria-label="搜索歌曲或歌手"
             onCompositionStart={event => {
               composing.current = true

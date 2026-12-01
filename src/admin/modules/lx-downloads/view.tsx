@@ -308,7 +308,9 @@ export function LxDownloadsView() {
           footer={morePreviewTracks && <div className="flex justify-end"><Button type="button" variant="outline" size="sm" disabled={!catalog.ready || catalog.previewing} onClick={() => void catalog.readLink(link, true)}>加载更多</Button></div>} />
           : !catalog.previewError && <div className="sv-lx-empty">
             <span className="sv-lx-empty-icon"><ListMusic aria-hidden="true" /></span>
-            <h2>{catalog.previewing ? '读取中…' : catalog.preview ? '暂无歌曲' : status && !catalog.ready ? '下载配置未就绪' : '暂无预览'}</h2>
+            {(catalog.previewing || catalog.preview || (status && !catalog.ready)) && (
+              <h2>{catalog.previewing ? '读取中…' : catalog.preview ? '暂无歌曲' : '下载配置未就绪'}</h2>
+            )}
             {morePreviewTracks && <Button type="button" variant="outline" size="sm" disabled={!catalog.ready || catalog.previewing} onClick={() => void catalog.readLink(link, true)}>加载更多</Button>}
           </div>}
       </section>

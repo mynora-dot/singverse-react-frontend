@@ -297,15 +297,16 @@ export function GlobalSearch({ account, locationSearch, locationScope, onSearch 
       <kbd aria-hidden="true">{shortcutHint}</kbd>
     </div>
 
-    <div className="sv-search-popover sv-search-panel" inert={!suggestionsOpen} data-open={suggestionsOpen || undefined}>
+    <div className="sv-search-popover sv-search-panel" inert={!suggestionsOpen || (!keyword && !recent.length && !popular?.length && popular !== undefined && popular !== null)}
+      data-open={(suggestionsOpen && (!!keyword || !!recent.length || !!popular?.length || popular === undefined || popular === null)) || undefined}>
       {!keyword && !!recent.length && <button type="button" className="sv-search-clear-history"
-        onClick={() => { updateRecent([]); focusInput() }}>清空历史</button>}
+        onClick={() => { updateRecent([]); focusInput() }}>清空</button>}
       <div id={listId} className="sv-search-list" role="listbox" aria-label={keyword ? '搜索联想' : '搜索建议'}
         aria-busy={readingSuggestions && !current || undefined}>
         {keyword ? <>
           <div className="sv-search-heading" aria-hidden="true">{selectedScope.label}联想</div>
-          {!items.length && <p className="sv-search-message" role="status">{current?.failed ? '暂时无法读取联想结果' :
-            current ? '没有找到匹配的本地媒体' : composing ? '继续输入关键词' : '正在搜索…'}</p>}
+          {!items.length && <p className="sv-search-message" role="status">{current?.failed ? '暂不可用' :
+            current ? '无匹配结果' : composing ? '' : '搜索中…'}</p>}
           {items.map((item, index) => {
             if (item.kind === 'artist') return <div key={'artist:' + item.name} className="sv-search-result" {...optionProps(index, item)}>
               <span className="sv-search-result-icon"><Mic aria-hidden="true" /></span>
@@ -318,7 +319,7 @@ export function GlobalSearch({ account, locationSearch, locationScope, onSearch 
             const matchesIdentity = [title, artist].some(text => text.toLowerCase().includes(keyword.toLowerCase()))
             const detail = scope === 'path' || !matchesIdentity ? song.relativePath : artist || '未知歌手'
             return <div key={'song:' + song.id} className="sv-search-result" {...optionProps(index, item)}>
-              <SongCover songId={song.id} title={title} metadata={song.metadata} className="size-9 rounded-lg" />
+              <SongCover songId={song.id} title={title} artist={artist} metadata={song.metadata} className="size-9 rounded-[10px]" />
               <span className="sv-search-result-copy">
                 <strong title={title}><Highlight text={title} query={keyword} /></strong>
                 <small title={detail}><Highlight text={detail} query={keyword} /></small>
@@ -327,26 +328,25 @@ export function GlobalSearch({ account, locationSearch, locationScope, onSearch 
             </div>
           })}
         </> : <>
-          <div role="group" aria-labelledby={id + '-recent'}>
+          {!!recent.length && <div role="group" aria-labelledby={id + '-recent'}>
             <div id={id + '-recent'} className="sv-search-heading">最近搜索</div>
-            {recent.length ? <div className="sv-search-tags">{recent.map((term, index) => <div key={term.scope + ':' + term.value}
+            <div className="sv-search-tags">{recent.map((term, index) => <div key={term.scope + ':' + term.value}
               className="sv-search-tag" {...optionProps(index, term)} title={term.value}>
               <Clock3 aria-hidden="true" /><span>{term.value}</span>{term.scope === 'path' && <small>路径</small>}
-            </div>)}</div> : <p className="sv-search-message">暂无搜索记录</p>}
-          </div>
-          <div role="group" aria-labelledby={id + '-popular'}>
-            <div id={id + '-popular'} className="sv-search-heading">家庭热门检索</div>
+            </div>)}</div>
+          </div>}
+          {(!!popular?.length || popular === undefined || popular === null) && <div role="group" aria-labelledby={id + '-popular'}>
+            <div id={id + '-popular'} className="sv-search-heading">家庭热搜</div>
             {popular?.length ? <div className="sv-search-tags">{popular.map((term, index) => <div key={term.value}
               className="sv-search-tag" {...optionProps(recent.length + index, term)} title={term.value}>
               <Flame aria-hidden="true" /><span>{term.value}</span>
-            </div>)}</div> : <p className="sv-search-message" role="status">{popular === null ? '暂时无法读取热门检索' :
-              popular ? '近 30 天暂无热门歌曲' : '正在读取热门检索…'}</p>}
-          </div>
+            </div>)}</div> : <p className="sv-search-message" role="status">{popular === null ? '暂不可用' : '读取中…'}</p>}
+          </div>}
         </>}
       </div>
       {keyword && <div className="sv-search-panel-footer">
-        {!!items.length && <span aria-hidden="true">↑ ↓ 选择 · Enter 确认</span>}
-        <button type="submit">查看全部结果<ArrowRight aria-hidden="true" /></button>
+        {!!items.length && <span aria-hidden="true">↑ ↓ · Enter</span>}
+        <button type="submit">全部结果<ArrowRight aria-hidden="true" /></button>
       </div>}
     </div>
   </form>

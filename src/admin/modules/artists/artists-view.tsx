@@ -1,5 +1,5 @@
 import { Headphones, Merge, SlidersHorizontal, WandSparkles } from 'lucide-react'
-import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { AdminPage, DataPanel, SearchToolbar } from '@/components/admin'
 import type { MediaSong } from '@/admin/songs-api'
@@ -458,7 +458,7 @@ export function ArtistsView() {
           <div className="sv-artist-result-controls">
             <label className="sv-artist-select-page"><input type="checkbox" className="size-4 shrink-0" checked={allPageSelected} disabled={!profiles.length || loading}
               onChange={event => toggleArtists(profiles, event.target.checked)} />本页全选</label>
-            <span role="status" className="sv-artist-total">{loading ? '正在读取…' : <>
+            <span role="status" className="sv-artist-total">{loading ? <span className="sv-skeleton sv-skeleton-line inline-block h-3 w-12 align-middle" aria-label="正在读取歌手" /> : <>
               共 <strong>{total}</strong> 位
               {total > pageSize && profiles.length > 0 && <small>{` · 第 ${(page - 1) * pageSize + 1}–${(page - 1) * pageSize + profiles.length} 位`}</small>}
             </>}</span>
@@ -470,23 +470,34 @@ export function ArtistsView() {
         </div>
         <ArtworkProgress batchId={batchId} refresh={batchAttempt} onChanged={refreshAfterArtwork} onArtist={id => void openById(id)} />
         {loading && !profiles.length ? <div className="sv-artist-grid" role="status" aria-label="正在读取歌手">
-          {Array.from({ length: 5 }, (_, index) => <div key={index} className="sv-artist-cover sv-artist-skeleton motion-safe:animate-pulse" />)}
+          {Array.from({ length: 8 }, (_, index) => (
+            <div key={index} className="sv-artist-card pointer-events-none" aria-hidden="true">
+              <div className="sv-artist-cover flex items-center justify-center">
+                <div className="sv-skeleton sv-skeleton-circle size-[76%]" />
+              </div>
+              <div className="sv-artist-card-info grid justify-items-center gap-1.5 pt-2">
+                <div className="sv-skeleton sv-skeleton-line h-3 w-20" />
+                <div className="sv-skeleton sv-skeleton-line h-2.5 w-14 opacity-70" />
+              </div>
+            </div>
+          ))}
         </div> : !profiles.length && !listError ? <DataPanel empty={<>
           <Headphones className="size-9 text-muted-foreground" aria-hidden="true" />
           <h2 className="font-semibold">{hasFilters ? '没有找到符合条件的歌手' : '暂无歌手'}</h2>
           {hasFilters ? <Button variant="outline" onClick={clearFilters}>查看全部歌手</Button>
             : <Button variant="outline" asChild><Link to="/library/media">添加歌曲来源 →</Link></Button>}
         </>} /> : !!profiles.length && <section className="sv-artist-grid" aria-label="歌手列表" aria-busy={loading}>
-          {profiles.map(artist => {
+          {profiles.map((artist, idx) => {
             const avatar = usableImage(artist)
             const backdrop = usableImage(artist, 'background')
             const checked = selected.has(artist.id)
             const sourceStatus = caption(artist)
-            return <article key={artist.id} className="sv-artist-card group" data-selected={checked || undefined}>
+            return <article key={artist.id} className="sv-artist-card sv-motion-stagger group"
+              style={{ '--stagger-index': Math.min(idx, 10) } as CSSProperties} data-selected={checked || undefined}>
               <div className="sv-artist-cover">
                 <button type="button" className="sv-artist-cover-button" aria-label={`查看歌手 ${artist.name}`} onClick={() => openArtist(artist)}>
                   {avatar || backdrop ? <img src={avatar || backdrop} loading="lazy" alt={avatar ? `${artist.name}封面` : ''} onError={() => failImage(avatar || backdrop)} />
-                    : <span className="text-3xl font-semibold sm:text-4xl" aria-hidden="true">{artist.name.slice(0, 2)}</span>}
+                    : <span className="text-2xl font-semibold opacity-45 sm:text-3xl" aria-hidden="true">{artist.name.slice(0, 2)}</span>}
                 </button>
               </div>
               <label className="sv-artist-select absolute top-0 left-0 z-10 grid size-11 cursor-pointer place-items-center">

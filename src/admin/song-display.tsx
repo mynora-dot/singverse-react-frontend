@@ -1,5 +1,5 @@
 import { BadgeCheck, Pencil, Play } from 'lucide-react'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { Link } from 'react-router'
 import { MobileCellLabel, WorkbenchTable, type WorkbenchColumn } from '@/components/admin/workbench-table'
 import { Button } from '@/components/ui/button'
@@ -94,8 +94,15 @@ function specialVersion(song: MediaSong) {
   return kind === 'ORIGINAL' ? '' : specialVersions[kind] || specialVersions[song.result.versionType?.toUpperCase() ?? '']
 }
 
+const MEDIA_EXT_RE = /\.(mkv|mp4|mov|avi|webm|ts|m2ts|flv|wmv|flac|mp3|wav|m4a|aac|ogg|opus|ape|dsf|dff|alac|wma)$/i
+
+function cleanTitle(raw: string) {
+  const stripped = raw.replace(MEDIA_EXT_RE, '').trim()
+  return stripped || raw
+}
+
 function trackTitle(song: MediaSong) {
-  return metadata(song)?.fields?.includes('title') || song.result.title?.trim() ? songTitle(song) : '歌名待补充'
+  return metadata(song)?.fields?.includes('title') || song.result.title?.trim() ? cleanTitle(songTitle(song)) : '歌名待补充'
 }
 
 function durationText(value?: number | null) {
@@ -173,39 +180,42 @@ export function SongCards({ items, tags, selection, actions, loading, wide }: Di
   }))
   return (
     <div className={cn('sv-song-grid', wide && 'sv-song-grid--wide')}>
-      {cards.map(({ song, label, review }) => {
-        const title = songTitle(song)
+      {cards.map(({ song, label, review }, index) => {
+        const rawTitle = songTitle(song)
+        const title = cleanTitle(rawTitle)
         const artists = songArtists(song).join('、') || '歌手待补充'
         const duration = trackDuration(song)
         const subtitle = [review, cardSubtitle(song), label].filter(Boolean).join(' · ')
         const playerSong = toPlayerSong(song)
         const video = !isAudioSong(playerSong)
         return (
-          <article key={song.id} data-selected={selection?.has(song.id) || undefined} className="sv-song-card grid min-w-0 content-start gap-1.5 rounded-xl">
+          <article key={song.id} data-selected={selection?.has(song.id) || undefined}
+            className="sv-song-card sv-motion-stagger grid min-w-0 content-start gap-2 rounded-2xl"
+            style={{ '--stagger-index': Math.min(index, 10) } as CSSProperties}>
             <div className="relative">
-              <button type="button" className={cn('sv-song-card-cover relative block w-full overflow-hidden rounded-xl', wide ? 'sv-song-frame' : 'aspect-square', wide && !video && 'sv-song-frame--audio')}
+              <button type="button" className={cn('sv-song-card-cover relative block w-full overflow-hidden rounded-[var(--sv-radius-md)]', wide ? 'sv-song-frame' : 'aspect-square', wide && !video && 'sv-song-frame--audio')}
                 aria-label={`查看 ${title} 的详情`} onClick={event => actions.detail(song, event.currentTarget)}>
-                <SongCover songId={song.id} title={title} variant="original" metadata={song.metadata ?? null} ambient={wide && !video} trimLetterbox={video}
-                  className={cn('sv-song-card-artwork rounded-none', wide && !video ? 'aspect-square h-full w-auto' : 'aspect-square size-full')} />
+                <SongCover songId={song.id} title={title} artist={artists} variant="original" metadata={song.metadata ?? null} ambient={wide && !video} trimLetterbox={video}
+                  className={cn('sv-song-card-artwork rounded-none ring-0', wide && !video ? 'aspect-square h-full w-auto' : 'aspect-square size-full')} />
               </button>
               {playerSong.specs && <span className={cn('sv-media-spec sv-song-grid-spec', video && 'is-video')}>{playerSong.specs}</span>}
-              {duration && <span className="sv-song-card-duration pointer-events-none absolute end-2 bottom-2 rounded-full border border-white/15 bg-black/65 px-2 py-0.5 text-xs font-medium text-white tabular-nums backdrop-blur-md"
+              {duration && <span className="sv-song-card-duration pointer-events-none absolute end-2 bottom-2 rounded-full border border-white/15 bg-black/55 px-2 py-0.5 text-[11px] font-medium text-white tabular-nums backdrop-blur-md"
                 title={duration.label}>{duration.value}</span>}
               <Button type="button" size="icon" className="sv-song-card-play absolute end-2 bottom-2 rounded-full shadow-md"
                 aria-label={`播放 ${title}`} title="播放" disabled={loading} onClick={event => actions.play(song, event.currentTarget)}>
                 <Play className="size-4 translate-x-px fill-current" aria-hidden="true" />
               </Button>
-              {selection && <label className="sv-song-select absolute start-2 top-2 grid size-10 cursor-pointer place-items-center rounded-md bg-card shadow-sm">
+              {selection && <label className="sv-song-select absolute start-2 top-2 grid size-10 cursor-pointer place-items-center rounded-[var(--sv-radius-sm)] bg-card/90 shadow-sm backdrop-blur-md">
                 <input type="checkbox" className="size-4" aria-label={`选择 ${title}`} checked={selection.has(song.id)} onChange={event => actions.select(song.id, event.target.checked)} />
               </label>}
             </div>
-            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1">
-              <button type="button" className="block min-w-0 truncate rounded-sm text-left text-sm font-semibold hover:text-primary sm:text-base [@media(pointer:coarse)]:min-h-11"
-                title={title} onClick={event => actions.detail(song, event.currentTarget)}>{title}</button>
+            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1 px-0.5">
+              <button type="button" className="block min-w-0 truncate rounded-sm text-left text-sm font-semibold hover:text-primary [@media(pointer:coarse)]:min-h-11"
+                title={rawTitle} onClick={event => actions.detail(song, event.currentTarget)}>{title}</button>
               <SongEdit song={song} href={actions.review(song)} className="sv-song-card-edit size-7 [@media(pointer:coarse)]:size-11" />
               <p className="col-span-full flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
                 <span className="min-w-0 max-w-full truncate" title={artists}>{artists}</span>
-                {isReviewed(song) && <BadgeCheck className="size-4 shrink-0 text-primary" role="img" aria-label={reviewLabel(song)} />}
+                {isReviewed(song) && <BadgeCheck className="size-3.5 shrink-0 text-primary" role="img" aria-label={reviewLabel(song)} />}
                 {subtitle && <span className={cn('min-w-0 truncate', review && 'text-primary')} title={subtitle}>· {subtitle}</span>}
               </p>
             </div>
@@ -313,7 +323,7 @@ export function SongTable({ items, tags, sources, selection, actions, loading, v
           onOpen={button => actions.detail(song, button)}
           artwork={<button type="button" className="sv-track-cover-button" aria-label={`通过封面播放 ${title}`} title="播放"
             disabled={loading} tabIndex={selection ? 0 : -1} onClick={event => actions.play(song, event.currentTarget)}>
-            <SongCover songId={song.id} title={title} metadata={song.metadata ?? null} className="sv-track-artwork" />
+            <SongCover songId={song.id} title={title} artist={artists} metadata={song.metadata ?? null} className="sv-track-artwork" />
             <span className="sv-track-cover-play"><Play className="size-3.5 fill-current" aria-hidden="true" /></span>
           </button>}
           exception={needsReview(song) && <Link className="sv-track-alert" to={actions.review(song)}

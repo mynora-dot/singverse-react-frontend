@@ -156,17 +156,17 @@ export function LyricsComparison({ id, candidateId, current, draft, status, erro
         <ChevronDown className={cn('size-3.5', visible.includes('current') && 'rotate-180')} aria-hidden="true" />
       </Button>}
     </div>} draft={lyricsFormat(draft)} />
-    <div className="sv-review-card-aside sv-review-lyrics-summary grid min-w-0 gap-1 text-xs text-muted-foreground">
-      {!!excerpt.length && <div className="sv-review-lyrics-aside min-w-0 items-center gap-2">
-        <div className="sv-review-lyrics-excerpt grid min-w-0 gap-0.5 leading-4">
+    <div className="sv-review-lyrics-quote sv-review-card-detail grid min-w-0 gap-1.5 text-xs text-muted-foreground">
+      {!!excerpt.length && <div className="flex min-w-0 items-center justify-between gap-2 rounded-xl bg-muted/45 px-3 py-2">
+        <div className="sv-review-lyrics-excerpt grid min-w-0 flex-1 gap-0.5 leading-4">
           {excerpt.map((line, index) => <p key={index} className="truncate">{line}</p>)}
         </div>
-        <Button type="button" size="sm" variant="ghost" className="h-8 gap-1 px-2 text-xs text-foreground"
+        <Button type="button" size="sm" variant="ghost" className="h-7 shrink-0 gap-1 px-2 text-xs text-foreground"
           aria-expanded={visible.includes(side)} aria-controls={visible.includes(side) ? id + '-' + side : undefined} onClick={() => toggle(side)}>
-          {visible.includes(side) ? '收起预览' : '完整预览'}<ChevronDown className={cn('size-3.5', visible.includes(side) && 'rotate-180')} aria-hidden="true" />
+          {visible.includes(side) ? '收起预览' : '完整预览'}<ChevronDown className={cn('size-3.5 transition-transform', visible.includes(side) && 'rotate-180')} aria-hidden="true" />
         </Button>
       </div>}
-      {status === 'LOADING' && <p role="status">正在读取候选歌词…</p>}
+      {status === 'LOADING' && <div className="sv-skeleton sv-skeleton-line h-3 w-36" role="status" aria-label="正在读取候选歌词" />}
       {status === 'ERROR' && <div className="grid justify-items-start gap-1 text-destructive">
         <span>{error}</span><Button type="button" size="sm" variant="ghost" className="h-8 px-2 text-xs" disabled={busy} onClick={onRetry}>重试歌词</Button>
       </div>}

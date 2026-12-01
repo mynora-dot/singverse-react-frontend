@@ -1,4 +1,5 @@
 import { Eye, EyeOff, KeyRound, LogIn, TriangleAlert } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useOutletContext } from 'react-router'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -6,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { FormField, TextInput, WorkbenchForm } from '@/components/workbench/fields'
 import { authRequest, readAccount, type Account } from '@/lib/auth'
 import { readBrowserPassword, readLoginPreferences, saveBrowserPassword, saveLoginPreferences, type SavedPassword } from '@/lib/login-preferences'
+import { svRouteVariants } from '@/lib/motion'
 import { PasswordRecovery } from './password-recovery'
 
 type LoginStep = 'password' | 'mfa' | 'session'
@@ -37,7 +39,7 @@ export function LoginForm({ initialError, onAuthenticated }: {
   const mfa = step === 'mfa'
   const verifyingSession = step === 'session'
   const missingInput = mfa ? !code.trim() : step === 'password' && (!username.trim() || !password)
-  const submitLabel = verifyingSession ? '重试读取会话' : mfa ? '验证并登录' : '登录管理中心'
+  const submitLabel = verifyingSession ? '重试读取会话' : mfa ? '验证并登录' : '登录'
   const busyLabel = verifyingSession ? '正在读取会话…' : '正在验证…'
 
   function clearCredential() {
@@ -148,60 +150,65 @@ export function LoginForm({ initialError, onAuthenticated }: {
     }
   }
 
-  if (recovering) return <PasswordRecovery initialUsername={username} onBack={resetUsername => {
-    restart()
-    setRecovering(false)
-    if (resetUsername) {
-      setUsername(resetUsername)
-      setAutoLogin(false)
-      setNotice('密码已重置，请使用新密码登录。原有二次验证保持不变。')
-    }
-  }} />
-
   return (
-    <section className="grid gap-4" aria-labelledby="login-title">
-      <h1 id="login-title" className="text-2xl font-semibold">{verifyingSession ? '登录验证已通过' : mfa ? '二次验证' : '登录管理中心'}</h1>
-      {error && <Alert variant="destructive"><TriangleAlert aria-hidden="true" /><AlertDescription>{error}</AlertDescription></Alert>}
-      {notice && <p role="status" className="rounded-md bg-muted px-3 py-2 text-sm">{notice}</p>}
-      <WorkbenchForm className="grid gap-4" onSubmit={submit} aria-busy={busy}>
-        {mfa ? (
-          <FormField label="动态码 / 恢复码" htmlFor="login-code">
-            <TextInput id="login-code" size="large" ref={codeInput} name="code" value={code} onChange={event => setCode(event.target.value)}
-              autoComplete="one-time-code" autoCapitalize="none" spellCheck={false} maxLength={128} placeholder="输入动态码或恢复码" disabled={busy} required />
-          </FormField>
-        ) : step === 'password' && (
-          <>
-            <FormField label="账号" htmlFor="login-username">
-              <TextInput id="login-username" ref={userInput} size="large" name="username" value={username}
-                onChange={event => { edited.current = true; setUsername(event.target.value) }} autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={32} disabled={busy} required />
-            </FormField>
-            <FormField label="密码" htmlFor="login-password">
-              <div className="relative">
-                <TextInput id="login-password" size="large" className="pr-12" name="password" type={showPassword ? 'text' : 'password'} value={password}
-                  onChange={event => { edited.current = true; setPassword(event.target.value) }} autoComplete={remember ? 'current-password' : 'off'} maxLength={256} disabled={busy} required />
-                <Button type="button" variant="ghost" size="icon" className="absolute right-0 top-0"
-                  aria-label={showPassword ? '隐藏密码' : '显示密码'} aria-pressed={showPassword} aria-controls="login-password" disabled={busy} onClick={() => setShowPassword(!showPassword)}>
-                  {showPassword ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
-                </Button>
-              </div>
-            </FormField>
-            <div className="flex flex-wrap items-center justify-between gap-x-3 text-sm">
-              <label className="flex min-h-11 cursor-pointer items-center gap-2"><input type="checkbox" name="rememberPassword" checked={remember} disabled={busy} onChange={event => { edited.current = true; setRemember(event.target.checked) }} />记住密码</label>
-              <label className="flex min-h-11 cursor-pointer items-center gap-2"><input type="checkbox" name="autoLogin" checked={autoLogin} disabled={busy} onChange={event => setAutoLogin(event.target.checked)} />自动登录（30 天）</label>
-              <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => { restart(); setRecovering(true) }}>忘记密码？</Button>
-            </div>
-          </>
-        )}
-        <Button type="submit" size="lg" ref={verifyingSession ? sessionButton : undefined} disabled={busy || missingInput}>
-          {mfa ? <KeyRound aria-hidden="true" /> : <LogIn aria-hidden="true" />}
-          {busy ? busyLabel : submitLabel}
-        </Button>
-        {mfa && <Button type="button" variant="ghost" disabled={busy} onClick={restart}>返回密码登录</Button>}
-      </WorkbenchForm>
-      <details className="rounded-lg border border-border px-3 text-sm">
-        <summary className="py-3 font-semibold">无法登录？</summary>
-        <p className="pb-3 leading-relaxed text-muted-foreground">忘记密码时，可通过上方入口使用一次性重置码。若也丢失了二次验证方式，请在部署主机停止业务服务后，使用 <code>singverse --reset-admin</code> 进行管理员恢复。</p>
-      </details>
-    </section>
+    <AnimatePresence mode="wait" initial={false}>
+      {recovering ? (
+        <motion.div key="recovery" variants={svRouteVariants} initial="initial" animate="animate" exit="exit">
+          <PasswordRecovery initialUsername={username} onBack={resetUsername => {
+            restart()
+            setRecovering(false)
+            if (resetUsername) {
+              setUsername(resetUsername)
+              setAutoLogin(false)
+              setNotice('密码已重置，请使用新密码登录')
+            }
+          }} />
+        </motion.div>
+      ) : (
+        <motion.section key={`login-${step}`} variants={svRouteVariants} initial="initial" animate="animate" exit="exit"
+          className="grid gap-4" aria-labelledby="login-title">
+          <h1 id="login-title" className="sv-text-title-lg">{verifyingSession ? '验证已通过' : mfa ? '二次验证' : '登录'}</h1>
+          {error && <Alert variant="destructive"><TriangleAlert aria-hidden="true" /><AlertDescription>{error}</AlertDescription></Alert>}
+          {notice && <p role="status" className="rounded-[var(--sv-radius-sm)] bg-secondary px-3 py-2 text-xs font-medium text-primary">{notice}</p>}
+          <WorkbenchForm className="grid gap-4" onSubmit={submit} aria-busy={busy}>
+            {mfa ? (
+              <FormField label="动态码 / 恢复码" htmlFor="login-code">
+                <TextInput id="login-code" size="large" ref={codeInput} name="code" value={code} onChange={event => setCode(event.target.value)}
+                  autoComplete="one-time-code" autoCapitalize="none" spellCheck={false} maxLength={128} placeholder="动态码或恢复码" disabled={busy} required />
+              </FormField>
+            ) : step === 'password' && (
+              <>
+                <FormField label="账号" htmlFor="login-username">
+                  <TextInput id="login-username" ref={userInput} size="large" name="username" value={username}
+                    onChange={event => { edited.current = true; setUsername(event.target.value) }} autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={32} disabled={busy} required />
+                </FormField>
+                <FormField label="密码" htmlFor="login-password">
+                  <div className="relative">
+                    <TextInput id="login-password" size="large" className="pr-11" name="password" type={showPassword ? 'text' : 'password'} value={password}
+                      onChange={event => { edited.current = true; setPassword(event.target.value) }} autoComplete={remember ? 'current-password' : 'off'} maxLength={256} disabled={busy} required />
+                    <Button type="button" variant="ghost" size="icon" className="absolute right-1 top-1/2 size-8 -translate-y-1/2 rounded-full text-muted-foreground"
+                      aria-label={showPassword ? '隐藏密码' : '显示密码'} aria-pressed={showPassword} aria-controls="login-password" disabled={busy} onClick={() => setShowPassword(!showPassword)}>
+                      {showPassword ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+                    </Button>
+                  </div>
+                </FormField>
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                  <div className="flex items-center gap-4">
+                    <label className="flex min-h-9 cursor-pointer items-center gap-2"><input type="checkbox" name="rememberPassword" checked={remember} disabled={busy} onChange={event => { edited.current = true; setRemember(event.target.checked) }} />记住密码</label>
+                    <label className="flex min-h-9 cursor-pointer items-center gap-2"><input type="checkbox" name="autoLogin" checked={autoLogin} disabled={busy} onChange={event => setAutoLogin(event.target.checked)} />自动登录</label>
+                  </div>
+                  <Button type="button" variant="ghost" size="sm" className="h-8 px-2 text-xs text-muted-foreground hover:text-primary" disabled={busy} onClick={() => { restart(); setRecovering(true) }}>忘记密码</Button>
+                </div>
+              </>
+            )}
+            <Button type="submit" size="lg" ref={verifyingSession ? sessionButton : undefined} disabled={busy || missingInput}>
+              {mfa ? <KeyRound aria-hidden="true" /> : <LogIn aria-hidden="true" />}
+              {busy ? busyLabel : submitLabel}
+            </Button>
+            {mfa && <Button type="button" variant="ghost" disabled={busy} onClick={restart}>返回密码登录</Button>}
+          </WorkbenchForm>
+        </motion.section>
+      )}
+    </AnimatePresence>
   )
 }

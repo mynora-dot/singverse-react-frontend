@@ -1,10 +1,12 @@
+import { ArrowRight, Music2 } from 'lucide-react'
 import { useEffect, useMemo, useRef } from 'react'
+import { Button } from '@/components/ui/button'
 import { useAdminPlayerClock } from '../../player/admin-player'
 import { lyricPreview } from '../song-review/lyrics'
 import type { Lyrics } from './api'
 
 type Line = { time: number; text: string }
-const scrollbox = 'relative max-h-48 overflow-auto rounded-md bg-muted p-3 text-sm leading-relaxed whitespace-pre-wrap wrap-anywhere'
+const scrollbox = 'relative max-h-56 overflow-auto rounded-xl bg-muted/40 px-4 py-3.5 text-sm leading-relaxed whitespace-pre-wrap wrap-anywhere'
 
 function timedLines(lyrics: Lyrics): Line[] {
   if (lyrics.timing === 'milliseconds') {
@@ -45,15 +47,41 @@ function TimedLyrics({ songId, lines }: { songId: string; lines: Line[] }) {
   </ol>
 }
 
-export function SongLyrics({ songId, lyrics, warning }: { songId: string; lyrics?: Lyrics | null; warning?: boolean }) {
+export function SongLyrics({ songId, lyrics, warning, onMatch }: { songId: string; lyrics?: Lyrics | null; warning?: boolean; onMatch?: () => void }) {
   const lines = useMemo(() => lyrics ? timedLines(lyrics) : [], [lyrics])
   const text = lyrics && lyricPreview({ ...lyrics, timing: lyrics.timing ?? 'none' })
-  return <section className="grid min-w-0 gap-2 border-t border-border pt-2.5" aria-label="歌曲歌词">
-    <div className="flex items-baseline gap-2"><h3 className="font-semibold">歌词</h3>
-      {(lines.length > 0 || text && lyrics?.timing === 'mpeg-frames') && <span className="text-xs text-muted-foreground">同步歌词</span>}
-    </div>
-    {lines.length > 0 ? <TimedLyrics songId={songId} lines={lines} /> : text ?
-      <p className={scrollbox} tabIndex={0} aria-label="歌词内容">{text}</p> :
-      <p className="text-sm text-muted-foreground">{warning ? '本机歌词资源暂时无法读取' : '暂无可显示的歌词'}</p>}
-  </section>
+  const hasLyrics = lines.length > 0 || !!text
+
+  if (!hasLyrics) {
+    return (
+      <section aria-label="歌曲歌词" className="flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-(--border-subtle) bg-card/80 px-4 py-3 shadow-(--shadow-xs)">
+        <div className="flex min-w-0 items-center gap-2.5 text-sm text-muted-foreground">
+          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-secondary text-primary">
+            <Music2 className="size-4" aria-hidden="true" />
+          </span>
+          <span className="truncate">{warning ? '歌词资源暂不可读' : '暂无歌词'}</span>
+        </div>
+        {onMatch && (
+          <Button type="button" size="sm" variant="ghost" className="shrink-0 text-primary" onClick={onMatch}>
+            匹配歌词<ArrowRight className="size-3.5" aria-hidden="true" />
+          </Button>
+        )}
+      </section>
+    )
+  }
+
+  return (
+    <section className="grid min-w-0 gap-2.5 rounded-2xl border border-(--border-subtle) bg-card/86 p-4 shadow-(--shadow-xs)" aria-label="歌曲歌词">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Music2 className="size-4 text-primary" aria-hidden="true" />
+          <h3 className="text-sm font-semibold">歌词</h3>
+        </div>
+        {(lines.length > 0 || text && lyrics?.timing === 'mpeg-frames') && (
+          <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium text-primary">同步歌词</span>
+        )}
+      </div>
+      {lines.length > 0 ? <TimedLyrics songId={songId} lines={lines} /> : <p className={scrollbox} tabIndex={0} aria-label="歌词内容">{text}</p>}
+    </section>
+  )
 }

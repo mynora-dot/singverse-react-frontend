@@ -1,14 +1,222 @@
 .assistant-pet-reaction {
   display: block;
   line-height: 0;
-  transform-origin: 50% 90%;
+  transform-origin: 50% 88%;
 }
-.assistant-pet-reaction.is-dragging { transform: rotate(-5deg); }
-@media (prefers-reduced-motion: reduce) {
-  .assistant-pet-reaction.is-dragging { transform: none; }
+.assistant-pet-reaction.is-dragging { transform: rotate(-5deg) scale(1.04); }
+
+/* Positioning: generous 28px breathing clearance above floating player dock */
+.sv-assistant-widget {
+  bottom: calc(var(--sv-player-floor) + 28px);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  transition:
+    transform var(--duration-moderate) var(--ease-standard),
+    opacity var(--duration-normal) var(--ease-standard);
+}
+.sv-admin-shell:has(.sv-player-stage[data-mode="pip"][data-side="right"][open]) .sv-assistant-widget {
+  bottom: min(calc(var(--sv-player-floor) + var(--sv-pip-width) * .5625 + 32px), calc(100dvh - 84px));
 }
 
-.sv-assistant-widget { bottom: calc(var(--sv-player-floor) + 12px); }
-.sv-admin-shell:has(.sv-player-stage[data-mode="pip"][data-side="right"][open]) .sv-assistant-widget {
-  bottom: min(calc(var(--sv-player-floor) + var(--sv-pip-width) * .5625 + 24px), calc(100dvh - 68px));
+/* Edge tuck / peek mode */
+.sv-assistant-widget[data-tucked="true"] {
+  right: 0 !important;
+  left: auto !important;
+  transform: translateX(48%);
+  opacity: 0.88;
+}
+.sv-assistant-widget[data-tucked="true"][data-mode="chat"] {
+  transform: translateX(calc(100% - 34px));
+}
+.sv-assistant-widget[data-tucked="true"]:is(:hover, :focus-within) {
+  transform: translateX(-8px);
+  opacity: 1;
+}
+.sv-assistant-widget[data-tucked="true"] .sv-assistant-pet-inner {
+  transform: rotate(-8deg);
+}
+.sv-assistant-widget[data-tucked="true"]:is(:hover, :focus-within) .sv-assistant-pet-inner {
+  transform: rotate(0deg);
+}
+
+/* Transparent floating Pet launcher */
+.sv-assistant-pet-launcher {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 76px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--sv-radius-xl);
+  background: transparent;
+  outline: none;
+  touch-action: none;
+  user-select: none;
+}
+.sv-assistant-pet-launcher:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.sv-assistant-pet-inner {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  animation: sv-pet-float 3.5s ease-in-out infinite;
+  transition: transform var(--duration-normal) var(--ease-standard);
+}
+.sv-assistant-pet-launcher[data-dragging="true"] .sv-assistant-pet-inner,
+.sv-assistant-pet-launcher[data-paused="true"] .sv-assistant-pet-inner {
+  animation-play-state: paused;
+}
+.sv-assistant-pet-launcher:hover:not([data-dragging="true"]) .sv-assistant-pet-inner {
+  transform: scale(1.06) rotate(-3deg);
+}
+.sv-assistant-pet-launcher:active:not([data-dragging="true"]) .sv-assistant-pet-inner {
+  transform: scale(0.96);
+}
+
+.sv-assistant-pet-figure {
+  width: 68px !important;
+  height: 68px !important;
+  filter: drop-shadow(0 8px 14px rgb(15 23 42 / 18%));
+}
+[data-theme="dark"] .sv-assistant-pet-figure {
+  filter: drop-shadow(0 10px 18px rgb(0 0 0 / 48%));
+}
+
+/* Subtle diffused ground shadow + frosted halo disc */
+.sv-assistant-pet-shadow {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  width: 44px;
+  height: 10px;
+  border-radius: 9999px;
+  transform: translateX(-50%);
+  background: radial-gradient(ellipse at center, rgb(15 23 42 / 20%) 0%, transparent 72%);
+  pointer-events: none;
+  animation: sv-pet-shadow 3.5s ease-in-out infinite;
+}
+[data-theme="dark"] .sv-assistant-pet-shadow {
+  background: radial-gradient(ellipse at center, color-mix(in oklab, var(--primary) 28%, rgb(0 0 0 / 55%)) 0%, transparent 74%);
+}
+
+/* Tier-3 Frosted Glass Chat Pill (no solid blue fill) */
+.sv-assistant-chat-launcher {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 15px 0 12px;
+  border-radius: var(--sv-radius-pill);
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 560;
+  touch-action: none;
+  user-select: none;
+  transition:
+    transform var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard);
+}
+.sv-assistant-chat-launcher:hover:not([data-dragging="true"]) {
+  transform: translateY(-2px);
+}
+.sv-assistant-chat-launcher:active:not([data-dragging="true"]) {
+  transform: scale(0.97);
+}
+.sv-assistant-chat-launcher:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* Minimal hover tooltip capsule to the left of the pet */
+.sv-assistant-hover-tip {
+  position: absolute;
+  right: calc(100% + 8px);
+  top: 50%;
+  transform: translateY(-50%) translateX(6px);
+  padding: 5px 11px;
+  border-radius: var(--sv-radius-pill);
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 540;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    opacity var(--duration-fast) var(--ease-standard),
+    transform var(--duration-normal) var(--ease-standard);
+}
+.sv-assistant-pet-launcher:hover:not([data-dragging="true"]) .sv-assistant-hover-tip,
+.sv-assistant-pet-launcher:focus-visible .sv-assistant-hover-tip {
+  opacity: 1;
+  transform: translateY(-50%) translateX(0);
+}
+.sv-assistant-widget[data-open="true"] .sv-assistant-hover-tip,
+.sv-assistant-widget[data-tucked="true"] .sv-assistant-hover-tip {
+  opacity: 0 !important;
+}
+
+/* Subtle edge tuck / peek toggle button */
+.sv-assistant-tuck-btn {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  z-index: 2;
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border-radius: 9999px;
+  color: var(--muted-foreground);
+  opacity: 0;
+  transform: scale(0.85);
+  transition:
+    opacity var(--duration-fast) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard);
+}
+.sv-assistant-widget:is(:hover, :focus-within) .sv-assistant-tuck-btn {
+  opacity: 1;
+  transform: scale(1);
+}
+.sv-assistant-tuck-btn:hover {
+  color: var(--foreground);
+}
+.sv-assistant-widget[data-tucked="true"] .sv-assistant-tuck-btn {
+  right: auto;
+  left: -8px;
+  top: 50%;
+  transform: translateY(-50%) scale(0.9);
+}
+.sv-assistant-widget[data-tucked="true"]:is(:hover, :focus-within) .sv-assistant-tuck-btn {
+  transform: translateY(-50%) scale(1);
+}
+
+@keyframes sv-pet-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+@keyframes sv-pet-shadow {
+  0%, 100% { transform: translateX(-50%) scale(1); opacity: 0.9; }
+  50% { transform: translateX(-50%) scale(0.88); opacity: 0.62; }
+}
+
+@media (pointer: coarse) {
+  .sv-assistant-tuck-btn { opacity: 0.85; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .assistant-pet-reaction.is-dragging,
+  .sv-assistant-pet-launcher:hover .sv-assistant-pet-inner,
+  .sv-assistant-pet-launcher:active .sv-assistant-pet-inner,
+  .sv-assistant-chat-launcher:hover,
+  .sv-assistant-chat-launcher:active { transform: none; }
+  .sv-assistant-pet-inner,
+  .sv-assistant-pet-shadow { animation: none; }
 }

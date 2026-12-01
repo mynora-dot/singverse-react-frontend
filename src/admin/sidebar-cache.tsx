@@ -1,4 +1,3 @@
-import { ChevronUp, Database } from 'lucide-react'
 import { useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { authRequest } from '@/lib/auth'
@@ -40,6 +39,8 @@ export function SidebarCache({ cache, open, onToggle, onSettled }: {
   const usage = cacheUsageLabel(cache)
   const cleaning = cleanup.busy || cleanup.restoring || running(cleanup.job)
   const canClean = !!cache && cache.statisticsReady !== false && used !== undefined && (used > 0 || cache.entryCount > 0)
+  const percentText = used !== undefined && max > 0 ? Math.round(percent) + '%' : '—'
+  const statusTone = cleaning ? 'active' : percent >= 85 ? 'warning' : 'idle'
 
   useVisiblePolling(async signal => {
     try {
@@ -60,18 +61,20 @@ export function SidebarCache({ cache, open, onToggle, onSettled }: {
   }
 
   return <div className="sv-sidebar-cache-wrap" data-sidebar-popup="cache">
-    <button className="sv-admin-cache" type="button" data-sidebar-trigger="" data-sidebar-tooltip="高速缓存池" data-sidebar-status="cache"
+    <button className="sv-admin-cache" type="button" data-sidebar-trigger="" data-sidebar-tooltip="缓存池" data-sidebar-status="cache"
+      title={`缓存池 · ${usage}`}
       aria-label="高速缓存池" aria-description={usage} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? id : undefined} onClick={onToggle}>
-      <span className="sv-sidebar-cache-summary sv-sidebar-copy">
-        <span className="sv-sidebar-cache-title"><Database aria-hidden="true" /><span>高速缓存池</span><ChevronUp aria-hidden="true" className="sv-sidebar-cache-caret" /></span>
-        <small>{usage}</small>
-        <span className="sv-sidebar-cache-track" aria-hidden="true"><span style={{ inlineSize: percent + '%' }} /></span>
-      </span>
-      <svg viewBox="0 0 28 28" className="sv-sidebar-cache-ring" aria-hidden="true">
-        <circle cx="14" cy="14" r="10" />
-        {percent > 0 && <circle className="sv-sidebar-cache-ring-value" cx="14" cy="14" r="10" pathLength="100"
-          strokeDasharray={percent + ' 100'} transform="rotate(-90 14 14)" />}
+      <svg viewBox="0 0 24 24" className="sv-sidebar-cache-ring" data-tone={statusTone} aria-hidden="true">
+        <circle cx="12" cy="12" r="8.5" />
+        {percent > 0 && <circle className="sv-sidebar-cache-ring-value" cx="12" cy="12" r="8.5" pathLength="100"
+          strokeDasharray={percent + ' 100'} transform="rotate(-90 12 12)" />}
       </svg>
+      <span className="sv-sidebar-cache-inline sv-sidebar-copy">
+        <span className="sv-sidebar-cache-label">缓存池</span>
+        <small>{cleaning ? '清理中' : percentText}</small>
+      </span>
+      <span className={statusTone !== 'idle' ? 'sv-sidebar-cache-dot sv-status-breathe sv-sidebar-copy' : 'sv-sidebar-cache-dot sv-sidebar-copy'}
+        data-tone={statusTone} aria-hidden="true" />
     </button>
     {open && <div className="sv-sidebar-popover" role="dialog" tabIndex={-1} id={id} aria-label="高速缓存池明细" data-sidebar-panel="">
       <div className="sv-sidebar-popover-heading"><strong>高速缓存池</strong><small>{usage}</small></div>
@@ -80,14 +83,13 @@ export function SidebarCache({ cache, open, onToggle, onSettled }: {
           <dd>{!readFailed && breakdown?.[key] !== undefined ? bytes(breakdown[key]) : breakdown || readFailed ? '暂不可用' : '读取中…'}</dd>
         </div>)}
       </dl>
-      {readFailed && <Button size="sm" variant="ghost" type="button" onClick={() => setAttempt(value => value + 1)}>重试读取明细</Button>}
-      <p className="sv-sidebar-popover-note">已固定、近期播放和使用中的音视频缓存受保护。</p>
+      {readFailed && <Button size="sm" variant="ghost" type="button" onClick={() => setAttempt(value => value + 1)}>重试</Button>}
       <Button type="button" size="sm" variant="secondary" className="text-primary" disabled={!canClean || cleaning} onClick={clear}>
-        {cleaning ? '正在清理…' : '一键清理音视频缓存'}
+        {cleaning ? '正在清理…' : '一键清理缓存'}
       </Button>
       {cleanup.job && <p className="sv-sidebar-popover-note" role="status">{jobStates[cleanup.job.state]}{!cleaning && ' · 释放 ' + bytes(cleanup.job.freedBytes)}</p>}
       {(error || cleanup.error) && <p className="sv-sidebar-popover-note text-destructive" role="alert">{error || cleanup.error}</p>}
-      {cleanup.error && <Button size="sm" variant="ghost" type="button" onClick={() => void cleanup.poll()}>重试读取进度</Button>}
+      {cleanup.error && <Button size="sm" variant="ghost" type="button" onClick={() => void cleanup.poll()}>重试进度</Button>}
     </div>}
   </div>
 }

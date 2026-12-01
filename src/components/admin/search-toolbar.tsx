@@ -61,8 +61,8 @@ export function SearchToolbar({
 
 export function FilterChip({ children, dimension, onRemove, label }: { children: ReactNode; dimension?: string; onRemove: () => void; label: string }) {
   return <Button type="button" variant="ghost" size="sm" aria-label={`移除筛选 ${label}`} title={label} onClick={onRemove}
-    data-dimension={dimension} className={cn('h-auto min-h-8 max-w-full gap-1.5 rounded-full border px-2.5 py-0.5 text-xs',
-      dimension ? 'sv-song-tag' : 'border-border bg-secondary/60 text-foreground')}>
-    <span className="min-w-0 truncate">{children}</span><X className="size-3" aria-hidden="true" />
+    data-dimension={dimension} className={cn('h-auto min-h-7 max-w-full gap-1.5 rounded-full border px-2.5 py-0.5 text-xs',
+      dimension ? 'sv-song-tag' : 'border-[var(--border-subtle)] bg-secondary/70 text-foreground hover:bg-secondary')}>
+    <span className="min-w-0 truncate">{children}</span><X className="size-3 opacity-75" aria-hidden="true" />
   </Button>
 }

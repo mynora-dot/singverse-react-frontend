@@ -24,7 +24,7 @@ export function SheetContent({
     <DialogContent
       surface="sheet"
       className={cn(
-        '!top-0 !right-0 !left-auto !h-dvh !max-h-dvh !translate-none !rounded-none !border-y-0 !border-r-0 border-l border-border/70',
+        '!top-0 !right-0 !left-auto !h-dvh !max-h-dvh !translate-none !rounded-none !border-y-0 !border-r-0 border-l border-[var(--glass-border-outer)]',
         sizeClasses[size],
         className,
       )}

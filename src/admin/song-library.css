@@ -51,14 +51,16 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .sv-song-card-cover::after { transition: opacity 180ms ease-out; }
-  .sv-song-card-artwork { transition: transform 240ms ease-out; }
-  .sv-song-card-duration { transition: translate 180ms ease-out; }
-  .sv-song-card-play { transition: opacity 180ms ease-out, translate 180ms ease-out, background-color 180ms ease-out; }
+  .sv-song-card { transition: transform var(--duration-normal) var(--ease-standard); }
+  .sv-song-card-cover::after { transition: opacity var(--duration-normal) var(--ease-standard); }
+  .sv-song-card-artwork { transition: transform var(--duration-moderate) var(--ease-standard); }
+  .sv-song-card-duration { transition: translate var(--duration-normal) var(--ease-standard); }
+  .sv-song-card-play { transition: opacity var(--duration-normal) var(--ease-standard), translate var(--duration-normal) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard); }
 }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .sv-song-card:hover .sv-song-card-artwork { transform: scale(1.035); }
+  .sv-song-card:hover { transform: translateY(-2px); }
+  .sv-song-card:hover .sv-song-card-artwork { transform: scale(1.03); }
 }
 
 .sv-song-filter-trigger { position: relative; }
@@ -88,12 +90,13 @@
 
 .sv-song-filter-panel {
   display: grid;
-  gap: 10px;
+  gap: 12px;
   margin-block-start: 8px;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: light-dark(#f8fafc, var(--muted));
+  padding: 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--sv-radius-md);
+  background: color-mix(in oklab, var(--card) 82%, transparent);
+  box-shadow: var(--surface-highlight), var(--shadow-xs);
 }
 
 .sv-song-filter-fields { display: grid; align-items: end; grid-template-columns: repeat(2, minmax(0, 16rem)) auto; gap: 10px; }
@@ -172,11 +175,12 @@
   inline-size: min(240px, calc(100vw - 2rem));
   max-block-size: min(440px, 65dvh);
   overflow-y: auto;
-  padding: 5px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--card);
-  box-shadow: var(--soft-shadow);
+  padding: 6px;
+  border: 1px solid var(--glass-border-outer);
+  border-radius: var(--sv-radius-md);
+  background: var(--glass-overlay-bg);
+  backdrop-filter: blur(var(--glass-overlay-blur)) saturate(var(--glass-overlay-sat));
+  box-shadow: var(--surface-highlight), var(--shadow-lg);
 }
 
 .sv-song-batch-selection,
@@ -214,13 +218,13 @@
   .sv-song-toolbar { --song-tool-height: 44px; }
 }
 
-.sv-song-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 18px 16px; }
-.sv-song-grid--wide { grid-template-columns: repeat(auto-fill, minmax(min(100%, 245px), 1fr)); }
-.sv-song-frame { display: grid; place-items: center; aspect-ratio: 16 / 9; }
+.sv-song-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr)); gap: 20px 16px; }
+.sv-song-grid--wide { grid-template-columns: repeat(auto-fill, minmax(min(100%, 256px), 1fr)); }
+.sv-song-frame { display: grid; place-items: center; aspect-ratio: 16 / 10; }
 .sv-song-frame--audio { background: var(--sv-audio-frame); }
 .sv-song-frame--audio .sv-song-card-artwork { max-height: 100%; }
-.sv-song-grid-spec { position: absolute; top: 6px; right: 6px; pointer-events: none; background: #111827e0; color: white; }
-.sv-song-grid-spec.is-video { background: #211636e8; color: #f1e5ff; }
+.sv-song-grid-spec { position: absolute; top: 8px; left: 8px; pointer-events: none; background: rgb(16 18 28 / 54%); color: rgb(255 255 255 / 92%); border: 1px solid rgb(255 255 255 / 16%); backdrop-filter: blur(10px); }
+.sv-song-grid-spec.is-video { background: rgb(33 22 54 / 62%); color: #f1e5ff; }
 .sv-song-batch-dock { align-self: end; padding: 7px 9px; }
 .sv-song-batch-dock .sv-song-batch-actions { flex-wrap: wrap; }
 @media (hover: hover) and (pointer: fine) {
@@ -251,14 +255,14 @@
 .sv-track-panel > [data-slot="data-pagination"] { border-color: var(--border); }
 
 .sv-table.sv-track-table {
-  --table-row-height: 58px;
-  --table-line: color-mix(in oklab, var(--border) 48%, transparent);
-  --table-row-hover: var(--card);
+  --table-row-height: 60px;
+  --table-line: var(--border-subtle);
+  --table-row-hover: color-mix(in oklab, var(--card) 86%, transparent);
   --sv-track-cover-size: 44px;
 }
-.sv-table.sv-track-table[data-compact] { --table-row-height: 46px; --sv-track-cover-size: 34px; }
-.sv-table.sv-track-table thead th { padding: 6px 10px; }
-.sv-table.sv-track-table tbody > tr:not(.sv-table-expanded) > :is(td, th) { padding: 5px 10px; }
+.sv-table.sv-track-table[data-compact] { --table-row-height: 48px; --sv-track-cover-size: 36px; }
+.sv-table.sv-track-table thead th { padding: 8px 12px; }
+.sv-table.sv-track-table tbody > tr:not(.sv-table-expanded) > :is(td, th) { padding: 7px 12px; }
 .sv-table.sv-track-table tbody > tr:not(.sv-table-expanded) > .sv-track-cell--lead { padding-inline: 2px; }
 .sv-table.sv-track-table tbody > tr:not(.sv-table-expanded):focus-within { --table-row-surface: var(--table-row-hover); }
 .sv-table.sv-track-table tbody > tr.sv-row-selected { --table-row-surface: var(--table-row-selected); }

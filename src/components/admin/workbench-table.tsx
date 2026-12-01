@@ -21,6 +21,8 @@ type WorkbenchTableProps<Row extends object> = Omit<ComponentProps<'table'>, 'ch
   minWidth?: number
   stacked?: boolean
   compact?: boolean
+  loading?: boolean
+  loadingRows?: number
   tableLayout?: 'auto' | 'fixed'
   columns: readonly WorkbenchColumn<Row>[]
   dataSource: readonly Row[]
@@ -62,7 +64,7 @@ function defaultValue(value: unknown): ReactNode {
 }
 
 export function WorkbenchTable<Row extends object>({
-  label, scrollLabel, minWidth, stacked = false, compact = false, className,
+  label, scrollLabel, minWidth, stacked = false, compact = false, loading = false, loadingRows = 6, className,
   columns, dataSource, rowKey, rowClassName, onRow, locale, expandable, tableLayout, style, ...props
 }: WorkbenchTableProps<Row>) {
   const viewport = useRef<HTMLDivElement>(null)
@@ -103,8 +105,28 @@ export function WorkbenchTable<Row extends object>({
       <colgroup>{columns.map(column => <col key={column.key} style={{ width: column.width }} />)}</colgroup>
       <thead role="rowgroup"><tr role="row">{columns.map((column, index) =>
         <th {...cellProps[index]} key={column.key} role="columnheader" scope="col">{column.title}</th>)}</tr></thead>
-      <tbody role="rowgroup">
-        {dataSource.map((row, index) => {
+      <tbody role="rowgroup" aria-busy={loading || undefined}>
+        {loading ? Array.from({ length: loadingRows }, (_, rowIndex) => (
+          <tr key={`sk-${rowIndex}`} role="row" aria-hidden="true" className={compact ? 'h-12' : 'h-[60px]'}>
+            {columns.map((column, colIndex) => (
+              <td {...cellProps[colIndex]} key={column.key} role="cell">
+                {colIndex === 0 ? (
+                  <div className="flex items-center gap-3 py-1">
+                    <div className={cn('sv-skeleton sv-skeleton-cover', compact ? 'size-8' : 'size-10')} />
+                    <div className="grid flex-1 gap-1.5">
+                      <div className={cn('sv-skeleton sv-skeleton-line h-3', rowIndex % 2 === 0 ? 'w-3/5' : 'w-1/2')} />
+                      <div className="sv-skeleton sv-skeleton-line h-2.5 w-1/3 opacity-70" />
+                    </div>
+                  </div>
+                ) : colIndex === columns.length - 1 ? (
+                  <div className="sv-skeleton sv-skeleton-pill ml-auto w-14" />
+                ) : (
+                  <div className={cn('sv-skeleton sv-skeleton-line h-2.5', colIndex % 2 === 0 ? 'w-16' : 'w-20')} />
+                )}
+              </td>
+            ))}
+          </tr>
+        )) : dataSource.map((row, index) => {
           const rawKey = typeof rowKey === 'function' ? rowKey(row) : row[rowKey]
           const key = typeof rawKey === 'number' || typeof rawKey === 'bigint' ? rawKey : String(rawKey)
           const isExpanded = expanded.has(key)
@@ -125,8 +147,8 @@ export function WorkbenchTable<Row extends object>({
             </tr>}
           </Fragment>
         })}
-        {!dataSource.length && <tr role="row" className="sv-table-empty">
-          <td role="cell" colSpan={columns.length}>{locale?.emptyText ?? '暂无数据'}</td>
+        {!loading && !dataSource.length && <tr role="row" className="sv-table-empty">
+          <td role="cell" colSpan={columns.length}>{locale?.emptyText ?? '—'}</td>
         </tr>}
       </tbody>
     </table>

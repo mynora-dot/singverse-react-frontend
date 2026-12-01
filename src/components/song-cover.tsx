@@ -1,3 +1,4 @@
+import { Music2 } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
 import { cn } from '@/lib/utils'
 import type { MediaSong } from '@/admin/songs-api'
@@ -5,6 +6,7 @@ import type { MediaSong } from '@/admin/songs-api'
 interface SongCoverProps {
   songId: string
   title?: string
+  artist?: string
   fallbackOnly?: boolean
   variant?: 'thumbnail' | 'original'
   refresh?: number
@@ -13,6 +15,24 @@ interface SongCoverProps {
   className?: string
   ambient?: boolean
   trimLetterbox?: boolean
+}
+
+const COVER_PALETTE_COUNT = 8
+
+function hashSeed(input: string): number {
+  let hash = 2166136261
+  for (let i = 0; i < input.length; i++) {
+    hash ^= input.charCodeAt(i)
+    hash = Math.imul(hash, 16777619)
+  }
+  return hash >>> 0
+}
+
+function coverMonogram(title: string): string {
+  const cleaned = title.trim().replace(/^[\s"'`([【《]+/, '')
+  const first = Array.from(cleaned)[0]
+  if (!first || first === '未') return ''
+  return first.toUpperCase()
 }
 
 function letterboxCrop(image: HTMLImageElement): CSSProperties | undefined {
@@ -60,7 +80,7 @@ function letterboxCrop(image: HTMLImageElement): CSSProperties | undefined {
   }
 }
 
-export function SongCover({ songId, title = '未命名歌曲', fallbackOnly = false, variant = 'thumbnail', refresh, coverVersion, metadata, className, ambient, trimLetterbox }: SongCoverProps) {
+export function SongCover({ songId, title = '未命名歌曲', artist, fallbackOnly = false, variant = 'thumbnail', refresh, coverVersion, metadata, className, ambient, trimLetterbox }: SongCoverProps) {
   const [snapshot, setSnapshot] = useState({ metadata, refresh: 0 })
   if (snapshot.metadata !== metadata) setSnapshot({ metadata, refresh: snapshot.refresh + 1 })
   const cover = metadata && !metadata.stale && metadata.fields.includes('cover') ? metadata.track.coverUrl : null
@@ -74,19 +94,30 @@ export function SongCover({ songId, title = '未命名歌曲', fallbackOnly = fa
   const [failed, setFailed] = useState('')
   const [crop, setCrop] = useState<{ url: string; style?: CSSProperties }>()
   const showImage = songId && !fallbackOnly && (metadata === undefined || !!cover) && failed !== url
+
+  const seedSource = [artist?.trim() || metadata?.track?.artists?.join('/'), title.trim(), songId].filter(Boolean).join('|')
+  const paletteIndex = hashSeed(seedSource || 'singverse') % COVER_PALETTE_COUNT
+  const monogram = coverMonogram(title)
+
   return (
     <>
       {ambient && showImage && <img src={url} alt="" aria-hidden="true" loading="lazy" decoding="async"
         className="pointer-events-none absolute inset-0 size-full scale-125 object-cover opacity-45 blur-xl" data-slot="song-cover-backdrop" />}
-      <span data-slot="song-cover" className={cn('block size-12 shrink-0 overflow-hidden rounded-lg bg-muted', (ambient || trimLetterbox) && 'relative', className)}>
+      <span data-slot="song-cover" className={cn(
+        'relative block size-12 shrink-0 overflow-hidden rounded-[10px] bg-muted ring-1 ring-inset ring-[var(--border-subtle)]',
+        className,
+      )}>
         {showImage
           ? <img key={url + (trimLetterbox ? ':square-video' : '')} src={url} alt={`${title}的封面`} loading="lazy" decoding="async" width="48" height="48"
             className="size-full object-cover" style={trimLetterbox && crop?.url === url ? crop.style : undefined} onError={() => setFailed(url)}
             onLoad={trimLetterbox ? event => setCrop({ url, style: letterboxCrop(event.currentTarget) }) : undefined} />
-          : <span role="img" aria-label="暂无歌曲封面" className="grid size-full place-items-center overflow-hidden">
-              <span className="grid aspect-square w-5/6 translate-x-[12%] translate-y-[8%] place-items-center rounded-full bg-[repeating-radial-gradient(circle_at_center,var(--border)_0px,var(--border)_1px,transparent_1px,transparent_4px)]">
-                <span className="grid aspect-square w-2/5 place-items-center rounded-full border border-border bg-muted text-xs font-medium text-muted-foreground">{Array.from(title)[0] || '♪'}</span>
-              </span>
+          : <span role="img" aria-label="暂无歌曲封面"
+              data-palette={paletteIndex}
+              className="sv-cover-fallback relative grid size-full select-none place-items-center overflow-hidden">
+              {monogram ? <>
+                <span className="relative text-[1.45em] leading-none font-semibold tracking-[-0.04em] opacity-38">{monogram}</span>
+                <Music2 className="pointer-events-none absolute right-[9%] bottom-[9%] size-[18%] stroke-[1.6] opacity-20" aria-hidden="true" />
+              </> : <Music2 className="relative size-[36%] stroke-[1.6] opacity-45" aria-hidden="true" />}
             </span>}
       </span>
     </>

@@ -645,7 +645,7 @@ export function FormalSongsView({ searchParams, mediaId, lenses, addSource }: { 
         {error && <Button variant="outline" size="sm" className="justify-self-start" onClick={refreshList}>重试读取歌曲列表</Button>}
         {sourceError && <Button variant="outline" size="sm" className="justify-self-start" onClick={() => setSourceAttempt(value => value + 1)}>重试媒体来源</Button>}
         <DataPanel className="sv-track-panel" aria-busy={loading} loading={loading && !items.length} loadingLabel="正在读取歌曲资料"
-          empty={!items.length && !error && <><p>还没有符合条件的歌曲资料</p><Button variant="outline" asChild><Link to="/library/media">添加媒体来源或导入资料包</Link></Button></>}
+          empty={!items.length && !error && <Button size="sm" variant="outline" asChild><Link to="/library/media">添加歌曲来源</Link></Button>}
           pagination={total > 20 && <PageControls page={page} total={total} loading={loading} onPage={next => searchCatalog(next)} />}>
           {!!items.length && <WorkbenchTable label="歌曲与版本" scrollLabel="聚合曲目表" minWidth={minWidth}
             className="sv-track-table sv-formal-song-table" stacked compact={compact}
@@ -716,7 +716,7 @@ function VersionPreview({ songId, onDetails, onManage }: { songId: string; onDet
   }
 
   const versions = detail?.children.filter(item => item.type === 'VARIANT') ?? []
-  return <div className="grid min-w-0 gap-2 rounded-lg bg-muted p-3">
+  return <div className="grid min-w-0 gap-2 rounded-[var(--sv-radius-md)] border border-[var(--border-subtle)] bg-[color-mix(in_oklab,var(--card)_72%,var(--muted))] p-3.5">
     <ErrorAlert message={error} />
     {!detail && (error ? <Button type="button" size="sm" variant="outline" className="justify-self-start" onClick={() => setAttempt(value => value + 1)}>重试</Button>
       : <p role="status" className="text-sm text-muted-foreground">正在读取版本…</p>)}

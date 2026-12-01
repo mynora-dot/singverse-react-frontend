@@ -4,40 +4,61 @@
   place-items: center;
   width: 100%;
   min-height: 100dvh;
-  padding: max(52px, env(safe-area-inset-top)) 16px max(28px, env(safe-area-inset-bottom));
+  padding: max(48px, env(safe-area-inset-top)) var(--space-4) max(32px, env(safe-area-inset-bottom));
   isolation: isolate;
-  background: #0a1020;
+  background-color: var(--background);
+  background-image: var(--bg-ambient);
 }
-.sv-login::before {
-  position: fixed;
-  z-index: -1;
-  inset: 0;
-  content: '';
-  background: linear-gradient(120deg, #060c19bf, #090f2480), url('./assets/night-room.webp') center / cover no-repeat;
+
+.sv-login-theme {
+  position: absolute;
+  inset-block-start: max(12px, env(safe-area-inset-top));
+  inset-inline-end: var(--space-4);
+  color: var(--muted-foreground);
 }
-.sv-login-theme { position: absolute; inset-block-start: max(6px, env(safe-area-inset-top)); inset-inline-end: 12px; color: white; }
-.sv-login-theme button:hover { background: #ffffff24; }
+
 .sv-login-card {
-  width: min(100%, 440px);
+  width: min(100%, 420px);
   min-width: 0;
   display: grid;
-  gap: 20px;
-  padding: clamp(18px, 4.5vw, 32px);
-  border: 1px solid var(--border);
-  border-radius: 21px;
-  background: var(--panel);
-  backdrop-filter: blur(24px) saturate(145%);
-  box-shadow: 0 28px 80px #050b19a6;
+  gap: var(--space-6);
+  padding: clamp(22px, 5vw, 32px);
+  border-radius: var(--sv-radius-xl);
+  box-shadow: var(--surface-highlight), var(--shadow-lg);
 }
-.sv-login-brand { display: flex; align-items: center; gap: 10px; }
+
+.sv-login-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
 .sv-login-brand img { flex: none; }
-.sv-login-brand strong { font-size: 22px; letter-spacing: -.035em; line-height: 1.15; }
+.sv-login-brand strong {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+  color: var(--foreground);
+}
 .sv-login-brand strong span { color: var(--primary); }
-.sv-login-brand p { font-size: 12px; color: var(--muted-foreground); }
-.sv-login-links { display: flex; flex-wrap: wrap; gap: 4px 18px; border-top: 1px solid var(--border); padding-block-start: 8px; }
-.sv-login-links a { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; color: var(--muted-foreground); font-size: 13px; font-weight: 650; }
+
+.sv-login-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  border-block-start: 1px solid var(--border-subtle);
+  padding-block-start: var(--space-3);
+}
+.sv-login-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 560;
+  transition: color var(--duration-fast) var(--ease-standard);
+}
 .sv-login-links a:hover { color: var(--primary); }
 .sv-login-links svg { width: 15px; height: 15px; }
-@media (prefers-reduced-transparency: reduce) {
-  .sv-login-card { background: var(--card); backdrop-filter: none; }
-}

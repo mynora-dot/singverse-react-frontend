@@ -51,11 +51,11 @@ export function TaskResults({ task, tags, enabled, loading, busy, hasResultPage,
   const pages = Math.max(1, Math.ceil(task.totalElements / 20))
   const actionsBusy = busy || loading
   return <>
-    <section className="grid min-w-0 gap-2 rounded-[0.625rem] border border-border bg-card px-3 py-2.5 sm:px-4">
+    <section className="grid min-w-0 gap-2.5 rounded-[var(--sv-radius-lg)] border border-[var(--border-subtle)] bg-[color-mix(in_oklab,var(--card)_86%,transparent)] px-4 py-3.5 shadow-[var(--surface-highlight),var(--shadow-sm)]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <StatusDot tone={task.status === 'COMPLETED' ? 'success' : task.status === 'PAUSED' ? 'warning' : 'neutral'}>{statusNames[task.status] ?? task.status}</StatusDot>
-          <h3 className="font-semibold">{reviewCount ? `${reviewCount} 首歌曲等你确认` : task.status === 'RUNNING' ? '正在整理歌曲，请稍候' : task.status === 'PAUSED' ? '分类已暂停，可以稍后继续' : '这次分类的结果已保留'}</h3>
+          <StatusDot tone={task.status === 'COMPLETED' ? 'success' : task.status === 'PAUSED' ? 'warning' : 'neutral'} pulse={task.status === 'RUNNING'}>{statusNames[task.status] ?? task.status}</StatusDot>
+          <h3 className="text-sm font-semibold">{reviewCount ? `${reviewCount} 首待确认` : task.status === 'RUNNING' ? '分类整理中' : task.status === 'PAUSED' ? '已暂停' : '已完成'}</h3>
         </div>
         <div className="flex flex-wrap gap-2">
           {task.status === 'RUNNING' && <Button variant="outline" size="sm" disabled={actionsBusy} onClick={() => onControl('pause')}>暂停</Button>}

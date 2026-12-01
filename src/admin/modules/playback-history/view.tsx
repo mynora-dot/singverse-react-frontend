@@ -23,10 +23,10 @@ const empty = 'p-5 text-center text-sm text-muted-foreground'
 const pageSize = 20
 
 function SongName({ song, showContext = false }: { song: SongIdentity; showContext?: boolean }) {
-  return <div className="flex min-w-0 items-center gap-2">
-    <SongCover songId={song.songId} title={song.title} className="size-9 rounded-md" />
+  return <div className="flex min-w-0 items-center gap-2.5">
+    <SongCover songId={song.songId} title={song.title} artist={song.artists.join(' / ')} className="size-10 rounded-lg" />
     <div className="min-w-0">
-      <strong className="block truncate text-sm" title={song.title}>{song.title || '未命名歌曲'}</strong>
+      <strong className="block truncate text-sm font-medium" title={song.title}>{song.title || '未命名歌曲'}</strong>
       <p className="truncate text-xs text-muted-foreground" title={song.artists.join(' / ')}>{song.artists.join(' / ') || '未知歌手'}</p>
       {showContext && <small className="block truncate text-xs text-muted-foreground">{versionLabel(song.versionLabel)}{song.sourceName && ' · ' + song.sourceName}</small>}
     </div>
@@ -34,7 +34,7 @@ function SongName({ song, showContext = false }: { song: SongIdentity; showConte
 }
 
 function PlaybackEntries({ items, singleSong = false, openHistory }: { items: PlaybackEntry[]; singleSong?: boolean; openHistory?: (song: SongIdentity, trigger: HTMLElement) => void }) {
-  return <div className="divide-y divide-border">
+  return <div className="sv-motion-stagger divide-y divide-border/50">
     {items.map(entry => {
       const outcome = <Badge variant={entry.status === 'ERROR' ? 'destructive' : entry.status === 'COMPLETED' ? 'success' : 'secondary'}>{statusNames[entry.status] || entry.status}</Badge>
       const terminal = entry.clientType === 'ADMIN' ? 'Web' : entry.clientType === 'MOBILE' ? '手机' : 'TV'
@@ -66,6 +66,23 @@ function PlaybackEntries({ items, singleSong = false, openHistory }: { items: Pl
 
 function HistoryEmpty({ icon: Icon, children }: { icon: typeof History; children: ReactNode }) {
   return <div className="sv-history-empty"><span><Icon aria-hidden="true" /></span><p>{children}</p></div>
+}
+
+function HistorySkeleton({ rows = 5, label }: { rows?: number; label: string }) {
+  return (
+    <div role="status" aria-label={label} className="divide-y divide-border/50">
+      {Array.from({ length: rows }, (_, index) => (
+        <div key={index} className="flex min-h-[60px] items-center gap-3 px-3.5 py-2" aria-hidden="true">
+          <div className="sv-skeleton sv-skeleton-cover size-10 rounded-lg" />
+          <div className="grid min-w-0 flex-1 gap-1.5">
+            <div className={`sv-skeleton sv-skeleton-line h-3 ${index % 2 === 0 ? 'w-2/5' : 'w-1/2'}`} />
+            <div className="sv-skeleton sv-skeleton-line h-2.5 w-1/4 opacity-70" />
+          </div>
+          <div className="sv-skeleton sv-skeleton-pill w-12" />
+        </div>
+      ))}
+    </div>
+  )
 }
 
 function Pagination({ page, total, onChange }: { page: number; total: number; onChange: (page: number) => void }) {
@@ -112,7 +129,7 @@ function SongHistory({ song, close, opener }: { song: SongIdentity; close: () =>
         </>}
         aria-describedby={undefined} onCloseAutoFocus={event => { if (opener.isConnected) { event.preventDefault(); opener.focus() } }}>
         <p className="flex justify-between gap-2 text-sm text-muted-foreground"><span>全部时间</span>{result && !loading && <span>共 {result.totalElements} 条</span>}</p>
-        {loading ? <p role="status" className={empty}>正在读取单曲历史…</p> : error ? <Failure error={error} retry={() => setPosition({ ...position })} />
+        {loading ? <HistorySkeleton rows={4} label="正在读取单曲历史" /> : error ? <Failure error={error} retry={() => setPosition({ ...position })} />
           : result?.items.length ? <PlaybackEntries items={result.items} singleSong /> : <p className={empty}>这首歌曲暂无播放记录。</p>}
       </SheetContent>
     </Sheet>
@@ -123,7 +140,7 @@ function PopularRanking({ songs, page, openHistory }: { songs: PopularSong[]; pa
   const byId = usePlaySongById()
   return <>
     {byId.error && <Alert variant="destructive"><AlertTitle>{byId.error}</AlertTitle></Alert>}
-    <ol className="divide-y divide-border" start={page * pageSize + 1} aria-label="按播放次数降序排列">
+    <ol className="sv-motion-stagger divide-y divide-border/50" start={page * pageSize + 1} aria-label="按播放次数降序排列">
       {songs.map((song, index) => {
         const rank = page * pageSize + index + 1
         return <li className="sv-history-ranking-row" key={song.songId}>
@@ -191,13 +208,12 @@ export function PlaybackHistoryView() {
 
   const ranks = ranking.data?.slice(rankPage * pageSize, (rankPage + 1) * pageSize)
   const recentCount = recent.data?.totalElements
+  const totalPlays = summary.data?.totalPlays ?? 0
+  const showRanking = !!ranking.error || ranks === undefined || ranks.length > 0
+  const showRecent = !!recent.error || recent.data === undefined || recent.data.items.length > 0
+  const bothEmpty = !showRanking && !showRecent
+  const singlePane = showRanking !== showRecent
   return <AdminPage aria-label="客厅点唱统计">
-    <div className="sv-metric-strip" aria-label="当前时间窗口的播放统计">
-      <div><span>累计播放</span><strong>{summary.data ? number(summary.data.totalPlays) : '—'} <small>{summary.data ? number(summary.data.effectivePlays) + ' 次有效' : ''}</small></strong></div>
-      <div title="自然播完记录占全部播放记录的比例"><span>完播率</span><strong>{stats?.total ? (100 * stats.completed / stats.total).toLocaleString('zh-CN', { maximumFractionDigits: 1 }) + '%' : '—'}</strong></div>
-      <div title="至少有一次有效播放的曲目"><span>覆盖曲目</span><strong>{summary.data ? number(summary.data.playedSongs) : '—'}</strong></div>
-      <div title="按客户端类型和已记录的设备名称去重"><span>活跃终端</span><strong>{stats ? number(stats.namedDevices) : '—'}</strong></div>
-    </div>
     {summary.error && <Failure error={summary.error} retry={summary.retry} />}
     {sessionStats.error && <Failure error={sessionStats.error} retry={sessionStats.retry} />}
     <div className="sv-history-tools">
@@ -210,20 +226,40 @@ export function PlaybackHistoryView() {
           ranking.retry(); recent.retry(); summary.retry(); sessionStats.retry()
         }}><RefreshCw aria-hidden="true" />刷新</Button>} />
     </div>
-    <div className="sv-history-layout">
-      <PlaybackPanel title="家庭热唱 TOP 榜" caption="播放次数 ↓">
-        {ranking.error ? <Failure error={ranking.error} retry={ranking.retry} /> : !ranks
-          ? <p className={empty} role="status">正在读取热唱排行…</p> : ranks.length
-            ? <PopularRanking songs={ranks} page={rankPage} openHistory={openHistory} /> : <HistoryEmpty icon={Music2}>暂无符合条件的热唱记录</HistoryEmpty>}
-        {!!ranking.data?.length && ranking.data.length > pageSize && <footer><Pagination page={rankPage} total={ranking.data.length} onChange={setRankPage} /></footer>}
-      </PlaybackPanel>
-      <PlaybackPanel title="最近播放流水" caption={recentCount === undefined ? undefined : number(recentCount) + ' 条'}>
-        {recent.error ? <Failure error={recent.error} retry={recent.retry} /> : !recent.data
-          ? <p className={empty} role="status">正在读取播放记录…</p> : recent.data.items.length
-            ? <PlaybackEntries items={recent.data.items} openHistory={openHistory} /> : <HistoryEmpty icon={History}>暂无符合条件的播放记录</HistoryEmpty>}
-        {recentCount !== undefined && recentCount > pageSize && <footer><Pagination page={entryPage} total={recentCount} onChange={setEntryPage} /></footer>}
-      </PlaybackPanel>
-    </div>
+    {totalPlays > 0 && (
+      <div className="sv-history-micro-stats" aria-label="当前时间窗口的播放统计">
+        <span>播放 <strong>{number(totalPlays)}</strong></span>
+        <span>有效 <strong>{number(summary.data!.effectivePlays)}</strong></span>
+        {stats?.total ? <span title="自然播完记录占全部播放记录的比例">完播率 <strong>{(100 * stats.completed / stats.total).toLocaleString('zh-CN', { maximumFractionDigits: 1 })}%</strong></span> : null}
+        <span>曲目 <strong>{number(summary.data!.playedSongs)}</strong></span>
+        {stats ? <span title="按客户端类型和已记录的设备名称去重">终端 <strong>{number(stats.namedDevices)}</strong></span> : null}
+      </div>
+    )}
+    {bothEmpty ? (
+      <div className="sv-history-empty-stage" role="status">
+        <span><Music2 aria-hidden="true" /></span>
+        <p>{q ? '无匹配点唱记录' : '暂无点唱记录'}</p>
+      </div>
+    ) : (
+      <div className="sv-history-layout" data-single={singlePane || undefined}>
+        {showRanking && (
+          <PlaybackPanel title="家庭热唱 TOP 榜" caption="播放次数 ↓">
+            {ranking.error ? <Failure error={ranking.error} retry={ranking.retry} /> : !ranks
+              ? <HistorySkeleton rows={5} label="正在读取热唱排行" /> : ranks.length
+                ? <PopularRanking songs={ranks} page={rankPage} openHistory={openHistory} /> : <HistoryEmpty icon={Music2}>暂无热唱记录</HistoryEmpty>}
+            {!!ranking.data?.length && ranking.data.length > pageSize && <footer><Pagination page={rankPage} total={ranking.data.length} onChange={setRankPage} /></footer>}
+          </PlaybackPanel>
+        )}
+        {showRecent && (
+          <PlaybackPanel title="最近播放流水" caption={recentCount === undefined ? undefined : number(recentCount) + ' 条'}>
+            {recent.error ? <Failure error={recent.error} retry={recent.retry} /> : !recent.data
+              ? <HistorySkeleton rows={5} label="正在读取播放记录" /> : recent.data.items.length
+                ? <PlaybackEntries items={recent.data.items} openHistory={openHistory} /> : <HistoryEmpty icon={History}>暂无播放记录</HistoryEmpty>}
+            {recentCount !== undefined && recentCount > pageSize && <footer><Pagination page={entryPage} total={recentCount} onChange={setEntryPage} /></footer>}
+          </PlaybackPanel>
+        )}
+      </div>
+    )}
     {selection && <SongHistory key={selection.song.songId} song={selection.song} opener={selection.opener} close={() => setSelection(undefined)} />}
   </AdminPage>
 }
