@@ -61,19 +61,27 @@ export function useDownloadCatalog(status: Status | undefined) {
     setPreviewing(false)
   }, [key, previewAbort, statesAbort])
 
+  function resetSearch(keyword = '') {
+    searchAbort.current?.abort()
+    searchAbort.current = null
+    requestedQuery.current = keyword
+    nextPages.current.clear()
+    setSearching(false)
+    setSearchedQuery(keyword)
+    setResultFilter('')
+    setVersion('all')
+    setSearchTracks([])
+    setSearchSelected([])
+    setSearchResult(undefined)
+  }
+
   async function search(query: string, mode: SearchMode = 'new', selectedPlatform = platform) {
     const previous = mode === 'new' ? undefined : searchResult
     const keyword = mode === 'new' ? query.trim() : requestedQuery.current
-    if (searchAbort.current || !keyword) return
+    if (!keyword || (mode !== 'new' && searchAbort.current)) return
     if (mode === 'new') {
-      requestedQuery.current = keyword
-      setSearchedQuery(keyword)
+      resetSearch(keyword)
       nextPages.current = new Map((selectedPlatform === 'all' ? searchPlatforms : [selectedPlatform]).map(code => [code, 1]))
-      setResultFilter('')
-      setVersion('all')
-      setSearchTracks([])
-      setSearchSelected([])
-      setSearchResult(undefined)
     }
     const failures = new Map(previous?.errors.map(error => [error.platform, error]))
     const retrying = mode === 'retry'
@@ -199,7 +207,7 @@ export function useDownloadCatalog(status: Status | undefined) {
   }
 
   return {
-    key, ready, platform, setPlatform, supported, search, searchTracks, searchResult, searching, progress, searchedQuery,
+    ready, platform, setPlatform, supported, search, resetSearch, searchTracks, searchResult, searching, progress, searchedQuery,
     searchSelected, setSearchSelected, resultFilter, setResultFilter, version, setVersion, sort, setSort,
     readLink, preview, previewTracks, previewing, previewError, previewSelected, setPreviewSelected, refreshTrackStates, markDownloading,
   }

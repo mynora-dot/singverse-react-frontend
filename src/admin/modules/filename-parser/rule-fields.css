@@ -1,0 +1,35 @@
+.sv-filename-blocks { display: inline-flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 4px; }
+.sv-filename-separator { max-width: 100%; color: var(--muted-foreground); font-size: 11px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.sv-filename-token {
+  --token-color: var(--muted-foreground);
+  display: inline-flex;
+  min-height: 22px;
+  max-width: 100%;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border: 1px solid color-mix(in oklab, var(--token-color) 21%, var(--card));
+  border-radius: 6px;
+  background: color-mix(in oklab, var(--token-color) 9%, var(--card));
+  color: var(--token-color);
+  font-size: 11px;
+  font-weight: 620;
+  overflow-wrap: anywhere;
+}
+.sv-filename-token[data-field="artist"] { --token-color: var(--primary); }
+.sv-filename-token[data-field="title"] { --token-color: #175D9A; }
+.sv-filename-token[data-field="language"] { --token-color: #0C6872; }
+.sv-filename-token[data-field="version"] { --token-color: var(--warning); }
+.sv-filename-token[data-field="quality"] { --token-color: var(--success); }
+.sv-filename-token[data-field="code"] { --token-color: #80389D; }
+[data-theme="dark"] .sv-filename-token[data-field="title"] { --token-color: #92C7FF; }
+[data-theme="dark"] .sv-filename-token[data-field="language"] { --token-color: #83D9D9; }
+[data-theme="dark"] .sv-filename-token[data-field="code"] { --token-color: #D3A7E8; }
+.sv-filename-token svg { width: 12px; height: 12px; flex: none; }
+button.sv-filename-token { min-height: 32px; padding-inline: 8px; }
+button.sv-filename-token:enabled:hover { background: color-mix(in oklab, var(--token-color) 16%, var(--card)); }
+button.sv-filename-token:disabled { opacity: .5; }
+.sv-filename-builder-preview { display: flex; min-height: 48px; align-items: center; padding: 7px 9px; border: 1px solid var(--border); border-radius: 9px; background: var(--control-bg); }
+@media (pointer: coarse) {
+  button.sv-filename-token { min-height: 44px; }
+}

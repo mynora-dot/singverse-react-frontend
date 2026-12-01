@@ -21,7 +21,7 @@ const supersededItems = (job?: ShareImportJob) => job
 const display = (value: unknown) => Array.isArray(value) ? value.join('、') : typeof value === 'string' ? value : '—'
 const field = 'm-1 min-h-10 min-w-0 rounded-md border border-border bg-background px-2 text-sm'
 
-export function ShareImportPanel({ source, jobId, summary, activity, loadJobs, onUpdated, onActive, onSongs, onMaintenance, heading, notices, toolbar }: {
+export function ShareImportPanel({ source, jobId, summary, activity, loadJobs, onUpdated, onActive, onSongs, onMaintenance, heading, toolbar }: {
   source: MediaSource
   jobId?: string
   summary?: EmbeddedSummary
@@ -32,7 +32,6 @@ export function ShareImportPanel({ source, jobId, summary, activity, loadJobs, o
   onSongs: () => void
   onMaintenance: (target: HTMLButtonElement) => void
   heading: ReactNode
-  notices?: ReactNode
   toolbar: (props: { choose: (target: HTMLButtonElement) => void; selected: boolean; disabled: boolean }) => ReactNode
 }) {
   const uploads = useSyncExternalStore(subscribePackageUploads, getPackageUploads, getPackageUploads)
@@ -262,7 +261,7 @@ export function ShareImportPanel({ source, jobId, summary, activity, loadJobs, o
   const hasDifferences = !!(job?.preservedCount || job?.missingCount || job?.mismatchCount || job?.unreachableCount || superseded)
   const legacy = pendingLegacy(job)
   const derivedIssues = [
-    [quality?.informationMissing, '首歌曲资料待补齐'], [missing, '个文件未找到'], [mismatch, '个文件大小不符'],
+    [missing, '个文件未找到'], [mismatch, '个文件大小不符'],
     [unreachable, '个文件无法访问'], [Math.max(0, (quality?.mediaIssues ?? 0) - missing - mismatch - unreachable), '个媒体文件待处理'],
     [quality?.pendingVerification, '个路径待核验'], [summary?.files?.failed, '项衍生文件待重试'],
   ].filter(([count]) => count).map(([count, label]) => `${count} ${label}`).join(' · ')
@@ -273,7 +272,7 @@ export function ShareImportPanel({ source, jobId, summary, activity, loadJobs, o
   const inspectReceipt = !!job?.id && (jobId || stage || legacy || superseded || (recorded && (!quality || quality.mediaIssues === recorded)))
   const inspectMaintenance = !inspectReceipt && !!(summary?.files?.failed || activity)
 
-  return <div className="flex min-w-0 flex-1 flex-col gap-2">
+  return <div className="flex min-w-0 flex-1 flex-col gap-2.5">
     {heading}
     <input ref={picker} type="file" accept=".zip,application/zip" aria-label="选择资料包" hidden disabled={uploading || working} onChange={event => {
       const input = event.currentTarget
@@ -314,7 +313,6 @@ export function ShareImportPanel({ source, jobId, summary, activity, loadJobs, o
         <Button size="sm" variant="ghost" onClick={() => removeUpload(source.id)}>清除上传记录</Button>
       </AlertDescription></Alert>}
     </div>}
-    {!status && <p className="sv-source-activity">{source.lastScanAt ? <>最近同步 <time dateTime={source.lastScanAt}>{new Date(source.lastScanAt).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' })}</time></> : '等待首次同步'}</p>}
     {error && <Alert variant="destructive"><AlertTitle>{error}</AlertTitle></Alert>}
     {readError && <Alert variant="destructive"><AlertTitle>{readError}</AlertTitle><AlertDescription>
       <Button size="sm" variant="outline" disabled={busy || uploadBlocksRead} onClick={() => refresh(value => value + 1)}>重试读取导入任务</Button>
@@ -364,7 +362,6 @@ export function ShareImportPanel({ source, jobId, summary, activity, loadJobs, o
       </>}
       {working && <Button variant="outline" disabled={busy} onClick={() => action('cancel')}>取消任务</Button>}
     </div>}
-    {notices}
     {toolbar({ choose: target => { opener.current = target; picker.current?.click() }, selected: !!file, disabled: uploading || working })}
   </div>
 }

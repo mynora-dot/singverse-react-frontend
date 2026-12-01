@@ -10,6 +10,7 @@ import { Link } from 'react-router'
 import { listSongs, songArtists, songTitle, type MediaSong, type SongPage } from '../../songs-api'
 import { NumberedPages } from '@/components/admin/numbered-pages'
 import { missingFeedback, type FeedbackCreate, type FeedbackPage, type FeedbackStatus, type MissingFeedback } from './api'
+import { AcquireHeaderActions } from '../lx-downloads/workspace-context'
 import { TextArea, TextInput, WorkbenchForm } from '@/components/workbench/fields'
 import './missing-feedback.css'
 
@@ -17,7 +18,7 @@ const statusNames: Record<FeedbackStatus, string> = { PENDING: '待处理', PROC
 const field = 'sv-field w-full'
 const empty = 'p-8 text-center text-sm text-muted-foreground'
 const readError = (error: unknown) => error instanceof Error ? error.message : '请求失败，请重试'
-const date = (value: string) => new Date(value).toLocaleString('zh-CN', { hour12: false })
+const date = (value: string) => new Date(value).toLocaleString('zh-CN', { dateStyle: 'short', timeStyle: 'short' })
 const sourceName = (item: MissingFeedback) => item.source === 'PARTY' ? '亲友点歌' : '后台登记'
 const pageSize = 20
 type Handling = Pick<MissingFeedback, 'status' | 'handlingNote' | 'resolvedSongId' | 'resolvedSongTitle' | 'resolvedSongArtists' | 'resolvedSongAvailable'>
@@ -253,30 +254,30 @@ export function MissingFeedbackView() {
 
   return (
     <AdminPage className="gap-3 sm:gap-3">
+      <AcquireHeaderActions>
+        <div className="sv-acquire-actions"><Button type="button" disabled={busy || opening}
+          onClick={event => openCreate(event.currentTarget)}><Plus aria-hidden="true" />登记缺歌</Button></div>
+      </AcquireHeaderActions>
       <section className="sv-feedback grid min-w-0 gap-3" aria-label="缺歌清单">
         <div className="sv-inline-tools">
           <div className="sv-library-quick-filters" role="group" aria-label="缺歌处理状态">
             {[['ALL', '全部'], ...Object.entries(statusNames)].map(([value, label]) => <button key={value} type="button"
               aria-pressed={filter.status === value} onClick={() => setFilter({ ...filter, status: value, page: 0 })}>{label}</button>)}
           </div>
-          <SearchToolbar inline className="sv-feedback-search" label="搜索缺歌反馈" placeholder="歌名、歌手或版本" clearLabel="清除缺歌搜索" maxLength={200}
+          <SearchToolbar inline className="sv-feedback-search" label="搜索缺歌反馈" placeholder="歌名 / 歌手 / 版本" clearLabel="清除缺歌搜索" maxLength={200}
             clearVisible={!!(keyword || filter.q)} value={keyword} onChange={setKeyword} submitDisabled={loading}
             onSubmit={event => { event.preventDefault(); setFilter({ ...filter, q: keyword.trim(), page: 0 }) }}
-            onClear={() => { setKeyword(''); setFilter({ ...filter, q: '', page: 0 }) }}
-            filters={<Button type="button" disabled={busy || opening} onClick={event => openCreate(event.currentTarget)}><Plus aria-hidden="true" />登记缺歌</Button>} />
+            onClear={() => { setKeyword(''); setFilter({ ...filter, q: '', page: 0 }) }} />
         </div>
         {notice && <p role="status">{notice}</p>}
         {error && <RequestError error={error.message} retry={reloadList} />}
-        {opening && !detail && <p role="status" className="text-sm text-muted-foreground">正在读取反馈详情…</p>}
-        {!loading && !error && result && <p role="status" className="text-sm text-muted-foreground">共 {result.totalElements} 条</p>}
-        <DataPanel aria-busy={loading} loading={loading && !result?.items.length} loadingLabel="正在读取缺歌反馈…"
-          empty={!loading && !error && result?.items.length === 0 && <>
-            <h3 className="font-semibold">{filter.q || filter.status !== 'ALL' ? '没有找到符合条件的反馈' : '还没有缺歌反馈'}</h3>
-            {!filter.q && filter.status === 'ALL' && <Button type="button" variant="outline" onClick={event => openCreate(event.currentTarget)}>登记第一首缺歌</Button>}
-          </>}
+        {opening && !detail && <p role="status" className="text-sm text-muted-foreground">读取中…</p>}
+        {!loading && !error && result && <p role="status" className="sr-only">共 {result.totalElements} 条</p>}
+        <DataPanel className="sv-feedback-list" aria-busy={loading} loading={loading && !result?.items.length} loadingLabel="读取心愿…"
+          empty={!loading && !error && result?.items.length === 0 && (filter.q || filter.status !== 'ALL' ? '暂无匹配心愿' : '暂无缺歌心愿')}
           pagination={pageTotal !== undefined && pageTotal > pageSize && <Pagination page={filter.page} total={pageTotal} loading={loading || !result} onPage={page => setFilter({ ...filter, page })} />}>
           {!!result?.items.length && <div className="sv-feedback-row sv-feedback-head border-b border-border bg-muted/60 text-xs font-medium text-muted-foreground" aria-hidden="true">
-            <span>歌曲与心愿</span><span>来源与提交时间</span><span>处理状态</span><span className="text-right">操作</span>
+            <span>缺歌心愿</span><span>来源 / 时间</span><span>状态</span><span className="text-right">操作</span>
           </div>}
         {!!result?.items.length && (
           <div className="divide-y divide-border">{result.items.map(item => (
@@ -288,10 +289,10 @@ export function MissingFeedbackView() {
               </div>
               <div className="sv-feedback-status grid min-w-0 justify-items-start gap-1"><Badge variant={item.status === 'RESOLVED' ? 'success' : item.status === 'PENDING' ? 'warning' : 'secondary'}>{statusNames[item.status]}</Badge>{item.status === 'RESOLVED' ? <p className="text-sm wrap-anywhere">{item.resolvedSongId && item.resolvedSongAvailable
                 ? <Link className="text-primary hover:underline" to={'/library/songs?' + new URLSearchParams({ lens: 'songs', detailSongId: item.resolvedSongId })}>{item.resolvedSongTitle}</Link>
-                : item.resolvedSongTitle}{!item.resolvedSongAvailable && <small className="block text-muted-foreground">关联歌曲已下架，历史记录仍保留</small>}</p> : item.handlingNote && <p className="line-clamp-1 text-sm wrap-anywhere" title={item.handlingNote}>{item.handlingNote}</p>}</div>
+                : item.resolvedSongTitle}{!item.resolvedSongAvailable && <small className="block text-muted-foreground">已下架</small>}</p> : item.handlingNote && <p className="line-clamp-1 text-sm wrap-anywhere" title={item.handlingNote}>{item.handlingNote}</p>}</div>
               <div className="sv-feedback-actions">
                 {(item.status === 'PENDING' || item.status === 'PROCESSING') && <Button asChild size="sm" variant="outline">
-                  <Link to={'/library/downloads?' + new URLSearchParams({ tab: 'search', q: [item.title, item.artist].filter(Boolean).join(' ').slice(0, 100) })}><Search aria-hidden="true" />去搜歌下载</Link>
+                  <Link to={'/library/downloads?' + new URLSearchParams({ tab: 'search', q: [item.title, item.artist].filter(Boolean).join(' ').slice(0, 100) })}><Search aria-hidden="true" />搜歌</Link>
                 </Button>}
                 <Button type="button" variant="secondary" size="sm" disabled={opening || busy || loading} onClick={event => void openDetail(item.id, event.currentTarget)}>处理</Button>
               </div>

@@ -1,4 +1,4 @@
-import { Headphones, SlidersHorizontal, WandSparkles } from 'lucide-react'
+import { Headphones, Merge, SlidersHorizontal, WandSparkles } from 'lucide-react'
 import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { AdminPage, DataPanel, SearchToolbar } from '@/components/admin'
@@ -9,6 +9,7 @@ import { artists } from './api'
 import { ArtistProfile, BackgroundSettings, CandidatesDialog } from './artist-detail'
 import { ArtworkDialog, ArtworkProgress } from './artwork'
 import { ArtistImageEditor } from './image-editor'
+import { MergeArtistsDialog } from './merge-dialog'
 import { categories, Confirm, ErrorAlert, field, imageStates, imageUrl, Modal, Pages, problem, type Confirmation } from './shared'
 import { artistTypes, type Artist, type ArtistFilter, type ArtistSort, type ArtworkBatch, type ImageKind } from './types'
 import { TextInput } from '@/components/workbench/fields'
@@ -39,7 +40,7 @@ export function ArtistsView() {
   const [loading, setLoading] = useState(true)
   const [listError, setListError] = useState('')
   const [detailError, setDetailError] = useState('')
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState<{ message: string; artistId?: string } | null>(null)
   const [selected, setSelected] = useState(new Map<string, Artist>())
   const [failedImages, setFailedImages] = useState(new Set<string>())
   const [profile, setProfile] = useState<Artist | null>(null)
@@ -52,6 +53,8 @@ export function ArtistsView() {
   const [imageKind, setImageKind] = useState<ImageKind | null>(null)
   const [candidateKind, setCandidateKind] = useState<ImageKind | null>(null)
   const [artwork, setArtwork] = useState<{ ids: string[]; name: string } | null>(null)
+  const [mergeTargets, setMergeTargets] = useState<Artist[] | null>(null)
+  const [mergeError, setMergeError] = useState<{ message: string; stale: boolean } | null>(null)
   const [categoryTargets, setCategoryTargets] = useState<{ id: string; revision: number }[] | null>(null)
   const [bulkType, setBulkType] = useState('')
   const [categoryError, setCategoryError] = useState('')
@@ -62,6 +65,7 @@ export function ArtistsView() {
   const [songAttempt, setSongAttempt] = useState(0)
   const [batchAttempt, setBatchAttempt] = useState(0)
   const countInput = useRef<HTMLInputElement>(null)
+  const mergeResultButton = useRef<HTMLButtonElement>(null)
   const active = useRef(false)
   const writing = useRef(false)
   const listRead = useRef<AbortController | null>(null)
@@ -73,6 +77,7 @@ export function ArtistsView() {
   const overrideRead = useRef<AbortController | null>(null)
   const activeId = useRef('')
   const profileId = profile?.id
+  const mergedArtistId = notice?.artistId
   const allPageSelected = profiles.length > 0 && profiles.every(artist => selected.has(artist.id))
   const hasFilters = !!(applied.q || applied.type || applied.artwork || applied.countLessThan)
   const commitCount = useEffectEvent((amount: number) => {
@@ -143,7 +148,7 @@ export function ArtistsView() {
       .finally(() => { if (!request.signal.aborted) setSongsLoading(false) })
     return () => request.abort()
   }, [profileId, songAttempt, songPage])
-  const polling = !loading && !busy && !editing && !imageKind && !artwork && profiles.some(artist =>
+  const polling = !loading && !busy && !editing && !imageKind && !artwork && !mergeTargets && profiles.some(artist =>
     ['PENDING', 'RETRY', 'PROCESSING'].includes(artist.fetchState || '') || artist.portraitFetchState === 'PROCESSING')
   useEffect(() => {
     if (!polling) return
@@ -173,7 +178,7 @@ export function ArtistsView() {
       else if (next.has(artist.id) || next.size < maxSelection) next.set(artist.id, artist)
       else limited = true
     }
-    if (limited) setNotice('每批最多选择 1000 位歌手')
+    if (limited) setNotice({ message: '每批最多选择 1000 位歌手' })
     setSelected(next)
   }
   function refreshList() {
@@ -266,6 +271,7 @@ export function ArtistsView() {
     try {
       const artist = await artists.get(id, request.signal)
       if (request.signal.aborted || activeId.current !== id) return
+      if (artist.id !== id) { openArtist(artist); return }
       if (afterSongChange && !artist.count) { closeArtist(); return }
       if (writeVersion === artistWriteVersion.current) acceptArtist(artist)
       if (afterSongChange) {
@@ -335,7 +341,7 @@ export function ArtistsView() {
     void perform(async () => {
       await artists.retry(id)
       if (!active.current) return
-      setNotice('已恢复自动补图，已有图片会保留')
+      setNotice({ message: '已恢复自动补图，已有图片会保留' })
       refreshList()
       setBatchAttempt(value => value + 1)
       await refreshProfile(id, false)
@@ -362,6 +368,32 @@ export function ArtistsView() {
     setBulkType('')
     setCategoryError('')
   }
+  function openMerge() {
+    const onPage = new Map(profiles.map(artist => [artist.id, artist]))
+    setMergeTargets([...selected.values()].map(artist => onPage.get(artist.id) ?? artist))
+    setMergeError(null)
+  }
+  function saveMerge(target: Artist) {
+    if (!mergeTargets) return
+    const sources = mergeTargets.filter(artist => artist.id !== target.id).map(({ id, revision }) => ({ id, revision }))
+    setMergeError(null)
+    void perform(async () => {
+      const retained = await artists.merge({ id: target.id, revision: target.revision }, sources)
+      if (!active.current) return
+      const removed = new Set(sources.map(artist => artist.id))
+      setProfiles(items => items.filter(artist => !removed.has(artist.id)).map(artist => artist.id === retained.id ? retained : artist))
+      setMergeTargets(null)
+      setSelected(new Map())
+      setNotice({ message: `已将 ${sources.length} 位歌手合并到「${retained.name}」，共 ${retained.count} 首歌曲。`, artistId: retained.id })
+      refreshList()
+      setBatchAttempt(value => value + 1)
+    }, reason => {
+      const stale = reason instanceof ApiError && (reason.status === 409 || reason.status === 404)
+      const message = stale ? '所选歌手已变化。请关闭弹窗后重新勾选。' : problem(reason, '合并结果未确认，请重试。')
+      setMergeError({ stale, message })
+      if (stale) refreshList()
+    })
+  }
   function saveCategories() {
     if (!categoryTargets?.length || !bulkType) return
     setCategoryError('')
@@ -370,7 +402,7 @@ export function ArtistsView() {
       if (!active.current) return
       setCategoryTargets(null)
       setSelected(new Map())
-      setNotice('已更新所选歌手类型')
+      setNotice({ message: '已更新所选歌手类型' })
       refreshList()
     }, reason => setCategoryError(reason instanceof ApiError && reason.status === 409
       ? `${reason.message}。本次未更新，请取消后刷新并重新选择。`
@@ -396,7 +428,10 @@ export function ArtistsView() {
         </div>
       </div>
       <ErrorAlert error={listError}><Button variant="outline" size="sm" onClick={refreshList}>重新读取</Button></ErrorAlert>
-      {notice && <p className="text-sm text-primary" role="status">{notice}</p>}
+      {notice && <div className="flex flex-wrap items-center gap-2">
+        <p className="text-sm text-primary" role="status">{notice.message}</p>
+        {mergedArtistId && <Button variant="outline" size="sm" ref={mergeResultButton} onClick={() => void openById(mergedArtistId)}>查看歌手</Button>}
+      </div>}
       <div className="sv-artist-results">
         <div className="sv-inline-tools">
           <SearchToolbar inline className="sv-artist-search" label="搜索歌手库" placeholder="歌手、别名或拼音" clearLabel="清除搜索" maxLength={200}
@@ -474,6 +509,7 @@ export function ArtistsView() {
         <Pages page={page} size={pageSize} total={total} busy={loading} onPage={setPage} />
         {selected.size > 0 && <div className="sv-artist-batch sv-admin-batch-dock sv-panel" role="region" aria-label="歌手批量操作">
           <span className="mr-auto">已选 <strong>{selected.size}</strong> 位 · 跨页保留</span>
+          <Button variant="outline" size="sm" disabled={selected.size < 2 || busy} onClick={openMerge}><Merge aria-hidden="true" />合并歌手</Button>
           <Button variant="outline" size="sm" onClick={() => openArtwork()}>批量获取封面</Button>
           <Button variant="outline" size="sm" onClick={openCategories}>标注歌手类型</Button>
           <Button variant="ghost" className="text-primary" size="sm" onClick={() => setSelected(new Map())}>取消选择</Button>
@@ -486,6 +522,8 @@ export function ArtistsView() {
         onEdit={setEditing} onReset={resetSong} onPage={changeSongPage} onRetrySongs={() => setSongAttempt(value => value + 1)} />}
       <ArtworkDialog open={!!artwork} selectedIds={artwork?.ids ?? []} single={artwork?.name ?? ''} filter={applied} total={total}
         onClose={() => setArtwork(null)} onCreated={batchCreated} />
+      {mergeTargets && <MergeArtistsDialog selected={mergeTargets} busy={busy} error={mergeError} resultButton={mergeResultButton} usableImage={usableImage}
+        onImageError={failImage} onClose={() => setMergeTargets(null)} onMerge={saveMerge} />}
       {categoryTargets && <Modal title="标注歌手类型" description="为选中的歌手标注相同类型。" onClose={() => setCategoryTargets(null)} busy={busy} footer={<>
           <Button variant="outline" disabled={busy} onClick={() => setCategoryTargets(null)}>取消</Button>
           <Button disabled={busy || !bulkType} onClick={saveCategories}>确认标注</Button>

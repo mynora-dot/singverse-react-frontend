@@ -180,7 +180,7 @@ html:is([data-entry="admin"], [data-entry="downloads"]) :where(time, progress, i
 
   html:is([data-entry="admin"], [data-entry="downloads"]) input[type="radio"] { border-radius: 50%; }
   html:is([data-entry="admin"], [data-entry="downloads"]) input:is([type="checkbox"], [type="radio"]):hover:not(:disabled) { border-color: var(--primary); }
-  html:is([data-entry="admin"], [data-entry="downloads"]) input:is([type="checkbox"], [type="radio"]):is(:checked, :indeterminate) {
+  html:is([data-entry="admin"], [data-entry="downloads"]) input:is([type="checkbox"], [type="radio"]):is(:checked, :where([type="checkbox"]):indeterminate) {
     background-color: var(--primary);
     border-color: var(--primary);
   }
@@ -196,7 +196,7 @@ html:is([data-entry="admin"], [data-entry="downloads"]) :where(time, progress, i
     transition: transform 140ms, opacity 140ms;
   }
 
-  html:is([data-entry="admin"], [data-entry="downloads"]) input:is([type="checkbox"], [type="radio"]):is(:checked, :indeterminate)::before { opacity: 1; }
+  html:is([data-entry="admin"], [data-entry="downloads"]) input:is([type="checkbox"], [type="radio"]):is(:checked, :where([type="checkbox"]):indeterminate)::before { opacity: 1; }
   html:is([data-entry="admin"], [data-entry="downloads"]) input[type="checkbox"]:checked::before { transform: translateY(-1px) rotate(-45deg); }
   html:is([data-entry="admin"], [data-entry="downloads"]) input[type="checkbox"]:indeterminate::before {
     block-size: 2px;

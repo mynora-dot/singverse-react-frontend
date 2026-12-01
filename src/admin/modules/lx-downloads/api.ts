@@ -30,7 +30,7 @@ export const lx = {
   retry: (id: string) => authRequest<Created>(base + `/batches/${encodeURIComponent(id)}/retry`, 'POST', undefined, 30000),
 }
 export const active = (status: string) => ['QUEUED', 'RUNNING', 'CANCELLING'].includes(status)
-export const stateNames: Record<string, string> = { QUEUED: '排队中', RESOLVING: '获取歌曲地址', DOWNLOADING: '正在下载', PUBLISHING: '正在加入曲库', RUNNING: '下载中', CANCELLING: '正在取消', SUCCESS: '已加入曲库', SKIPPED: '已在曲库', COMPLETED: '全部完成', PARTIAL: '部分完成', FAILED: '失败', CANCELLED: '已取消', INTERRUPTED: '已中断' }
+export const stateNames: Record<string, string> = { QUEUED: '排队中', RESOLVING: '解析中', DOWNLOADING: '下载中', PUBLISHING: '入库中', RUNNING: '下载中', CANCELLING: '取消中', SUCCESS: '已入库', SKIPPED: '已入库', COMPLETED: '全部完成', PARTIAL: '部分完成', FAILED: '失败', CANCELLED: '已取消', INTERRUPTED: '已中断' }
 export const message = (e: unknown) => e instanceof Error ? e.message : '操作失败，请重试'
 export const duration = (ms: number | null) => ms == null ? '时长未知' : `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`
 export const bytes = (size: number) => size >= 1024 ** 2 ? `${(size / 1024 ** 2).toFixed(1)} MiB` : `${Math.ceil(size / 1024)} KiB`

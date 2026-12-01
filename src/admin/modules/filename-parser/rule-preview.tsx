@@ -1,13 +1,47 @@
-import { CircleCheck, Info } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { ArrowLeftRight, CircleCheck, Info } from 'lucide-react'
+import { Children, type ReactNode } from 'react'
 import { songLanguageNames, songVersionNames } from '@/admin/songs-api'
+import { Button } from '@/components/ui/button'
 import type { RulePreview } from './types'
 
 const statuses = { DISABLED: '已停用', NO_MATCH: '未匹配', PARTIAL: '部分捕获', AMBIGUOUS: '存在歧义', MATCHED: '完整匹配' }
 const versionLabels: Record<string, string> = { ...songVersionNames, INSTRUMENTAL: '纯音乐', DUET: '对唱', KARAOKE: '卡拉 OK' }
 
-export function PreviewSummary({ value, emptyFormats, children }: { value?: RulePreview; emptyFormats?: string; children?: ReactNode }) {
+export function PreviewSummary({ value, emptyFormats, children, exchange }: {
+  value?: RulePreview; emptyFormats?: string; children?: ReactNode; exchange?: { swapped: boolean; disabled: boolean; toggle: () => void };
+}) {
   const result = value?.result
+  const actions = Children.toArray(children)
+  if (exchange) {
+    const artist = result?.artists.join('、') || '—'
+    const title = result?.title || '—'
+    const shownArtist = exchange.swapped ? title : artist
+    const shownTitle = exchange.swapped ? artist : title
+    const tags = result ? [
+      { field: 'language', label: '语种', value: result.language !== 'UNKNOWN' && songLanguageNames[result.language] },
+      { field: 'version', label: '版本', value: result.versionType !== 'UNKNOWN' && versionLabels[result.versionType] },
+      ...result.qualityTags.map(value => ({ field: 'quality', label: '清晰度', value })),
+      { field: 'code', label: '编号', value: result.songCode },
+      { field: 'extension', label: '后缀', value: result.extension && '.' + result.extension.replace(/^\./, '') },
+    ].filter(tag => tag.value) : []
+    return <div className="sv-profile-readout">
+      <div className="sv-profile-identities">
+        <dl role="status" className="sv-profile-identity-grid">
+          <div data-field="artist"><dt>歌手</dt><dd data-testid="parsed-artists" title={shownArtist}>{shownArtist}</dd></div>
+          <div data-field="title"><dt>歌名</dt><dd data-testid="parsed-title" title={shownTitle}>{shownTitle}</dd></div>
+        </dl>
+        <Button type="button" variant="outline" size="icon" className="sv-profile-swap" aria-label="交换字段" title="交换字段"
+          aria-pressed={exchange.swapped} disabled={exchange.disabled || !value?.selectedRule} onClick={exchange.toggle}><ArrowLeftRight aria-hidden="true" /></Button>
+      </div>
+      {!!tags.length && <div className="sv-profile-tags" role="group" aria-label="附加信息">
+        {tags.map(tag => <span className="sv-filename-token" key={tag.field + String(tag.value)} data-field={tag.field} title={tag.label}>
+          <span className="sr-only">{tag.label} </span>{tag.value}
+        </span>)}
+      </div>}
+      {emptyFormats && <p className="text-xs text-muted-foreground">{emptyFormats}</p>}
+      {!!actions.length && <div className="sv-profile-preview-actions">{actions}</div>}
+    </div>
+  }
   const message = emptyFormats || (value && !value.selectedRule ? '当前格式未能完整提取歌名和歌手' : '')
   const tags = result ? [
     result.language !== 'UNKNOWN' && songLanguageNames[result.language],
@@ -31,7 +65,7 @@ export function PreviewSummary({ value, emptyFormats, children }: { value?: Rule
         </dl>
       </> : <p className="sv-profile-preview-wait">正在识别文件名…</p>}
     </div>
-    {children && <div className="sv-profile-preview-actions">{children}</div>}
+    {!!actions.length && <div className="sv-profile-preview-actions">{actions}</div>}
   </div>
 }
 

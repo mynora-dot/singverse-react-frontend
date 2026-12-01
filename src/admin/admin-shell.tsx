@@ -14,11 +14,12 @@ import { updateAssistantSettings } from './modules/ai-settings/assistant-setting
 import { resetAssistant } from './modules/assistant/state'
 import { backgroundTasks } from './modules/background-tasks/api'
 import { clearPackageUploads, getPackageUploads, subscribePackageUploads } from './modules/background-tasks/package-uploads'
+import { AcquireWorkspace } from './modules/lx-downloads/workspace'
 import { media } from './modules/media-library/api'
 import { LivingCenterBanner } from './modules/playback-history/living-status'
 import { missingFeedback } from './modules/missing-feedback/api'
 import { songCache, type CachePage } from './modules/song-cache/api'
-import { acquireTabs, collectionsTabs, livingTabs, mobileEntries, navigationContext, navigationGroups, overviewEntry, reviewInboxPath, settingsPath, settingsTabs, studioTabs, taskEntry } from './navigation'
+import { collectionsTabs, livingTabs, mobileEntries, navigationContext, navigationGroups, overviewEntry, reviewInboxPath, settingsPath, settingsTabs, studioTabs, taskEntry } from './navigation'
 import { AdminPlayerProvider } from './player/admin-player'
 import { bookmarkValue, pendingSongListFilters, songLibraryLens, songListFilters } from './song-library-query'
 import { useVisiblePolling } from './use-visible-polling'
@@ -255,6 +256,7 @@ export function AdminShell({ account }: { account: Account }) {
   const mainQuery = new URLSearchParams(location.search)
   mainQuery.delete('detailSongId')
   mainQuery.delete('detailTab')
+  if (location.pathname === '/library/downloads') mainQuery.delete('batch')
   const scrollKey = songQuery ? songLibraryLens(songQuery) + ':' + listFilters : mainQuery.toString()
 
   useLayoutEffect(() => { main.current?.scrollTo(0, 0) }, [location.pathname, scrollKey, location.hash])
@@ -331,6 +333,7 @@ export function AdminShell({ account }: { account: Account }) {
   }
 
   const active = section.path
+  const acquiring = active === '/library/downloads'
   const mobileActive = active === '/library/artists' || active === '/library/playlists' ? '/library/songs' : active
   const outlet = <Suspense fallback={<p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 motion-safe:animate-spin" aria-hidden="true" />正在加载…</p>}>
     <Outlet context={{ account, setReviewCount, suspendSessionChecks } satisfies AdminSession} />
@@ -371,13 +374,13 @@ export function AdminShell({ account }: { account: Account }) {
             <span>亲友点歌</span><ArrowUpRight className="sv-admin-party-arrow" aria-hidden="true" /><Mic className="sv-admin-party-mic" aria-hidden="true" />
           </a>
         </header>
-        <main id="main-content" ref={main} tabIndex={-1} className="sv-admin-main" onScroll={event => setMainScrolled(event.currentTarget.scrollTop > 0)}>
+        <main id="main-content" ref={main} tabIndex={-1} className="sv-admin-main" data-acquire={acquiring || undefined} onScroll={event => setMainScrolled(event.currentTarget.scrollTop > 0)}>
           {error && <Alert variant="destructive" className="mb-4"><AlertDescription>{error}</AlertDescription></Alert>}
           {active === '/library/playlists' && <CenterNavigation label="歌单与收藏" tabs={collectionsTabs} />}
-          {active === '/library/downloads' && <CenterNavigation label="加歌与片源" tabs={acquireTabs} counts={acquireCounts} />}
           {active === reviewInboxPath && <CenterNavigation label="智能整理" tabs={studioTabs} counts={{ [taskEntry.path]: taskCount, [reviewInboxPath]: reviewCount?.total }} approximate={reviewCount?.partial ? reviewInboxPath : undefined} />}
           {active === '/library/playback-history' && <><CenterNavigation label="客厅 K 歌" tabs={livingTabs} /><LivingCenterBanner /></>}
-          {active === settingsPath ? <SettingsLayout tabs={settingsTabs}>{outlet}</SettingsLayout> : outlet}
+          {acquiring ? <AcquireWorkspace key={account.username} account={account.username} counts={acquireCounts}>{outlet}</AcquireWorkspace>
+            : active === settingsPath ? <SettingsLayout tabs={settingsTabs}>{outlet}</SettingsLayout> : outlet}
         </main>
       </div>
       <nav className="sv-admin-mobile-tabs" aria-label="移动端主导航">

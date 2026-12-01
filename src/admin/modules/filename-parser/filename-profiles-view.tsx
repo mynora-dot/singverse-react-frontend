@@ -10,13 +10,16 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Switch } from '@/components/ui/switch'
 import { ApiError } from '@/lib/auth'
 import { cn } from '@/lib/utils'
+import { AcquireMenu } from '../lx-downloads/acquire-menu'
+import { AcquireHeaderActions } from '../lx-downloads/workspace-context'
 import { parserProfiles } from './api'
 import { readPreferredFilenameProfile, setPreferredFilenameProfile } from './profile-preference'
 import { definitionsPath, profilesPath } from './filename-parser-view'
 import { RuleEditor, type RuleEditorOptions } from './rule-editor'
 import { PreviewDiagnostics, PreviewSummary } from './rule-preview'
+import { FieldBlocks } from './rule-fields'
 import type { ParserProfile, ParserWorkspace, ProfileEntry, ProfileInput, RuleDefinition, RulePreview } from './types'
-import { attemptFor, candidateEntries, errorMessage, expressionFor, formatItems } from './utils'
+import { attemptFor, candidateEntries, errorMessage, expressionFor } from './utils'
 import { inputClass, WorkbenchNavigationGuard, useWorkbenchConfirmation, type WorkbenchHandle } from './workbench-dialog'
 import { TextInput, WorkbenchForm } from '@/components/workbench/fields'
 import './filename-profiles.css'
@@ -24,7 +27,7 @@ import './filename-profiles.css'
 const initialDraft: ProfileInput = { name: '', entries: [] }
 const profileField = cn(inputClass, 'min-h-9 px-2 max-sm:text-base')
 const demoFilename = '周杰伦 - 晴天 - 国语 - 原唱 - 4K.mkv'
-const examples = ['周杰伦 - 晴天.mkv', '晴天 - 周杰伦.mkv', '00128 周杰伦 晴天.mpg']
+const examples = [demoFilename, '周杰伦 - 晴天.mkv', '晴天 - 周杰伦.mkv', '00128 周杰伦 晴天.mpg']
 const formatRanks: Record<string, number> = { MATCHED: 0, PARTIAL: 1, AMBIGUOUS: 2, NO_MATCH: 3, DISABLED: 4 }
 const exampleFields: Record<string, string> = { artist: '周杰伦', title: '晴天', code: '00128', language: '国语', version: '伴奏', quality: '1080P', extra: '流行' }
 const profileInUse = '解析方案正被媒体来源使用，请先修改媒体来源的方案'
@@ -79,7 +82,9 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
   const [filename, setFilename] = useState(demoFilename)
   const [preferred, setPreferred] = useState(readPreferredFilenameProfile)
   const [preview, setPreview] = useState<Preview>()
+  const [swappedPreview, setSwappedPreview] = useState<RulePreview>()
   const [parsing, setParsing] = useState(false)
+  const [composing, setComposing] = useState(false)
   const [parseError, setParseError] = useState('')
   const [moreOpen, setMoreOpen] = useState(false)
   const [rulesExpanded, setRulesExpanded] = useState(false)
@@ -99,6 +104,7 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
   const loadingCount = useRef(0)
   const parseRequest = useRef<AbortController>(null)
   const parseTimer = useRef<number | undefined>(undefined)
+  const immediatePreview = useRef(false)
   const detectRequest = useRef<AbortController>(null)
   const latestRequested = useRef(requested)
   const selectedRoute = useRef(requested)
@@ -122,7 +128,7 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
   const presets = workspace ? defaultEntries(workspace) : []
   const enabledCount = draft.entries.filter(entry => entry.enabled).length
   const emptyFormats = enabledCount > 0 ? '' : draft.entries.length
-    ? '当前格式全部停用，载入常用预设即可继续识别。' : '当前方案还没有命名格式，载入常用预设就能开始识别。'
+    ? '格式全部停用' : '暂无命名格式'
   const dirty = !!workspace && (!baseline || draft.name !== baseline.name || JSON.stringify(draft.entries) !== JSON.stringify(baseline.entries))
   const renamingProfile = workspace?.profiles.find(item => item.id === renaming?.id)
   const renameDirty = !!renaming && renaming.name !== renamingProfile?.name
@@ -324,7 +330,7 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
     setDraft(current => ({ ...current, entries: value }))
     setMemberError(undefined)
     setRulesExpanded(true)
-    if (!previewReady) invalidateResult()
+    if (!previewReady) { immediatePreview.current = true; invalidateResult() }
   }
   async function loadPresets() {
     if (!editable || conflict || !emptyFormats || !presets.length) return
@@ -335,7 +341,7 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
       title: '载入常用预设', text: `每个方案最多有 100 种格式。载入常用预设后，末尾 ${excess} 种已停用的格式将从草稿移除。`,
       accept: '载入预设',
     })) return
-    document.getElementById(id + '-rules-toggle')?.focus({ preventScroll: true })
+    document.getElementById(id + (embedded ? '-rules-toggle' : '-rule-heading'))?.focus({ preventScroll: true })
     setError('')
     changeEntries(entries.slice(0, 100))
     showNotice('已载入常用预设格式，保存修改后应用到方案。')
@@ -362,8 +368,9 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
     const entries = [{ ruleId: rule.id, enabled: true }, ...draft.entries.filter(item => item.ruleId !== rule.id)]
     void parse({ entries, ruleId: rule.id, opener })
   }
-  function changeFilename(value: string) {
+  function changeFilename(value: string, immediate = false) {
     if (filename === value) return
+    immediatePreview.current = immediate
     setFilename(value)
     setNotice(undefined)
     invalidateResult()
@@ -387,6 +394,8 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
   async function execute(task: () => Promise<void>) {
     if (action.current) return
     action.current = true
+    if (parseRequest.current) invalidateResult()
+    if (detectRequest.current) invalidateDetection()
     setBusy(true)
     setError('')
     try { await task() }
@@ -409,7 +418,7 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
       if (!saved) { setError('方案已保存，请加载最新配置后确认。'); return }
       setWorkspace(next)
       select(saved, true)
-      const receipt = '解析方案已保存，不会自动重扫。'
+      const receipt = '方案已保存'
       if (embedded && onUseProfile) onUseProfile(saved.id, receipt)
       else {
         showNotice(receipt)
@@ -462,7 +471,7 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
   }
 
   async function parse(correction?: Correction) {
-    if (!workspace || parseRequest.current || !editable || conflict || !filename.trim()) return
+    if (!workspace || parseRequest.current || !editable || conflict || composing || !filename.trim()) return
     window.clearTimeout(parseTimer.current)
     const controller = new AbortController()
     parseRequest.current = controller
@@ -493,11 +502,11 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
 
   const parseCurrent = useEffectEvent(() => { if (!preview || preview.stale) void parse() })
   useEffect(() => {
-    if (!editable || conflict || !filename.trim()) return
-    const timer = window.setTimeout(parseCurrent, 350)
+    if (!editable || conflict || composing || !filename.trim()) return
+    const timer = window.setTimeout(parseCurrent, immediatePreview.current ? 0 : 350)
     parseTimer.current = timer
     return () => window.clearTimeout(timer)
-  }, [editable, conflict, filename, workspace?.revision, draft.entries])
+  }, [editable, conflict, composing, filename, workspace?.revision, draft.entries])
 
   async function detect() {
     if (!workspace || detectRequest.current || !editable || conflict || !filename.trim()) return
@@ -540,7 +549,7 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
       if (!opener?.isConnected) filenameInput.current?.focus({ preventScroll: true })
     })
     setEditor(undefined)
-    showNotice(editor?.rule ? '共享格式已保存。' : '新格式已加入草稿，保存修改后应用到方案。')
+    showNotice(editor?.rule ? '格式已保存' : '已加入草稿')
   }
   async function rules() {
     if (embedded) {
@@ -566,22 +575,42 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
   const canAdd = editable && draft.entries.length < 100
   const canCreate = canAdd && !!workspace && workspace.definitions.length < 1000
   const currentPreview = !preview?.stale && !conflict ? preview?.result : undefined
-  const ruleNameHit = currentPreview?.selectedRule?.name
+  const matched = !!currentPreview?.selectedRule
+  const unmatched = currentPreview?.result.parseStatus === 'PARTIAL' ? '部分匹配' : '未匹配'
+  const swapped = !!currentPreview && currentPreview === swappedPreview
+  const schemeName = selectedId ? baseline?.name || draft.name : workspace ? draft.name || '新方案' : '解析方案'
+  const manage = <Button ref={manageTrigger} type="button" variant={embedded ? 'ghost' : 'outline'} size={embedded ? 'sm' : 'default'}
+    disabled={!editable} aria-haspopup="dialog" onClick={event => setManageOpener(event.currentTarget)}>
+    <Settings2 aria-hidden="true" />方案管理
+  </Button>
   const presetButton = <Button type="button" size="sm" variant="secondary" className="sv-profile-preset-button"
-    disabled={!editable || conflict || !presets.length} onClick={() => { void loadPresets() }}>一键载入常用预设格式</Button>
+    disabled={!editable || conflict || !presets.length} onClick={() => { void loadPresets() }}>载入预设</Button>
 
-  return <AdminPage className={cn('sv-profiles-page', embedded && 'gap-3')}>
+  return <AdminPage className={cn('sv-profiles-page', embedded ? 'gap-3' : 'sv-profiles-workspace')}>
+    {!embedded && <AcquireHeaderActions>
+      <div className="sv-acquire-actions" aria-label="文件识别操作" role="group">
+        <AcquireMenu kind="profile" label={'解析方案：' + schemeName} title={schemeName} disabled={!editable}
+          value={<><span className="sv-acquire-profile-dot" aria-hidden="true" /><span className="truncate">{schemeName}</span><span className="sv-tab-count">{enabledCount}</span></>}>
+          {close => profiles.map(profile => <button type="button" key={profile.id} role="menuitemradio" tabIndex={-1} aria-checked={profile.id === selectedId}
+            title={profile.name} onClick={() => { close(); void choose(profile.id) }}>
+            <span className="min-w-0 flex-1 truncate">{profile.name}</span>
+            {profile.id === selectedId && <Check className="size-4 shrink-0" aria-hidden="true" />}
+          </button>)}
+        </AcquireMenu>
+        {manage}
+      </div>
+    </AcquireHeaderActions>}
     {!embedded && <WorkbenchNavigationGuard callback={guarded ? next => {
       if (next.path === profilesPath && profileFromSearch(next.search) === (bypass.current ?? requested)) return true
       return canLeave()
     } : undefined} />}
     {(error || requestedError) && <Alert variant="destructive"><AlertTitle>{error || requestedError}</AlertTitle></Alert>}
     {((!workspace && error) || requestedError || conflict || memberError) && <Button type="button" variant="outline" className="justify-self-start" disabled={loading || busy}
-      onClick={() => { void load(!!workspace) }}>{workspace ? '加载最新配置，保留草稿' : '重试加载'}</Button>}
-    {loading && <p className="text-sm text-muted-foreground" role="status">正在读取解析方案…</p>}
+      onClick={() => { void load(!!workspace) }}>{workspace ? '刷新配置' : '重试加载'}</Button>}
+    {loading && <p className="text-sm text-muted-foreground" role="status">读取方案…</p>}
     {workspace && <>
-      <header className="sv-profile-header">
-        <div className="sv-profile-selector" role="group" aria-labelledby={id + '-selection-label'}>
+      {(embedded || dirty) && <header className="sv-profile-header">
+        {embedded && <div className="sv-profile-selector" role="group" aria-labelledby={id + '-selection-label'}>
           <span id={id + '-selection-label'}>当前方案</span>
           {!selectedId && <Badge variant="secondary" className="sv-profile-draft-pill">新方案</Badge>}
           {visibleProfiles.map(item => <Button key={item.id} type="button" variant="ghost" size="sm"
@@ -609,12 +638,9 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
               </ProfileMenu.Content>
             </ProfileMenu.Root>
           </div>}
-        </div>
+        </div>}
         <div className="sv-profile-actions">
-          <Button ref={manageTrigger} type="button" variant="ghost" size="sm" className="text-muted-foreground"
-            disabled={!editable} onClick={event => setManageOpener(event.currentTarget)}>
-            <Settings2 aria-hidden="true" />方案管理
-          </Button>
+          {embedded && manage}
           {dirty ? <WorkbenchForm aria-label="未保存修改" className="sv-profile-changes" onSubmit={event => { event.preventDefault(); save() }}>
             <Badge variant="warning" role="status">未保存修改</Badge>
             {!selectedId && <label className="sv-profile-draft-name">
@@ -628,20 +654,25 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
             </Button>
           </WorkbenchForm> : embedded && <Button type="button" size="sm" disabled={!editable || conflict || !selectedId} onClick={save}>使用此方案</Button>}
         </div>
-        <ProfileNotice notice={manageOpener ? undefined : notice} />
-      </header>
+        {embedded && <ProfileNotice notice={manageOpener ? undefined : notice} />}
+      </header>}
+      {!embedded && notice && !manageOpener && <ProfileNotice notice={notice} />}
+      <div className={embedded ? 'grid min-w-0 gap-3' : 'sv-profile-split'}>
       <DataPanel className="sv-profile-card">
         <div className="sv-profile-sandbox">
+          {!embedded && <div className="sv-profile-test-heading">
+            <h2 className="text-sm font-semibold">识别测试</h2>
+            {filename.trim() && <Badge variant={matched ? 'success' : currentPreview || parseError || conflict || emptyFormats ? 'warning' : 'secondary'}>
+              {matched ? '匹配成功' : parseError || conflict ? '识别失败' : currentPreview || emptyFormats ? unmatched : '识别中…'}
+            </Badge>}
+          </div>}
           <WorkbenchForm aria-label="文件名即时试算" className="sv-profile-parse" onSubmit={event => { event.preventDefault(); void parse() }}>
-            <div className="sv-profile-intro">
-              <h2>测试文件名识别</h2>
-              <p id={id + '-filename-hint'}>输入或点选 NAS 真实文件名，即时预览歌名与歌手提取结果</p>
-            </div>
             <div className="sv-profile-input">
               <FileText className="size-[18px] shrink-0 text-primary" aria-hidden="true" />
               <TextInput ref={filenameInput} variant="borderless" value={filename} maxLength={1024} aria-label="文件名"
-                aria-describedby={id + '-filename-hint'}
-                autoComplete="off" spellCheck={false} placeholder="例如 周杰伦 - 晴天.mkv" disabled={!editable}
+                autoComplete="off" spellCheck={false} placeholder="文件名" disabled={!editable}
+                onCompositionStart={() => { setComposing(true); invalidateResult() }}
+                onCompositionEnd={event => { setComposing(false); changeFilename(event.currentTarget.value) }}
                 onKeyDown={event => { if (event.key === 'Enter' && event.nativeEvent.isComposing) event.preventDefault() }}
                 onChange={event => changeFilename(event.currentTarget.value)} />
               <div className="sv-profile-input-actions">
@@ -652,27 +683,28 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
                 </Button>}
               </div>
             </div>
-            <div className="sv-profile-examples" role="group" aria-label="试试常见格式">
-              <span>试试常见格式</span>
-              {examples.map(example => <Button key={example} type="button" variant="secondary" size="sm" aria-pressed={filename === example}
-                disabled={!editable} onClick={() => changeFilename(example)}>{example}</Button>)}
+            <div className="sv-profile-examples" role="group" aria-label="文件名示例">
+              {(embedded ? examples.slice(1) : examples).map(example => <Button key={example} type="button" variant="secondary" size="sm" aria-pressed={filename === example}
+                title={example} disabled={!editable} onClick={() => changeFilename(example, true)}><span className="min-w-0 truncate">{example}</span></Button>)}
             </div>
           </WorkbenchForm>
-          {(filename.trim() || emptyFormats) && <section className="grid min-w-0 gap-2" aria-label="试解析结果">
+          {(!embedded || filename.trim() || emptyFormats) && <section className="grid min-w-0 gap-2" aria-label="试解析结果">
             {parseError && <Alert variant="destructive">
               <AlertTitle>{parseError}</AlertTitle>
               {!conflict && <Button type="button" size="sm" variant="outline" disabled={!editable || parsing} onClick={() => { void parse() }}>重试识别</Button>}
             </Alert>}
-            {((!parseError && !conflict) || emptyFormats) && <PreviewSummary value={currentPreview} emptyFormats={emptyFormats}>
+            {((!parseError && !conflict) || emptyFormats || !embedded) && <PreviewSummary value={currentPreview} emptyFormats={emptyFormats}
+              exchange={embedded ? undefined : { swapped, disabled: !editable || parsing, toggle: () => setSwappedPreview(swapped ? undefined : currentPreview) }}>
               {emptyFormats && presetButton}
-              {currentPreview?.selectedRule ? <Button type="button" size="sm" variant="secondary" className="text-primary"
+              {embedded && matched && <Button type="button" size="sm" variant="secondary" className="text-primary"
                 disabled={!editable || parsing || !reverse} onClick={event => preferReverse(event.currentTarget)}>
-                <ArrowLeftRight aria-hidden="true" />歌名和歌手反了？一键对调
-              </Button> : currentPreview && filename.trim() && <>
+                <ArrowLeftRight aria-hidden="true" />交换字段
+              </Button>}
+              {!matched && currentPreview && filename.trim() && <>
                 <Button type="button" size="sm" variant={emptyFormats ? 'ghost' : 'default'} disabled={!editable || parsing || !canAdd}
-                  onClick={event => openCatalog(event.currentTarget, 'suggestions')}><Sparkles aria-hidden="true" />自动寻找适合此文件名的格式</Button>
-                <Button type="button" size="sm" variant="outline" disabled={!canCreate}
-                  onClick={event => openFormat(event.currentTarget)}><Plus aria-hidden="true" />自定义新格式</Button>
+                  onClick={event => openCatalog(event.currentTarget, 'suggestions')}><Sparkles aria-hidden="true" />匹配格式</Button>
+                {embedded && <Button type="button" size="sm" variant="outline" disabled={!canCreate}
+                  onClick={event => openFormat(event.currentTarget)}><Plus aria-hidden="true" />新建格式</Button>}
               </>}
             </PreviewSummary>}
           </section>}
@@ -682,39 +714,38 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
       <section className="sv-profile-rules" aria-label="命名格式">
         <div className="sv-profile-rule-summary">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            {emptyFormats ? <h2 className="text-sm font-medium text-muted-foreground">{draft.entries.length ? '当前格式全部停用' : '当前方案还没有命名格式'}</h2>
-              : <h2 className="text-sm font-medium">当前方案已启用 <strong className="tabular-nums">{enabledCount} / {draft.entries.length}</strong> 种命名格式</h2>}
-            {ruleNameHit && <Badge variant="secondary" className="min-w-0 max-w-full" title={ruleNameHit}>
-              <span className="truncate">当前命中：{ruleNameHit}</span>
-            </Badge>}
+            <h2 id={id + '-rule-heading'} tabIndex={-1} className="text-sm font-semibold">命名格式</h2>
+            <Badge variant="secondary" className="tabular-nums" aria-label={enabledCount + ' 种启用，共 ' + draft.entries.length + ' 种'}>{enabledCount} / {draft.entries.length}</Badge>
           </div>
           <div className="sv-profile-actions">
-            {emptyFormats && presetButton}
-            <Button type="button" size="sm" variant="ghost" disabled={!canAdd} onClick={event => openCatalog(event.currentTarget)}>
+            <Button type="button" size="sm" variant={embedded ? 'ghost' : 'default'} disabled={embedded ? !canAdd : !canCreate}
+              onClick={event => embedded ? openCatalog(event.currentTarget) : openFormat(event.currentTarget)}>
               <Plus aria-hidden="true" />添加格式
             </Button>
-            <Button id={id + '-rules-toggle'} type="button" size="sm" variant="outline" aria-expanded={rulesExpanded} aria-controls={id + '-rules'}
+            {embedded && <Button id={id + '-rules-toggle'} type="button" size="sm" variant="outline" aria-expanded={rulesExpanded} aria-controls={id + '-rules'}
               onClick={() => setRulesExpanded(value => !value)}>
-              {rulesExpanded ? '收起规则顺序' : '展开调整规则顺序'}
+              {rulesExpanded ? '收起规则' : '调整顺序'}
               <ChevronDown className={cn('text-muted-foreground', rulesExpanded && 'rotate-180')} aria-hidden="true" />
-            </Button>
+            </Button>}
           </div>
         </div>
-        <div id={id + '-rules'} hidden={!rulesExpanded}>
-          {rulesExpanded && <div className="sv-profile-rule-detail">
+        <div id={id + '-rules'} hidden={embedded && !rulesExpanded}>
+          {(!embedded || rulesExpanded) && <div className="sv-profile-rule-detail">
             {draft.entries.length ? <ol className="divide-y divide-border" aria-label="识别顺序">{draft.entries.map((entry, index) => {
               const rule = definition(entry.ruleId)
               const name = ruleName(entry.ruleId)
               const matched = currentPreview?.selectedRule?.id === entry.ruleId
               const issue = memberError && (memberError.ruleId === entry.ruleId || memberError.ruleIndex === index) ? memberError.message : ''
-              return <li key={entry.ruleId} className="sv-profile-rule" data-matched={matched || undefined}>
+              const regex = rule?.type === 'REGEX' || workspace.builtinRules.some(item => item.id === rule?.builtinId && item.type === 'REGEX')
+              return <li key={entry.ruleId} className="sv-profile-rule" data-matched={matched || undefined} data-disabled={!entry.enabled || undefined}>
                 <span className="text-center text-xs font-medium text-muted-foreground tabular-nums">{index + 1}</span>
                 <div className="grid min-w-0 gap-0.5">
                   <div className="flex flex-wrap items-center gap-2">
-                    <strong className="text-sm wrap-anywhere">{exampleFor(rule, entry.ruleId)}</strong>
-                    {matched && <Badge variant="secondary">当前命中</Badge>}
+                    <strong className="min-w-0 truncate text-sm" title={name}>{embedded ? exampleFor(rule, entry.ruleId) : name}</strong>
+                    {matched && <Badge variant={embedded ? 'secondary' : 'default'} className="shrink-0 py-0.5">已命中</Badge>}
                   </div>
-                  <p className="text-xs text-muted-foreground wrap-anywhere">{name}</p>
+                  {embedded ? <p className="text-xs text-muted-foreground wrap-anywhere">{name}</p>
+                    : rule && <FieldBlocks expression={expressionFor(rule, workspace)} regex={regex} />}
                   {!rule && <p className="text-sm text-destructive">引用已失效，请加载最新配置后移除此项或选择其他格式。</p>}
                   {issue && <p className="text-sm text-destructive" role="alert">{issue}</p>}
                 </div>
@@ -723,7 +754,7 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
                     aria-label={'启用 ' + name} checked={entry.enabled} disabled={!editable} onChange={event => {
                       const enabled = event.currentTarget.checked
                       changeEntries(draft.entries.map((item, position) => position === index ? { ...item, enabled } : item))
-                    }} />{entry.enabled ? '启用' : '停用'}</label>
+                    }} />{embedded && (entry.enabled ? '启用' : '停用')}</label>
                   <div className="sv-profile-rule-tools">
                     {rule && rule.type !== 'BUILTIN' && <Button type="button" variant="ghost" size="icon" disabled={!editable} title="编辑"
                       aria-label={'编辑 ' + name} onClick={event => openFormat(event.currentTarget, rule)}><Pencil aria-hidden="true" /></Button>}
@@ -736,17 +767,19 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
                   </div>
                 </div>
               </li>
-            })}</ol> : <p className="p-4 text-sm text-muted-foreground">这个方案还没有格式。</p>}
+            })}</ol> : <p className="p-4 text-sm text-muted-foreground">暂无命名格式</p>}
             <footer className="sv-profile-rule-footer">
               <div className="sv-profile-actions">
-                <Button type="button" size="sm" variant="ghost" disabled={!canCreate} onClick={event => openFormat(event.currentTarget)}>
-                  <Plus aria-hidden="true" />自定义新格式
-                </Button>
-                <Button type="button" size="sm" variant="ghost" disabled={!editable} onClick={() => { void rules() }}>管理全局规则库</Button>
+                {embedded ? <Button type="button" size="sm" variant="ghost" disabled={!canCreate} onClick={event => openFormat(event.currentTarget)}>
+                  <Plus aria-hidden="true" />新建格式
+                </Button> : <Button type="button" size="sm" variant="ghost" disabled={!canAdd} onClick={event => openCatalog(event.currentTarget)}>已有格式</Button>}
+                <Button type="button" size="sm" variant="ghost" disabled={!editable} onClick={() => { void rules() }}>规则库</Button>
               </div>
               <details className="sv-profile-diagnostics group">
-                <summary>高级：查看正则表达式与逐条匹配诊断<ChevronDown className="size-4 shrink-0 text-muted-foreground group-open:rotate-180" aria-hidden="true" /></summary>
+                <summary>匹配诊断<ChevronDown className="size-4 shrink-0 text-muted-foreground group-open:rotate-180" aria-hidden="true" /></summary>
                 <div className="grid gap-3 border-t border-border p-3">
+                  {!embedded && matched && reverse && <Button type="button" size="sm" variant="outline" className="justify-self-start"
+                    disabled={!editable || parsing} onClick={event => preferReverse(event.currentTarget)}>调整方向</Button>}
                   <h3 className="font-semibold">格式表达式</h3>
                   <ol className="grid gap-2 text-sm">{draft.entries.map(entry => <li className="grid gap-1 rounded-md bg-muted p-2" key={entry.ruleId}>
                     <strong>{ruleName(entry.ruleId)}</strong><code className="wrap-anywhere">{expressionFor(definition(entry.ruleId), workspace) || '失效引用'}</code></li>)}</ol>
@@ -758,6 +791,7 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
           </div>}
         </div>
       </section>
+      </div>
       {catalog && <Dialog open onOpenChange={open => { if (!open) setCatalog(undefined) }}><DialogContent className="sm:max-w-2xl" aria-describedby={undefined}
         onCloseAutoFocus={event => {
           const opener = catalogOpener.current
@@ -767,9 +801,9 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
             opener.focus({ preventScroll: true })
           }
         }}
-        header={<DialogHeader><DialogTitle>{catalog === 'suggestions' ? '适合此文件名的格式' : '添加格式'}</DialogTitle></DialogHeader>}
+        header={<DialogHeader><DialogTitle>{catalog === 'suggestions' ? '匹配格式' : '已有格式'}</DialogTitle></DialogHeader>}
         footer={<>
-          <Button variant="outline" disabled={!canCreate} onClick={event => openFormat(event.currentTarget)}>自定义新格式</Button>
+          <Button variant="outline" disabled={!canCreate} onClick={event => openFormat(event.currentTarget)}>新建格式</Button>
           <Button onClick={() => setCatalog(undefined)}>完成</Button>
         </>}>
         <div className="relative min-w-0">
@@ -778,14 +812,13 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
           {catalogQuery && <Button type="button" variant="ghost" size="icon" className="absolute top-0 right-0 size-11" aria-label="清除格式搜索"
             onClick={() => { setCatalogQuery(''); catalogSearchInput.current?.focus() }}><X aria-hidden="true" /></Button>}
         </div>
-        <p className="text-sm text-muted-foreground">{formatItems(workspace).length} 种内置格式，{workspace.definitions.filter(item => item.type !== 'BUILTIN').length} 种自定义格式</p>
-        {detecting && <p role="status" className="text-sm">正在试匹配内置格式…</p>}
+        {detecting && <p role="status" className="text-sm">匹配中…</p>}
         {detectError && <Alert variant="destructive"><AlertTitle>{detectError}</AlertTitle></Alert>}
         {catalog === 'suggestions' && detectionStale && <p className="text-sm">{detection ? '文件名或规则库已变化，以下候选已过期，请重新检测。' : '请重新检测内置格式。'}</p>}
         {catalog === 'suggestions' && conflict && <>
           {error && <Alert variant="destructive"><AlertTitle>{error}</AlertTitle></Alert>}
           <Button type="button" variant="outline" className="justify-self-start" disabled={loading || busy}
-            onClick={() => { void load(true) }}>{loading ? '正在读取解析方案…' : '加载最新配置，保留草稿'}</Button>
+            onClick={() => { void load(true) }}>{loading ? '读取中…' : '刷新配置'}</Button>
         </>}
         {catalog === 'suggestions' && !conflict && (detectError || detectionStale) && <Button variant="outline" className="justify-self-start" disabled={!editable || detecting}
           onClick={() => { void detect() }}>重新检测</Button>}
@@ -818,15 +851,15 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
           <Button type="button" size="sm" variant="outline" disabled={!editable || !!renaming || workspace.profiles.length >= 100}
             onClick={() => { void startDraft(false) }}><Plus aria-hidden="true" />新建方案</Button>
           <Button type="button" size="sm" variant="ghost" disabled={!editable || !!renaming || workspace.profiles.length >= 100}
-            onClick={() => { void startDraft(true) }}><Copy aria-hidden="true" />复制当前方案</Button>
+            onClick={() => { void startDraft(true) }}><Copy aria-hidden="true" />复制方案</Button>
         </div>
         {error && <Alert variant="destructive"><AlertTitle>{error}</AlertTitle></Alert>}
         {conflict && <Button type="button" variant="outline" className="justify-self-start" disabled={loading || busy}
-          onClick={() => { void load(true) }}>{loading ? '正在读取解析方案…' : '加载最新配置，保留草稿'}</Button>}
+          onClick={() => { void load(true) }}>{loading ? '读取中…' : '刷新配置'}</Button>}
         {renaming && !renamingProfile && <Alert variant="destructive">
           <AlertTitle>此方案已被删除</AlertTitle>
           <p className="text-sm wrap-anywhere">尚未保存的名称：{renaming.name}</p>
-          <Button type="button" size="sm" variant="outline" onClick={() => setRenaming(undefined)}>取消重命名</Button>
+          <Button type="button" size="sm" variant="outline" onClick={() => setRenaming(undefined)}>取消</Button>
         </Alert>}
         <ul className="sv-profile-manager-list">{workspace.profiles.map(item => <li key={item.id}>
           <div className="sv-profile-manager-row">
@@ -838,7 +871,7 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
               {preferred !== item.id && <Button type="button" variant="ghost" size="sm" disabled={!editable || !!renaming} onClick={() => {
                 if (setPreferredFilenameProfile(item.id)) { setPreferred(item.id); showNotice('已设为新来源默认方案。') }
                 else setError('此浏览器无法保存首选方案')
-              }}>设为新来源默认</Button>}
+              }}>设为默认</Button>}
               <Button id={id + '-rename-' + item.id} type="button" variant="ghost" size="sm" disabled={!editable || !!renaming}
                 onClick={() => { setNotice(undefined); setRenaming({ id: item.id, name: item.name }) }}>重命名</Button>
               {item.id !== 'default' && <Button type="button" variant="ghost" size="sm" className="text-destructive hover:bg-destructive/10 hover:text-destructive"
@@ -853,7 +886,7 @@ export function FilenameProfilesView({ embedded, profileId, onUseProfile, onRule
           </WorkbenchForm>}
         </li>)}</ul>
       </DialogContent></Dialog>}
-      {editor && <RuleEditor ref={editorHandle} options={editor} workspace={workspace} format disabled={loading || busy} workspaceConflict={conflict} confirm={confirm}
+      {editor && <RuleEditor ref={editorHandle} options={editor} workspace={workspace} format builder={!embedded && !editor.rule} disabled={loading || busy} workspaceConflict={conflict} confirm={confirm}
         onGuard={setEditorGuard} onReload={() => load(true)} onSaved={formatSaved} onClose={() => setEditor(undefined)} />}
     </>}
     {dialog}

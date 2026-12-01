@@ -14,6 +14,13 @@ export function catalogText(value: string) {
 export function displayTrack(track: Track): Track {
   return { ...track, title: catalogText(track.title), album: catalogText(track.album), artists: track.artists.map(catalogText).filter(name => name && !/^nbsp$/i.test(name)) }
 }
+export function sourceDetails(rawName: string) {
+  // Imported scripts can include their edition and expiration in the display name.
+  const expiry = rawName.match(/(?:[\[［【(（]\s*|\s+)((?:过期|到期|有效期)(?:时间|至)?\s*[:：]\s*[^\]］】)）]+)[\]］】)）]?\s*$/u)
+  const name = rawName.slice(0, expiry?.index ?? rawName.length).trim()
+  const edition = name.match(/\s*[（(]\s*([^()（）]{0,7}版)\s*[）)]$/u)
+  return { name: name.slice(0, edition?.index ?? name.length).trim() || '音源', edition: edition?.[1], expiry: expiry?.[1].trim() }
+}
 export const versionNames = { all: '全部版本', live: '现场 / 演唱会', instrumental: '伴奏 / 纯音乐', remix: '重混 / DJ', other: '其他或未标注版本' }
 export type VersionFilter = keyof typeof versionNames
 export function recordingVersion(track: Track): Exclude<VersionFilter, 'all'> {

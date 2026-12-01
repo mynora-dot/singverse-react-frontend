@@ -22,6 +22,8 @@ export const artists = {
   artworkBatch: (id: string, page: number, signal: AbortSignal) => read<ArtworkBatch>(`${base}/artwork-batches/${part(id)}?page=${page}&size=20`, signal),
   categories: (selected: { id: string; revision: number }[], type: Artist['type']) =>
     authRequest<{ updated: number }>(`${base}/categories`, 'POST', { artists: selected, type }, 30000),
+  merge: (target: Pick<Artist, 'id' | 'revision'>, sources: Pick<Artist, 'id' | 'revision'>[]) =>
+    authRequest<Artist & { count: number }>(`${base}/merge`, 'POST', { target, sources }, 30000),
   artworkSettings: (signal: AbortSignal) => read<{ fanartConfigured: boolean }>(`${base}/artwork-settings`, signal),
   saveArtworkSettings: (fanartKey: string | null, clearFanartKey = false) =>
     authRequest<{ fanartConfigured: boolean }>(`${base}/artwork-settings`, 'PUT', { fanartKey, clearFanartKey }),

@@ -7,8 +7,8 @@ import { pathMatches } from './navigation'
 
 type NavigationTab = { path: string; label: string; icon?: LucideIcon }
 
-export function CenterNavigation({ label, tabs, counts, approximate, settings = false }: {
-  label: string; tabs: readonly NavigationTab[]; counts?: Readonly<Record<string, number | undefined>>; approximate?: string; settings?: boolean
+export function CenterNavigation({ label, tabs, counts, approximate, settings = false, pills = false }: {
+  label: string; tabs: readonly NavigationTab[]; counts?: Readonly<Record<string, number | undefined>>; approximate?: string; settings?: boolean; pills?: boolean
 }) {
   const location = useLocation()
   const indicator = useId()
@@ -23,7 +23,7 @@ export function CenterNavigation({ label, tabs, counts, approximate, settings = 
   const highest = Math.max(...matching)
   const badges = tabs.map(({ path }) => {
     const count = counts?.[path]
-    if (!count || count <= 0) return ''
+    if (count === undefined || count < 0 || (!pills && count === 0)) return ''
     return count > 99 ? '99+' : count + (approximate === path ? '+' : '')
   })
   const badgeLabels = badges.join('|')
@@ -38,11 +38,11 @@ export function CenterNavigation({ label, tabs, counts, approximate, settings = 
     if (right > parent.scrollLeft + parent.clientWidth) parent.scrollLeft = right - parent.clientWidth
   }, [location.pathname, location.search, badgeLabels])
 
-  return <motion.nav layoutScroll aria-label={label} className={settings ? 'sv-settings-nav' : 'sv-center-tabs'}>
+  return <motion.nav layoutScroll aria-label={label} className={settings ? 'sv-settings-nav' : 'sv-center-tabs'} data-pills={pills || undefined}>
     {tabs.map(({ path, label, icon: Icon }, index) => {
       const current = highest >= 0 && matching[index] === highest
       return <Link key={path} to={path} ref={current ? active : undefined} aria-current={current ? 'page' : undefined}>
-        {current && <SelectionIndicator id={indicator} underline={!settings} />}
+        {current && !pills && <SelectionIndicator id={indicator} underline={!settings} />}
         {Icon && <Icon aria-hidden="true" />}<span>{label}</span>
         {badges[index] && <span className="sv-tab-count">{badges[index]}</span>}
       </Link>

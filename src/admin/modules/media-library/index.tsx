@@ -1,7 +1,6 @@
-import { FolderOpen, Plus, RefreshCw, Upload, WandSparkles } from 'lucide-react'
+import { FolderOpen, Plus, RefreshCw, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
-import { ActionsMenu } from '@/components/actions-menu'
+import { useNavigate, useSearchParams } from 'react-router'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { AdminPage, DataPanel } from '@/components/admin'
@@ -10,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { useVisiblePolling } from '../../use-visible-polling'
 import { parserProfiles } from '../filename-parser/api'
 import type { ParserWorkspace } from '../filename-parser/types'
+import { AcquireHeaderActions, useAcquireWorkspace } from '../lx-downloads/workspace-context'
 import { media } from './api'
 import { embeddedMetadata, type EmbeddedSummary } from './embedded-metadata'
 import { ingestActive, LocalMetadataDialog, LocalSourceCard, taskActive, WebDavSourceCard, type SourceStatus } from './source-cards'
@@ -17,8 +17,11 @@ import { SourceEditor, type Confirm, type ConfirmCopy, type SourceEditorOptions 
 import type { MediaSource, ScanResult } from './types'
 
 const perPage = 100
-const recognition = '/library/media/recognition'
 const label = (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback
+
+function withDownloadDefault(sources: MediaSource[], id: string | null) {
+  return sources.map(source => !!source.useForLxDownloads === (source.id === id) ? source : { ...source, useForLxDownloads: source.id === id })
+}
 
 function sourceBusy(status?: SourceStatus) {
   const summary = status?.summary
@@ -30,6 +33,7 @@ function sourceBusy(status?: SourceStatus) {
 type Confirmation = ConfirmCopy & { resolve: (allowed: boolean) => void }
 
 export function MediaLibraryView() {
+  const { refreshStatus } = useAcquireWorkspace()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const linkedSource = params.get('source')
@@ -49,9 +53,12 @@ export function MediaLibraryView() {
   const [profilesError, setProfilesError] = useState('')
   const [scanResult, setScanResult] = useState<Record<string, ScanResult>>({})
   const [scanning, setScanning] = useState('')
+  const [defaultChange, setDefaultChange] = useState<{ id: string; error?: string }>()
   const [cancelling, setCancelling] = useState<string[]>([])
   const active = useRef(true)
   const scanLock = useRef(false)
+  const defaultLock = useRef(false)
+  const lastBinding = useRef<{ id: string | null }>(undefined)
   const removing = useRef(new Set<string>())
   const latest = useRef(0)
   const page = useRef(0)
@@ -142,6 +149,7 @@ export function MediaLibraryView() {
       if (!active.current || signal?.aborted || version !== versions.current.get(id)) return
       const failed = [task, ingest, summary].find(value => value.status === 'rejected')
       write(id, {
+        ...tasks.current[id],
         task: task.status === 'fulfilled' ? task.value : previous?.task,
         ingest: ingest.status === 'fulfilled' ? ingest.value : previous?.ingest,
         summary: summary.status === 'fulfilled' ? summary.value : previous?.summary,
@@ -159,6 +167,7 @@ export function MediaLibraryView() {
 
   async function load(append = false, revealLinked = true, saved?: MediaSource) {
     const turn = ++latest.current
+    const bindingAtStart = lastBinding.current
     setLoading(true)
     setError('')
     try {
@@ -178,8 +187,11 @@ export function MediaLibraryView() {
         catch (cause) { if (active.current && latest.current === turn) setError(label(cause, '读取来源失败')) }
       }
       if (!active.current || latest.current !== turn) return
-      sourceRef.current = values
-      setSources(values)
+      const binding = lastBinding.current
+      // A list requested before a successful write can still carry the old binding.
+      const latestValues = binding && binding !== bindingAtStart ? withDownloadDefault(values, binding.id) : values
+      sourceRef.current = latestValues
+      setSources(latestValues)
       page.current = nextPage
       setMore((nextPage + 1) * perPage < result.totalElements)
       setLoaded(true)
@@ -237,7 +249,10 @@ export function MediaLibraryView() {
   }, busySources ? 2000 : 10000, sources.length ? 'media-sources' : undefined)
 
   function rememberLocalScan(result: ScanResult) {
-    if (active.current) setScanResult(values => ({ ...values, [result.sourceId]: result }))
+    if (!active.current) return
+    setScanResult(values => ({ ...values, [result.sourceId]: result }))
+    const status = tasks.current[result.sourceId]
+    if (status?.scanError) write(result.sourceId, { ...status, scanError: undefined })
   }
 
   async function scan(item: MediaSource, showReceipt?: (message: string) => boolean) {
@@ -254,7 +269,7 @@ export function MediaLibraryView() {
         const task = await media.createTask(item.id)
         if (!active.current) return
         versions.current.set(item.id, (versions.current.get(item.id) ?? 0) + 1)
-        write(item.id, { ...tasks.current[item.id], task, error: '' })
+        write(item.id, { ...tasks.current[item.id], task, error: '', scanError: undefined })
         const receipt = '后台扫描已创建，可以离开页面，稍后查看结果'
         if (!showReceipt?.(receipt)) setNotice(receipt)
       } else {
@@ -265,10 +280,30 @@ export function MediaLibraryView() {
         await load(false, false)
       }
     } catch (cause) {
-      if (active.current) setError(label(cause, '扫描失败'))
+      if (active.current) write(item.id, { ...tasks.current[item.id], scanError: label(cause, '扫描失败') })
     } finally {
       scanLock.current = false
       if (active.current) setScanning('')
+    }
+  }
+
+  async function setDefaultDirectory(item: MediaSource) {
+    if (defaultLock.current || item.type !== 'LOCAL' || item.useForLxDownloads) return
+    defaultLock.current = true
+    setDefaultChange({ id: item.id })
+    try {
+      const { id, name, type, location, parserProfileId, scanEnabled, scanCron } = await media.get(item.id)
+      await media.save({ name, type, location, parserProfileId, scanEnabled, scanCron: scanCron ?? undefined, useForLxDownloads: true }, id)
+      if (!active.current) return
+      lastBinding.current = { id }
+      sourceRef.current = withDownloadDefault(sourceRef.current, id)
+      setSources(sourceRef.current)
+      setDefaultChange(undefined)
+      void refreshStatus(true)
+    } catch (cause) {
+      if (active.current) setDefaultChange({ id: item.id, error: label(cause, '设置默认下载失败') })
+    } finally {
+      defaultLock.current = false
     }
   }
 
@@ -305,6 +340,10 @@ export function MediaLibraryView() {
       }
       if (metadata?.source.id === item.id) setMetadata(undefined)
       setNotice('已移除歌曲来源配置')
+      if (item.useForLxDownloads) {
+        lastBinding.current = { id: null }
+        void refreshStatus(true)
+      }
       if (!removedLinked) await load(false, false)
     } catch (cause) { if (active.current) setError(label(cause, '移除失败')) }
     finally { removing.current.delete(item.id) }
@@ -319,13 +358,15 @@ export function MediaLibraryView() {
     }
     const next = sourceRef.current.some(source => source.id === item.id)
       ? sourceRef.current.map(source => source.id === item.id ? item : source) : [item, ...sourceRef.current]
-    sourceRef.current = next
-    setSources(next)
+    if (item.useForLxDownloads || previous?.useForLxDownloads) lastBinding.current = { id: item.useForLxDownloads ? item.id : null }
+    sourceRef.current = item.useForLxDownloads ? withDownloadDefault(next, item.id) : next
+    setSources(sourceRef.current)
     setEditor(undefined)
     setNotice(text)
     if (importing) reveal(item)
     void load(false, !importing, item)
     refreshProfiles()
+    if (item.useForLxDownloads || previous?.useForLxDownloads) void refreshStatus(true)
   }
   function configured(source: MediaSource, summary: EmbeddedSummary, showReceipt: (message: string) => boolean) {
     if (!active.current) return
@@ -334,20 +375,15 @@ export function MediaLibraryView() {
     if (!showReceipt('已保存')) setNotice(`已保存“${source.name}”的提取设置`)
   }
 
+  const defaultPending = !!defaultChange && !defaultChange.error
   return <AdminPage>
-    <div className="sv-inline-tools">
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <p className="text-sm text-muted-foreground" role="status">{loading && !sources.length ? '正在读取来源…' : `已接入 ${sources.length}${more ? '+' : ''} 个来源`}</p>
-        <Button asChild variant="ghost" size="sm" className="text-primary"><Link to={recognition}><WandSparkles aria-hidden="true" />文件名识别方案</Link></Button>
+    <AcquireHeaderActions>
+      <div className="sv-acquire-actions" aria-label="目录操作" role="group">
+        <Button type="button" variant="outline" size="icon" aria-label="刷新目录" title="刷新目录" disabled={loading} onClick={() => { void load(); refreshProfiles() }}><RefreshCw aria-hidden="true" /></Button>
+        <Button type="button" variant="outline" onClick={event => open({ type: 'WEBDAV', forImport: true, opener: event.currentTarget })}><Upload aria-hidden="true" />导入资料</Button>
+        <Button type="button" onClick={event => open({ type: 'LOCAL', opener: event.currentTarget })}><Plus aria-hidden="true" />添加目录</Button>
       </div>
-      <div className="flex items-center gap-2">
-        <ActionsMenu label="歌曲来源的更多操作">
-          <Button variant="ghost" className="justify-start" disabled={loading} onClick={() => { void load(); refreshProfiles() }}><RefreshCw aria-hidden="true" />刷新</Button>
-          <Button variant="ghost" className="justify-start" onClick={() => open({ type: 'WEBDAV', forImport: true })}><Upload aria-hidden="true" />导入资料包</Button>
-        </ActionsMenu>
-        <Button type="button" onClick={() => open({ type: 'LOCAL' })}><Plus aria-hidden="true" />添加媒体库来源</Button>
-      </div>
-    </div>
+    </AcquireHeaderActions>
     {notice && <Alert role="status"><AlertTitle>{notice}</AlertTitle><AlertDescription>
       <Button size="sm" variant="ghost" onClick={() => setNotice('')}>关闭提示</Button>
     </AlertDescription></Alert>}
@@ -357,11 +393,14 @@ export function MediaLibraryView() {
     <section className="sv-source-library grid min-w-0 gap-3" aria-label="歌曲来源" aria-busy={loading}>
       {loading && !sources.length && <DataPanel loading loadingLabel="正在读取来源…" />}
       {loaded && !loading && !sources.length && !error && <DataPanel empty={<>
-        <FolderOpen className="size-8 text-muted-foreground" aria-hidden="true" /><p className="font-medium text-foreground">从第一份音乐收藏开始</p><p>添加本地文件夹，或从更多操作导入 WebDAV 资料包。</p><Button variant="outline" onClick={() => open({ type: 'LOCAL' })}>添加来源</Button>
+        <FolderOpen className="size-7 text-primary" aria-hidden="true" /><p>暂无媒体目录</p>
       </>} />}
       <div className="sv-source-grid">{sources.map(source => {
         const View = source.type === 'LOCAL' ? LocalSourceCard : WebDavSourceCard
-        return <View key={source.id} source={source} status={statuses[source.id]} result={scanResult[source.id]} scanDisabled={!!scanning}
+        return <View key={source.id} source={source} status={statuses[source.id]} result={scanResult[source.id]} scanDisabled={!!scanning} scanning={scanning === source.id}
+          downloadDefault={defaultPending ? defaultChange.id === source.id : !!source.useForLxDownloads}
+          defaultPending={defaultPending} defaultError={defaultChange?.id === source.id ? defaultChange.error : undefined}
+          onSetDefault={() => { void setDefaultDirectory(source) }}
           cancelling={cancelling.includes(source.id)} profileName={profiles?.profiles.find(item => item.id === source.parserProfileId)?.name ??
             (profilesError ? '方案加载失败' : '方案不可用')} profilesLoading={profilesLoading} jobId={linkedSource === source.id ? linkedImport ?? undefined : undefined}
           confirm={confirm} onSongs={() => songs(source)} onMetadata={opener => setMetadata({ source, opener })}
@@ -370,7 +409,7 @@ export function MediaLibraryView() {
           onScan={showReceipt => { void scan(source, showReceipt) }} onCancel={() => { void cancelScan(source) }} onRemove={() => { void remove(source) }}
           onUpdated={() => { void readTask(source, true) }} onConfigured={(summary, showReceipt) => configured(source, summary, showReceipt)} />
       })}</div>
-      {more && <Button variant="outline" className="justify-self-start" disabled={loading} onClick={() => { void load(true) }}>显示更多位置</Button>}
+      {more && <Button variant="outline" className="justify-self-start" disabled={loading} onClick={() => { void load(true) }}>更多目录</Button>}
     </section>
     {metadata && <LocalMetadataDialog source={metadata.source} opener={metadata.opener} key={metadata.source.id}
       ingest={statuses[metadata.source.id]?.ingest} onClose={() => setMetadata(undefined)}

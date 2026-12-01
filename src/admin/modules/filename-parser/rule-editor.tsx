@@ -8,14 +8,14 @@ import type { ParserWorkspace, RuleDefinition, RuleInput } from './types'
 import { errorMessage, expressionFor } from './utils'
 import { inputClass, type WorkbenchConfirm, type WorkbenchHandle } from './workbench-dialog'
 import { TextArea, TextInput, WorkbenchForm } from '@/components/workbench/fields'
+import { fieldNames, filenameFields, FormatBuilder } from './rule-fields'
 
 export interface RuleEditorOptions { rule?: RuleDefinition; copy?: boolean; opener?: HTMLButtonElement }
-const fields = { artist: '歌手', title: '歌名', code: '编号', language: '语种', version: '版本', quality: '画质', extra: '附加' }
-
-export function RuleEditor({ options, workspace, format, disabled, workspaceConflict, confirm, onClose, onSaved, onReload, onGuard, ref }: {
+export function RuleEditor({ options, workspace, format, builder, disabled, workspaceConflict, confirm, onClose, onSaved, onReload, onGuard, ref }: {
   options: RuleEditorOptions
   workspace: ParserWorkspace
   format?: boolean
+  builder?: boolean
   disabled?: boolean
   workspaceConflict?: boolean
   confirm: WorkbenchConfirm
@@ -32,7 +32,7 @@ export function RuleEditor({ options, workspace, format, disabled, workspaceConf
     return {
       name: rule ? copy ? (rule.name + '（副本）').slice(0, 100) : rule.name : '',
       type: builtin?.type ?? (rule?.type === 'REGEX' ? 'REGEX' : 'TEMPLATE'),
-      expression: rule ? expressionFor(rule, workspace) : '{artist}-{title}',
+      expression: rule ? expressionFor(rule, workspace) : builder ? '{artist} - {title}' : '{artist}-{title}',
       builtinId: null,
     }
   })
@@ -46,6 +46,8 @@ export function RuleEditor({ options, workspace, format, disabled, workspaceConf
   const lock = useRef(false)
   const input = useRef<HTMLTextAreaElement>(null)
   const affected = workspace.definitions.find(value => value.id === id)?.referencedBy ?? []
+  const visual = builder && draft.type === 'TEMPLATE'
+  const suggestedName = visual ? fieldNames(draft.expression).slice(0, 100) : ''
 
   useEffect(() => {
     current.current = true
@@ -85,7 +87,12 @@ export function RuleEditor({ options, workspace, format, disabled, workspaceConf
 
   async function save() {
     if (lock.current || disabled || conflict) return
-    if (!draft.name.trim() || !draft.expression.trim()) {
+    const name = draft.name.trim() || suggestedName
+    if (visual && (!draft.expression.includes('{artist}') || !draft.expression.includes('{title}'))) {
+      setError('请选择歌手和歌名。')
+      return
+    }
+    if (!name || !draft.expression.trim()) {
       setError(format ? '请填写格式名称和表达式。' : '请填写名称和表达式。')
       return
     }
@@ -93,7 +100,7 @@ export function RuleEditor({ options, workspace, format, disabled, workspaceConf
     setBusy(true)
     setError('')
     try {
-      const value = { ...draft, name: draft.name.trim() }
+      const value = { ...draft, name }
       const result = id ? await ruleLibrary.update(id, workspace.revision, value) : await ruleLibrary.create(workspace.revision, value)
       if (!current.current) return
       const changed = result.changedId ?? id
@@ -108,22 +115,27 @@ export function RuleEditor({ options, workspace, format, disabled, workspaceConf
   }
 
   const display = format ? '格式' : '规则'
+  const expressionInput = <label className="grid gap-2 text-sm">{draft.type === 'TEMPLATE' ? '字段模板' : 'RE2 正则'}
+    <TextArea className={inputClass + ' py-2 font-mono'} aria-label={display + '表达式'} ref={input} maxLength={2048} rows={format ? 3 : 5}
+      placeholder={draft.type === 'TEMPLATE' ? '{title}-{artist}' : '(?P<title>[^-]+)-(?P<artist>[^-]+)'}
+      spellCheck={false} value={draft.expression} onChange={event => setDraft({ ...draft, expression: event.currentTarget.value })} />
+  </label>
   return <Dialog open onOpenChange={open => { if (!open) close() }}>
     <DialogContent className="sm:max-w-2xl" aria-describedby={undefined} showCloseButton={!busy} onPointerDownOutside={event => event.preventDefault()}
       onEscapeKeyDown={event => { if (busy) event.preventDefault() }} onCloseAutoFocus={event => {
         if (!opener?.isConnected) return
         event.preventDefault()
         opener.focus({ preventScroll: true })
-      }} header={<DialogHeader><DialogTitle>{format ? id ? '编辑自定义格式' : '自定义格式' : '编辑解析规则'}</DialogTitle></DialogHeader>}
+      }} header={<DialogHeader><DialogTitle>{builder ? '添加格式' : format ? id ? '编辑格式' : '自定义格式' : '编辑解析规则'}</DialogTitle></DialogHeader>}
       footer={<>
-        {conflict && <Button type="button" variant="outline" disabled={busy || disabled} onClick={() => { void reload() }}>{format ? '加载最新配置，保留编辑内容' : '加载最新规则库，保留编辑内容'}</Button>}
+        {conflict && <Button type="button" variant="outline" disabled={busy || disabled} onClick={() => { void reload() }}>刷新配置</Button>}
         <Button type="button" variant="outline" disabled={busy || disabled} onClick={close}>取消</Button>
         <Button type="submit" form="filename-rule-editor" disabled={busy || disabled || conflict}>{busy ? '保存中…' : format ? '保存格式' : '保存规则'}</Button>
       </>}>
       <WorkbenchForm id="filename-rule-editor" onSubmit={event => { event.preventDefault(); void save() }} className="grid gap-4">
         <fieldset disabled={busy || disabled} className="grid min-w-0 gap-3">
           <label className="grid gap-2 text-sm">{display}名称
-            <TextInput className={inputClass} aria-label={display + '名称'} placeholder={format ? '例如：歌名_歌手' : undefined} maxLength={100} value={draft.name} onChange={event => {
+            <TextInput className={inputClass} aria-label={display + '名称'} placeholder={suggestedName || undefined} maxLength={100} value={draft.name} onChange={event => {
               setDraft({ ...draft, name: event.currentTarget.value })
             }} /></label>
           <label className="grid gap-2 text-sm">{format ? '编写方式' : '规则类型'}
@@ -131,12 +143,12 @@ export function RuleEditor({ options, workspace, format, disabled, workspaceConf
               <option value="TEMPLATE">字段模板</option><option value="REGEX">高级正则（RE2）</option>
             </select>
           </label>
-          <label className="grid gap-2 text-sm">{draft.type === 'TEMPLATE' ? '字段模板（必含 artist、title）' : 'RE2 正则（必含 artist、title 命名组）'}
-            <TextArea className={inputClass + ' py-2 font-mono'} aria-label={display + '表达式'} ref={input} maxLength={2048} rows={format ? 3 : 5}
-              placeholder={draft.type === 'TEMPLATE' ? (format ? '{title}_{artist}' : '{title}-{artist}') : '(?P<title>[^-]+)-(?P<artist>[^-]+)'}
-              spellCheck={false} value={draft.expression} onChange={event => setDraft({ ...draft, expression: event.currentTarget.value })} /></label>
-          {draft.type === 'TEMPLATE' && <div className="flex flex-wrap gap-2">{Object.entries(fields).filter(([name]) => !format || ['artist','title','version','language'].includes(name)).map(([name, title]) =>
-            <Button key={name} type="button" size="sm" variant="outline" onClick={() => insert(name)}>{format && title + ' '}{'{'+name+'}'}</Button>)}</div>}
+          {visual ? <>
+            <FormatBuilder expression={draft.expression} onChange={expression => setDraft(value => ({ ...value, expression }))} />
+            <details><summary className="cursor-pointer text-sm text-muted-foreground">表达式</summary>{expressionInput}</details>
+          </> : expressionInput}
+          {!visual && draft.type === 'TEMPLATE' && <div className="flex flex-wrap gap-2">{Object.entries(filenameFields).map(([name, title]) =>
+            <Button key={name} type="button" size="sm" variant="outline" onClick={() => insert(name)}>{format ? title : '{'+name+'}'}</Button>)}</div>}
           {affected.length > 0 && <Alert><AlertTitle>保存{format ? '格式' : ''}会{format ? '立即' : ''}影响 {affected.length} 个引用方案：{affected.map(item => item.name).join('、')}</AlertTitle></Alert>}
           {error && <Alert variant="destructive"><AlertTitle>{error}</AlertTitle></Alert>}
         </fieldset>

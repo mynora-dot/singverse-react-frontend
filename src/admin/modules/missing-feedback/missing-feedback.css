@@ -1,7 +1,8 @@
 .sv-feedback { container: feedback / inline-size; }
-.sv-feedback-search { flex: 0 1 392px; margin-inline-start: auto; }
+.sv-feedback-search { flex: 0 1 280px; margin-inline-start: auto; }
 .sv-feedback-search [data-slot="search-toolbar-row"] { flex-wrap: nowrap; justify-content: space-between; gap: 8px; }
 .sv-feedback-search form { flex-grow: 1; }
+.sv-feedback .sv-feedback-list { border-color: var(--border); background: var(--card); box-shadow: none; }
 .sv-feedback-row {
   display: grid; min-width: 0; align-items: center; gap: 8px 14px; padding: 10px 14px;
   grid-template-columns: minmax(0, 1fr) minmax(0, .7fr);
@@ -11,7 +12,7 @@
 .sv-feedback-origin { grid-column: 1 / -1; }
 .sv-feedback-actions { display: flex; grid-column: 1 / -1; align-items: center; justify-content: flex-end; gap: 6px; }
 @container feedback (width >= 710px) {
-  .sv-feedback-row { grid-template-columns: minmax(0, 1.2fr) minmax(130px, .75fr) minmax(0, 1fr) auto; }
+  .sv-feedback-row { grid-template-columns: minmax(0, 1.2fr) minmax(130px, .75fr) minmax(0, 1fr) 142px; }
   .sv-feedback-head { display: grid; }
   .sv-feedback-row > * { grid-area: auto; }
 }

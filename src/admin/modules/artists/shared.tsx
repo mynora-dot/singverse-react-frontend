@@ -1,5 +1,5 @@
 import { CircleAlert } from 'lucide-react'
-import { useRef, type ReactNode } from 'react'
+import { useRef, type ReactNode, type RefObject } from 'react'
 import { NumberedPages } from '@/components/admin/numbered-pages'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -32,8 +32,9 @@ export function ErrorAlert({ error, children }: { error: string; children?: Reac
     {children && <AlertDescription>{children}</AlertDescription>}</Alert> : null
 }
 
-export function Modal({ title, description, busy = false, className, footer, onClose, children, drawer, hideTitle }: {
+export function Modal({ title, description, busy = false, className, footer, onClose, children, drawer, hideTitle, fallbackFocus }: {
   title: string; description: string; busy?: boolean; className?: string; footer?: ReactNode; drawer?: boolean; hideTitle?: boolean; onClose: () => void; children: ReactNode
+  fallbackFocus?: RefObject<HTMLElement | null>
 }) {
   const opener = useRef<HTMLElement | null>(null)
   const Content = drawer ? SheetContent : DialogContent
@@ -42,9 +43,10 @@ export function Modal({ title, description, busy = false, className, footer, onC
       onPointerDownOutside={event => event.preventDefault()}
       onOpenAutoFocus={() => { if (document.activeElement instanceof HTMLElement) opener.current = document.activeElement }}
       onCloseAutoFocus={event => {
-        if (!opener.current?.isConnected) return
+        const target = opener.current?.isConnected ? opener.current : fallbackFocus?.current
+        if (!target?.isConnected) return
         event.preventDefault()
-        opener.current.focus()
+        target.focus()
       }}>
       {children}
     </Content>

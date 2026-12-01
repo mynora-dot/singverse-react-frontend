@@ -1,12 +1,12 @@
+import { Check, LoaderCircle } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { DataPanel, StatusDot } from '@/components/admin'
+import { DataPanel } from '@/components/admin'
 import { Button } from '@/components/ui/button'
 import { duration, type Track } from './api'
 import { displayTrack, recordingVersion, versionNames } from './presentation'
-import { PlatformBadge, TrackArtwork, group, muted } from './ui'
+import { PlatformBadge, TrackArtwork, group } from './ui'
 
-const columns = 'lg:grid-cols-[2.5rem_minmax(0,2fr)_minmax(0,1fr)_5rem_7rem_6rem]'
 export function TrackPicker({ capabilities, tracks, selected, selectionTracks, disabled, filters, footer, onSelect, onDownload }: {
   capabilities?: Record<string, string[]>
   tracks: Track[]; selected: string[]; selectionTracks?: Track[]; disabled?: boolean;
@@ -32,34 +32,40 @@ export function TrackPicker({ capabilities, tracks, selected, selectionTracks, d
     onSelect([...selectedSet])
   }
 
-  return <DataPanel pagination={footer} bulkActions={<div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5">
+  return <DataPanel className="sv-lx-list" pagination={footer} bulkActions={<div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
       {filters && <div className="min-w-0 basis-full lg:grow lg:basis-auto">{filters}</div>}
       <div className={group + ' min-w-0 flex-1 gap-x-2 lg:flex-none'}>
-        <label className="flex min-h-8 items-center gap-1.5 text-xs sm:text-sm"><input ref={checkbox} type="checkbox" className="size-4 accent-primary" checked={all} disabled={disabled || !available.length} onChange={event => toggle(available, event.target.checked)} />{selectionTracks ? '选择当前显示歌曲' : '选择已读取歌曲'}</label>
-        <span className="text-xs text-muted-foreground" aria-live="polite">已选 {selectedTracks.length} 首{hidden > 0 && `（${hidden} 首在筛选结果外）`}</span>
+        <label className="flex min-h-8 items-center gap-1.5 text-xs sm:text-sm"><input ref={checkbox} type="checkbox" className="size-4 accent-primary" aria-label="全选当前列表" checked={all} disabled={disabled || !available.length} onChange={event => toggle(available, event.target.checked)} />全选</label>
+        <span className="text-xs text-muted-foreground" aria-live="polite">已选 {selectedTracks.length}{hidden > 0 && ` · 隐藏 ${hidden}`}</span>
       </div>
       <Button type="button" size="sm" className="ml-auto h-8 [@media(pointer:coarse)]:h-11" disabled={disabled || !selectedTracks.length} onClick={event => onDownload(selectedTracks, event.currentTarget)}>下载已选 ({selectedTracks.length})</Button>
     </div>}>
-    <div className={`hidden gap-2 border-b border-border bg-muted/70 px-3 py-1.5 text-xs font-medium text-muted-foreground lg:grid lg:gap-3 ${columns}`} aria-hidden="true">
-      <span /><span>歌曲 / 歌手</span><span>专辑</span><span>时长</span><span>平台</span><span className="text-right">操作</span>
-    </div>
     <ul aria-label="歌曲列表" className="divide-y divide-border">{tracks.map(track => {
       const shown = displayTrack(track)
       const version = recordingVersion(shown)
       const formats = capabilities?.[track.platform] ?? []
-      const highest = formats.includes('flac24bit') ? 'Hi-Res' : formats.includes('flac') ? 'FLAC' : formats.includes('320k') ? '320 kbps' : ''
-      return <li key={track.id} className={`grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 px-2 py-1.5 hover:bg-muted/40 lg:gap-3 lg:px-3 ${columns}`}>
-        <label className="relative grid h-11 place-items-center"><input type="checkbox" className="size-4 accent-primary" aria-label={`选择 ${shown.title}`} checked={selectedSet.has(track.id) && selectable(track)} disabled={disabled || !selectable(track)} onChange={event => toggle([track.id], event.target.checked)} /></label>
-        <div className="flex min-w-0 items-center gap-2"><TrackArtwork url={track.coverUrl} /><div className="min-w-0 wrap-anywhere"><strong className="text-[15px] sm:text-base">{shown.title}</strong><p className="text-xs text-muted-foreground">{shown.artists.join(' / ')}</p>{version !== 'other' && <small className="text-primary">{versionNames[version]}</small>}</div></div>
-        <p className={muted + ' hidden lg:block'}>{shown.album || '专辑未知'}</p><p className={muted + ' hidden tabular-nums lg:block'}>{duration(track.durationMs)}</p>
-        <div className="col-start-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 lg:col-auto">
-          <PlatformBadge platform={track.platform} />{highest && <span className="sv-media-spec" title="此音源声明支持的规格">{highest}</span>}<span className="text-xs text-muted-foreground lg:hidden">{duration(track.durationMs)} · {shown.album || '专辑未知'}</span>
+      const highest = formats.includes('flac24bit') || formats.includes('flac') ? 'FLAC' : formats.includes('320k') ? '320K' : ''
+      const artists = shown.artists.join(' / ')
+      const detail = [artists, shown.album, duration(track.durationMs)].filter(Boolean).join(' · ')
+      const saved = <><Check className="size-3.5" aria-hidden="true" />已入库</>
+      return <li key={track.id} className="sv-lx-track-row">
+        <label className="grid min-h-9 place-items-center"><input type="checkbox" className="size-4 accent-primary" aria-label={`选择 ${shown.title}`} checked={selectedSet.has(track.id) && selectable(track)} disabled={disabled || !selectable(track)} onChange={event => toggle([track.id], event.target.checked)} /></label>
+        <div className="flex min-w-0 items-center gap-2" title={detail}>
+          <TrackArtwork url={track.coverUrl} />
+          <div className="min-w-0"><strong className="block truncate text-sm sm:text-[15px]" title={shown.title}>{shown.title}</strong>
+            <p className="truncate text-xs text-muted-foreground">{artists || '歌手未知'}{version !== 'other' && <span className="text-primary"> · {versionNames[version]}</span>}</p>
+          </div>
         </div>
-        <div className="col-start-3 row-start-1 justify-self-end lg:col-auto lg:row-auto">
-          {track.downloading ? <StatusDot role="status">下载中</StatusDot>
-            : track.inLibrary ? track.songId ? <Link to={`/library/songs?detailSongId=${encodeURIComponent(track.songId)}`} className="inline-flex min-h-11 items-center text-xs text-primary hover:underline">已在曲库 ↗</Link> : <span className={muted}>已在曲库</span>
-            : capabilities && !formats.length ? <span className="text-xs text-muted-foreground">音源未覆盖</span>
-            : <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={event => onDownload([track], event.currentTarget)}>下载</Button>}
+        <div className="sv-lx-track-tags">
+          {highest && <span className="sv-lx-track-quality" title="音源支持的音质">{highest}</span>}
+          <span className="sv-lx-track-platform"><PlatformBadge platform={track.platform} short /></span>
+        </div>
+        <div className="sv-lx-track-action">
+          {track.downloading ? <span role="status" className="sv-lx-track-status" data-state="active"><LoaderCircle className="size-3.5 motion-safe:animate-spin" aria-hidden="true" />下载中</span>
+            : track.inLibrary ? track.songId ? <Link to={`/library/songs?detailSongId=${encodeURIComponent(track.songId)}`} className="sv-lx-track-status hover:underline" data-state="saved">{saved}</Link>
+              : <span className="sv-lx-track-status" data-state="saved">{saved}</span>
+            : capabilities && !formats.length ? <span className="text-xs text-muted-foreground">暂不可下</span>
+            : <Button type="button" size="sm" disabled={disabled} onClick={event => onDownload([track], event.currentTarget)}>下载</Button>}
         </div>
       </li>
     })}</ul>

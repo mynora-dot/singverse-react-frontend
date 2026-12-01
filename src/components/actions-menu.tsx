@@ -14,8 +14,8 @@ function visibleActions(menu: HTMLDivElement) {
   return [...menu.querySelectorAll<HTMLElement>(actionSelector)].filter(action => action.getClientRects().length > 0)
 }
 
-export function ActionsMenu({ label, children, triggerRef, floating = false, triggerClassName }: {
-  label: string; children: ReactNode; triggerRef?: RefObject<HTMLButtonElement | null>; floating?: boolean; triggerClassName?: string
+export function ActionsMenu({ label, children, triggerRef, floating = false, triggerClassName, menuClassName }: {
+  label: string; children: ReactNode; triggerRef?: RefObject<HTMLButtonElement | null>; floating?: boolean; triggerClassName?: string; menuClassName?: string
 }) {
   const [open, setOpen] = useState(false)
   const menuId = useId()
@@ -67,6 +67,7 @@ export function ActionsMenu({ label, children, triggerRef, floating = false, tri
   const options = open && <div ref={menu} id={menuId} role="group" aria-label={label} className={cn(
     'grid min-w-44 max-w-[calc(100vw-0.5rem)] gap-1 rounded-lg border border-border bg-card p-1 shadow-lg',
     floating ? 'fixed z-40 overflow-y-auto overscroll-contain' : 'absolute top-full right-0 z-20 mt-2',
+    menuClassName,
   )}
       onKeyDown={event => {
         if (floating && event.key === 'Tab') {

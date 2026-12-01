@@ -12,7 +12,7 @@ export const media = {
     if (filters) for (const [key, value] of Object.entries(filters)) if (value.trim()) query.set(key, value.trim())
     return authRequest<SourcePage>(`${base}?${query}`, 'GET', undefined, 10000, signal)
   },
-  save: (input: SourceInput, id?: string) => authRequest<MediaSource>(id ? `${base}/${encodeURIComponent(id)}` : base, id ? 'PUT' : 'POST', input),
+  save: (input: SourceInput, id?: string, signal?: AbortSignal) => authRequest<MediaSource>(id ? `${base}/${encodeURIComponent(id)}` : base, id ? 'PUT' : 'POST', input, 10000, signal),
   latestIngest: (id: string) => authRequest<{ id: string; state: string; error?: string } | undefined>(`${base}/${encodeURIComponent(id)}/ingest-tasks/latest`),
   scan: (id: string) => authRequest<ScanResult>(`${base}/${encodeURIComponent(id)}/scan`, 'POST', undefined, 60000),
   createTask: (id: string) => authRequest<ScanTask>(`${base}/${encodeURIComponent(id)}/scan-tasks`, 'POST'),

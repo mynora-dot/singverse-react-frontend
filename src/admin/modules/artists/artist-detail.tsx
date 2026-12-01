@@ -47,6 +47,7 @@ export function ArtistProfile({ artist, songs, page, total, loading, busy, error
         </div>
       </div>
     </div>
+    {!!artist.aliases?.length && <p className="text-sm text-muted-foreground wrap-anywhere"><strong className="mr-2 text-foreground">别名</strong>{artist.aliases.join('、')}</p>}
     <div className="grid gap-2">
       <div className="flex flex-wrap items-center gap-2" aria-label="歌手图片操作">
         <Button size="sm" variant="outline" disabled={busy} onClick={() => onImages('portrait')}><ImagePlus aria-hidden="true" />管理头像</Button>
