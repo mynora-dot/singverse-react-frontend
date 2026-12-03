@@ -28,7 +28,22 @@
   text-align: center;
 }
 
-.sv-song-card[data-selected] { outline: 2px solid var(--primary); outline-offset: 4px; }
+.sv-song-card {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--sv-radius-md);
+  background: color-mix(in oklab, var(--card) 92%, transparent);
+  box-shadow: var(--surface-highlight), var(--shadow-xs);
+}
+
+.sv-song-card-media {
+  border-block-end: 1px solid color-mix(in oklab, var(--border-subtle) 75%, transparent);
+}
+
+.sv-song-card[data-selected] {
+  border-color: var(--primary);
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
 
 .sv-song-card-cover::after {
   position: absolute;
@@ -45,13 +60,24 @@
   .sv-song-card-duration { translate: none; }
   .sv-song-card-play { pointer-events: none; opacity: 0; translate: 0 4px; }
 
+  .sv-song-card:hover {
+    background-color: var(--card-hover);
+    border-color: color-mix(in oklab, var(--primary) 22%, var(--border-subtle));
+    box-shadow: var(--surface-highlight), var(--shadow-md);
+  }
   .sv-song-card:is(:hover, :focus-within) .sv-song-card-cover::after { opacity: 1; }
   .sv-song-card:is(:hover, :focus-within) .sv-song-card-duration { translate: -3.25rem 0; }
   .sv-song-card:is(:hover, :focus-within) .sv-song-card-play { pointer-events: auto; opacity: 1; translate: none; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .sv-song-card { transition: transform var(--duration-normal) var(--ease-standard); }
+  .sv-song-card {
+    transition:
+      transform var(--duration-normal) var(--ease-standard),
+      box-shadow var(--duration-normal) var(--ease-standard),
+      border-color var(--duration-fast) var(--ease-standard),
+      background-color var(--duration-fast) var(--ease-standard);
+  }
   .sv-song-card-cover::after { transition: opacity var(--duration-normal) var(--ease-standard); }
   .sv-song-card-artwork { transition: transform var(--duration-moderate) var(--ease-standard); }
   .sv-song-card-duration { transition: translate var(--duration-normal) var(--ease-standard); }
@@ -218,7 +244,7 @@
   .sv-song-toolbar { --song-tool-height: 44px; }
 }
 
-.sv-song-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr)); gap: 20px 16px; }
+.sv-song-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr)); gap: 16px; }
 .sv-song-grid--wide { grid-template-columns: repeat(auto-fill, minmax(min(100%, 256px), 1fr)); }
 .sv-song-frame { display: grid; place-items: center; aspect-ratio: 16 / 10; }
 .sv-song-frame--audio { background: var(--sv-audio-frame); }

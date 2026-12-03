@@ -190,10 +190,10 @@ export function SongCards({ items, tags, selection, actions, loading, wide }: Di
         const video = !isAudioSong(playerSong)
         return (
           <article key={song.id} data-selected={selection?.has(song.id) || undefined}
-            className="sv-song-card sv-motion-stagger grid min-w-0 content-start gap-2 rounded-2xl"
+            className="sv-song-card sv-motion-stagger grid min-w-0 grid-rows-[auto_1fr] overflow-hidden"
             style={{ '--stagger-index': Math.min(index, 10) } as CSSProperties}>
-            <div className="relative">
-              <button type="button" className={cn('sv-song-card-cover relative block w-full overflow-hidden rounded-[var(--sv-radius-md)]', wide ? 'sv-song-frame' : 'aspect-square', wide && !video && 'sv-song-frame--audio')}
+            <div className="sv-song-card-media relative">
+              <button type="button" className={cn('sv-song-card-cover relative block w-full overflow-hidden', wide ? 'sv-song-frame' : 'aspect-square', wide && !video && 'sv-song-frame--audio')}
                 aria-label={`查看 ${title} 的详情`} onClick={event => actions.detail(song, event.currentTarget)}>
                 <SongCover songId={song.id} title={title} artist={artists} variant="original" metadata={song.metadata ?? null} ambient={wide && !video} trimLetterbox={video}
                   className={cn('sv-song-card-artwork rounded-none ring-0', wide && !video ? 'aspect-square h-full w-auto' : 'aspect-square size-full')} />
@@ -209,10 +209,10 @@ export function SongCards({ items, tags, selection, actions, loading, wide }: Di
                 <input type="checkbox" className="size-4" aria-label={`选择 ${title}`} checked={selection.has(song.id)} onChange={event => actions.select(song.id, event.target.checked)} />
               </label>}
             </div>
-            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1 px-0.5">
+            <div className="sv-song-card-body grid min-w-0 grid-cols-[minmax(0,1fr)_auto] content-center items-center gap-x-1 gap-y-0.5 px-3 py-2.5">
               <button type="button" className="block min-w-0 truncate rounded-sm text-left text-sm font-semibold hover:text-primary [@media(pointer:coarse)]:min-h-11"
                 title={rawTitle} onClick={event => actions.detail(song, event.currentTarget)}>{title}</button>
-              <SongEdit song={song} href={actions.review(song)} className="sv-song-card-edit size-7 [@media(pointer:coarse)]:size-11" />
+              <SongEdit song={song} href={actions.review(song)} className="sv-song-card-edit -me-1 size-7 [@media(pointer:coarse)]:size-11" />
               <p className="col-span-full flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
                 <span className="min-w-0 max-w-full truncate" title={artists}>{artists}</span>
                 {isReviewed(song) && <BadgeCheck className="size-3.5 shrink-0 text-primary" role="img" aria-label={reviewLabel(song)} />}
