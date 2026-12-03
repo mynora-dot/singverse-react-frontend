@@ -28,6 +28,13 @@ export function safeBusinessPage(value: unknown) {
   return typeof value === 'string' && value !== '/system/assistant' && /^\/(library|system)(\/|$)/.test(value) && !value.includes('\\') ? value : ''
 }
 
+export function isEmptyResult(value: unknown): boolean {
+  const object = record(value)
+  const collection = Array.isArray(value) ? value as unknown[] : ['items', 'songs', 'tracks', 'results', 'targets']
+    .map(key => object?.[key]).find((item): item is unknown[] => Array.isArray(item))
+  return !!collection && collection.length === 0
+}
+
 export function ResultContent({ value }: { value: unknown }) {
   const object = record(value)
   const collection = Array.isArray(value) ? value as unknown[] : ['items', 'songs', 'tracks', 'results', 'targets']
@@ -35,21 +42,21 @@ export function ResultContent({ value }: { value: unknown }) {
   const fields = Object.entries(object ?? {}).filter(([key, item]) => labels[key] && item != null && (typeof item !== 'object' || Array.isArray(item) && item.every(part => typeof part !== 'object')))
   const nested = Object.entries(object ?? {}).filter(([key, item]) => ['batch', 'result', 'counts', 'settings', 'evidence', 'playlist', 'favorites', 'usage', 'models', 'searches', 'features', 'progress', 'statistics', 'recipe'].includes(key) && item != null && typeof item === 'object')
   return (
-    <div className="grid min-w-0 gap-2 text-sm leading-relaxed">
-      {collection && <ul className="divide-y divide-border">
-        {collection.slice(0, 100).map((item, index) => <li className="flex items-start gap-3 py-2" key={index}>
-          <span className="w-6 shrink-0 text-xs tabular-nums text-muted-foreground">{index + 1}</span>
-          <div className="min-w-0"><strong className="font-medium wrap-anywhere">{name(item, index)}</strong><small className="block wrap-anywhere text-muted-foreground">{itemDetails(item)}</small></div>
+    <div className="grid min-w-0 gap-2 text-xs leading-relaxed">
+      {collection && <ul className="divide-y divide-(--border-subtle)">
+        {collection.slice(0, 100).map((item, index) => <li className="flex items-start gap-2.5 rounded-lg px-1.5 py-2 transition-colors hover:bg-muted/40" key={index}>
+          <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-md bg-muted/70 text-[11px] font-medium tabular-nums text-muted-foreground">{index + 1}</span>
+          <div className="min-w-0 flex-1"><strong className="block truncate text-[13px] font-medium">{name(item, index)}</strong>{itemDetails(item) && <small className="block truncate text-xs text-muted-foreground">{itemDetails(item)}</small>}</div>
         </li>)}
-        {!collection.length && <li className="py-2 text-muted-foreground">没有符合条件的项目</li>}
-        {collection.length > 100 && <li className="py-2">其余 {collection.length - 100} 项可在业务页面查看</li>}
+        {!collection.length && <li className="py-1.5 text-muted-foreground">0 条匹配结果</li>}
+        {collection.length > 100 && <li className="py-1.5 text-muted-foreground">其余 {collection.length - 100} 项可在业务页面查看</li>}
       </ul>}
-      {collection?.some(item => record(item)?.id) && <details className="text-sm text-muted-foreground">
-        <summary className="min-h-9 py-1 underline">查看对象标识（{collection.length} 项）</summary>
-        {collection.map((item, index) => record(item)?.id ? <div key={index} className="grid gap-0.5 py-1"><strong>{name(item, index)}</strong><code className="wrap-anywhere">{String(record(item)!.id)}</code></div> : null)}
+      {collection?.some(item => record(item)?.id) && <details className="text-xs text-muted-foreground">
+        <summary className="cursor-pointer py-1 hover:text-foreground">对象标识（{collection.length}）</summary>
+        {collection.map((item, index) => record(item)?.id ? <div key={index} className="grid gap-0.5 py-1"><strong className="text-foreground">{name(item, index)}</strong><code className="font-mono text-[11px] wrap-anywhere">{String(record(item)!.id)}</code></div> : null)}
       </details>}
-      {!!fields.length && <dl className="grid grid-cols-[minmax(4.5rem,1fr)_minmax(0,3fr)] gap-x-3 gap-y-1">
-        {fields.map(([key, item]) => <Fragment key={key}><dt className="text-muted-foreground">{labels[key]}</dt><dd className="wrap-anywhere">{display(item)}</dd></Fragment>)}
+      {!!fields.length && <dl className="grid grid-cols-[minmax(4rem,auto)_minmax(0,1fr)] gap-x-3 gap-y-1">
+        {fields.map(([key, item]) => <Fragment key={key}><dt className="text-muted-foreground">{labels[key]}</dt><dd className="tabular-nums wrap-anywhere">{display(item)}</dd></Fragment>)}
       </dl>}
       {nested.map(([key, item]) => <ResultContent key={key} value={item} />)}
       {['string', 'number', 'boolean'].includes(typeof value) && <p className="whitespace-pre-wrap wrap-anywhere">{display(value)}</p>}

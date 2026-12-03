@@ -1,4 +1,4 @@
-import { ArrowRight, ChevronDown, Cpu, ExternalLink, HardDrive, Headphones, LoaderCircle, MemoryStick, Monitor, Server, Sparkles, Zap } from 'lucide-react'
+import { ArrowRight, Check, ChevronDown, Copy, Cpu, ExternalLink, HardDrive, Headphones, LoaderCircle, MemoryStick, Monitor, RefreshCw, Server, Sparkles, Terminal, Zap } from 'lucide-react'
 import { useEffect, useImperativeHandle, useRef, useState, type KeyboardEvent, type Ref } from 'react'
 import { useLocation } from 'react-router'
 import { Alert, AlertTitle } from '@/components/ui/alert'
@@ -143,6 +143,169 @@ function AudioDevices({ node, profile, busy, verify, select, models, environment
         {node.environment.error && <p className="rounded-lg bg-destructive/10 px-2.5 py-1.5 font-mono text-[11px] text-destructive wrap-anywhere">{node.environment.error}</p>}
       </div>
     </details>
+  </section>
+}
+
+function EnvironmentPanel({ node, plan, deployment, audio, busy, onRefresh, onModels, onDevices }: {
+  node?: Node
+  plan?: ReturnType<typeof audioPlanStatus>
+  deployment: NonNullable<Node['deployment']>['profiles']
+  audio: boolean
+  busy: boolean
+  onRefresh: () => void
+  onModels: () => void
+  onDevices: () => void
+}) {
+  const [copiedKey, setCopiedKey] = useState('')
+  const timerRef = useRef<number>(0)
+  useEffect(() => () => window.clearTimeout(timerRef.current), [])
+
+  async function copyText(key: string, text: string) {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopiedKey(key)
+      window.clearTimeout(timerRef.current)
+      timerRef.current = window.setTimeout(() => setCopiedKey(''), 1800)
+    } catch { /* ignore clipboard errors */ }
+  }
+
+  const isRunning = busy || plan?.running
+  const isReady = plan ? plan.ready : !!node
+  const statusTitle = plan ? (plan.ready ? '运行环境就绪' : plan.tag) : '计算节点运行环境'
+  const platformLabel = node ? `${node.environment.system} / ${node.environment.architecture}` : ''
+
+  return <section className="grid min-w-0 gap-4" aria-label="运行环境">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-(--border-subtle) bg-card/86 px-4 py-3 shadow-(--shadow-xs)" role="status">
+      <div className="flex min-w-0 items-center gap-2.5">
+        {isRunning ? (
+          <LoaderCircle className="size-4 shrink-0 text-primary motion-safe:animate-spin" aria-hidden="true" />
+        ) : (
+          <span className={`size-2 shrink-0 rounded-full ${isReady ? 'sv-status-breathe bg-success' : 'bg-warning'}`} aria-hidden="true" />
+        )}
+        <div className="min-w-0">
+          <h3 className="text-sm font-semibold">{statusTitle}</h3>
+          {plan && !plan.ready && plan.action === 'environment' && (
+            <p className="mt-0.5 text-xs text-muted-foreground wrap-anywhere">{plan.hint}</p>
+          )}
+        </div>
+      </div>
+      <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+        {plan && !plan.ready && (plan.action === 'models' ? (
+          <Button size="sm" disabled={busy || !node} onClick={onModels}>准备伴奏</Button>
+        ) : !!plan.entries.length && (
+          <Button size="sm" variant="outline" disabled={busy} onClick={onDevices}>处理设备</Button>
+        ))}
+        <Button size="sm" variant="outline" disabled={busy || !audio} aria-label="重新检测运行环境" onClick={onRefresh}>
+          <RefreshCw className={`size-3.5 ${busy ? 'motion-safe:animate-spin' : ''}`} aria-hidden="true" />
+          重新检测
+        </Button>
+      </div>
+    </div>
+
+    {node && (
+      <article className="grid min-w-0 gap-3.5 rounded-2xl border border-(--border-subtle) bg-card/88 p-4 shadow-(--shadow-xs)">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-secondary text-primary">
+            <Server className="size-4" aria-hidden="true" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <strong className="truncate text-sm font-semibold" title={node.environment.processor || platformLabel}>
+                {node.environment.processor || platformLabel}
+              </strong>
+              {node.environment.processor && <Badge variant="secondary" className="font-mono text-[11px]">{platformLabel}</Badge>}
+            </div>
+            {node.limits && (
+              <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                内存预算 {bytes(node.limits.audioProcessBudgetBytes)} · 磁盘预留 {bytes(node.limits.minimumFreeBytes)}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          <div className="flex items-center gap-2.5 rounded-xl bg-muted/45 px-3.5 py-2.5">
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-card text-primary shadow-(--shadow-xs)">
+              <MemoryStick className="size-4" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <strong className="block truncate text-[15px] font-semibold tabular-nums">{bytes(node.memoryAvailableBytes)}</strong>
+              <span className="text-[11px] text-muted-foreground">可用内存</span>
+            </div>
+          </div>
+          <div className="flex items-center gap-2.5 rounded-xl bg-muted/45 px-3.5 py-2.5">
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-card text-primary shadow-(--shadow-xs)">
+              <HardDrive className="size-4" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <strong className="block truncate text-[15px] font-semibold tabular-nums">{bytes(node.diskFreeBytes)}</strong>
+              <span className="text-[11px] text-muted-foreground">剩余存储</span>
+            </div>
+          </div>
+        </div>
+
+        {node.environment.error && (
+          <p className="rounded-xl bg-destructive/10 px-3 py-2 font-mono text-xs text-destructive wrap-anywhere">{node.environment.error}</p>
+        )}
+      </article>
+    )}
+
+    {!!deployment.length && (
+      <details open className="group min-w-0 overflow-hidden rounded-2xl border border-(--border-subtle) bg-card/88 shadow-(--shadow-xs)">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 py-2.5 text-sm font-medium transition-colors hover:bg-muted/35 [&::-webkit-details-marker]:hidden">
+          <span className="flex items-center gap-2">
+            <Terminal className="size-4 text-primary" aria-hidden="true" />
+            当前设备的部署信息
+            <Badge variant="secondary" className="tabular-nums">{deployment.length}</Badge>
+          </span>
+          <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
+        </summary>
+        <div className="grid min-w-0 gap-3.5 border-t border-(--border-subtle) p-4">
+          {deployment.map(item => {
+            const isGpu = item.backend.toLowerCase() !== 'cpu'
+            const cmdKey = `cmd:${item.backend}`
+            const imgKey = `img:${item.backend}`
+            return <div key={item.backend} className="grid min-w-0 gap-2.5 not-first:border-t not-first:border-(--border-subtle) not-first:pt-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-secondary text-primary">
+                    {isGpu ? <Zap className="size-3.5" aria-hidden="true" /> : <Cpu className="size-3.5" aria-hidden="true" />}
+                  </span>
+                  <h4 className="truncate text-sm font-semibold">{backendName(item.backend)}</h4>
+                </div>
+                <Badge variant={item.included ? 'success' : 'secondary'}>
+                  {item.included ? '当前环境已包含' : '当前环境未包含'}
+                </Badge>
+              </div>
+
+              <div className="flex min-w-0 items-center justify-between gap-2 rounded-xl bg-muted/45 px-3 py-2 text-xs">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="shrink-0 text-muted-foreground">镜像</span>
+                  <code className="truncate font-mono text-foreground" title={item.image}>{item.image}</code>
+                </div>
+                <button type="button" onClick={() => { void copyText(imgKey, item.image) }} aria-label="复制镜像名称"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-card hover:text-foreground">
+                  {copiedKey === imgKey ? <><Check className="size-3 text-success" aria-hidden="true" />已复制</> : <Copy className="size-3" aria-hidden="true" />}
+                </button>
+              </div>
+
+              <div className="min-w-0 overflow-hidden rounded-xl border border-(--border-subtle) bg-muted/55">
+                <div className="flex items-center justify-between gap-2 border-b border-(--border-subtle) bg-muted/40 px-3 py-1.5">
+                  <span className="font-mono text-[11px] text-muted-foreground">Docker Compose</span>
+                  <button type="button" onClick={() => { void copyText(cmdKey, item.command) }} aria-label="复制部署命令"
+                    className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-card hover:text-foreground">
+                    {copiedKey === cmdKey ? <><Check className="size-3 text-success" aria-hidden="true" />已复制</> : <><Copy className="size-3" aria-hidden="true" />复制命令</>}
+                  </button>
+                </div>
+                <pre className="m-0 overflow-x-auto px-3 py-2.5 font-mono text-xs leading-relaxed whitespace-pre-wrap break-all text-foreground">
+                  <code>{item.command}</code>
+                </pre>
+              </div>
+            </div>
+          })}
+        </div>
+      </details>
+    )}
   </section>
 }
 
@@ -310,25 +473,8 @@ export function ComputeOverview({ connected, capabilities, onConnect, onGuard, r
           models={() => show('models')} environment={() => show('environment')} refresh={refreshEnvironment} />
           : drawer === 'models' && node ? <NodeTab modelsOnly node={node} nodeError={nodeError} readiness={readiness(node,nodeError)}
             reload={refresh => reloadNode(refresh,true)} onBusyChange={setModelsBusy} />
-            : drawer === 'environment' ? <section className="grid gap-3">
-              {plan && !plan.ready && <>
-                <h3 className="font-semibold">{plan.tag}</h3>
-                {plan.action === 'environment' && <p className="text-sm text-muted-foreground">{plan.hint}</p>}
-                {plan.action === 'models' ? <Button disabled={busy || !node} className="justify-self-start" onClick={() => show('models')}>准备伴奏</Button>
-                  : !!plan.entries.length && <Button variant="outline" disabled={busy} className="justify-self-start" onClick={() => show('audio')}>处理设备</Button>}
-              </>}
-              {node && <dl className="grid grid-cols-[auto_1fr] gap-2 text-sm">
-                <dt>系统</dt><dd>{node.environment.system} / {node.environment.architecture}</dd>
-                {node.environment.processor && <><dt>处理器</dt><dd>{node.environment.processor}</dd></>}
-                <dt>可用内存</dt><dd>{bytes(node.memoryAvailableBytes)}</dd>
-                <dt>剩余存储</dt><dd>{bytes(node.diskFreeBytes)}</dd>
-              </dl>}
-              {!!deployment.length && <details className="text-sm"><summary>当前设备的部署信息</summary>{deployment.map(item => <section className="my-3 grid gap-1 border-t border-border py-2.5" key={item.backend}>
-                <h4 className="font-medium">{backendName(item.backend)} <span className="text-muted-foreground">{item.included ? '当前环境已包含' : '当前环境未包含'}</span></h4>
-                <p className="wrap-anywhere">镜像：{item.image}</p><code className="wrap-anywhere">{item.command}</code>
-              </section>)}</details>}
-              <Button variant="outline" disabled={busy || !audio} className="justify-self-start" onClick={refreshEnvironment}>重新检测运行环境</Button>
-            </section> : <div className="grid gap-2"><p className="text-sm text-muted-foreground">{nodeError || '正在读取节点信息…'}</p>
+            : drawer === 'environment' ? <EnvironmentPanel node={node} plan={plan} deployment={deployment} audio={audio} busy={busy}
+              onRefresh={refreshEnvironment} onModels={() => show('models')} onDevices={() => show('audio')} /> : <div className="grid gap-2"><p className="text-sm text-muted-foreground">{nodeError || '正在读取节点信息…'}</p>
               <Button variant="outline" className="justify-self-start" disabled={nodeLoading} onClick={() => { void reloadNode(true) }}>重新读取</Button></div>}
       {actionError && <Alert variant="destructive"><AlertTitle>{actionError}</AlertTitle></Alert>}
     </ComputeDrawer>}
