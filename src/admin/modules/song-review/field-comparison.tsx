@@ -107,26 +107,26 @@ export function FieldComparison({ idPrefix, before, draft, currentCover, draftCo
   return <>
     <div className="sv-review-pane-heading h-11 min-w-0 shrink-0 items-center justify-between gap-2 px-[var(--review-gutter)]">
       <div className="flex min-w-0 items-center gap-1.5">
-        <h3 className="min-w-0 text-sm font-semibold">字段核对与预览</h3>
+        <h3 className="min-w-0 text-sm font-semibold">核对歌曲信息</h3>
         {versionWarning && <span className="shrink-0 text-warning" role="img" aria-label={versionWarning} title={versionWarning}>
           <TriangleAlert className="size-3.5" aria-hidden="true" />
         </span>}
       </div>
       <div className="flex shrink-0 items-center gap-1 sm:gap-3">
         {draft.selected && <Button type="button" size="sm" variant="ghost" className="h-8 px-1.5 text-xs text-muted-foreground hover:text-foreground"
-          aria-label="取消候选" title="取消候选" disabled={busy} onClick={onClearCandidate}>
-          <X className="size-3.5 sm:hidden" aria-hidden="true" /><span className="hidden sm:inline">取消候选</span>
+          aria-label="取消选用" title="取消选用" disabled={busy} onClick={onClearCandidate}>
+          <X className="size-3.5 sm:hidden" aria-hidden="true" /><span className="hidden sm:inline">取消选用</span>
         </Button>}
         <label className="inline-flex min-h-8 shrink-0 items-center gap-1.5 text-xs font-medium">
           <input id={idPrefix + '-changes'} type="checkbox" role="switch" className="peer sr-only" checked={onlyChanges}
             onChange={event => { setOnlyChanges(event.target.checked); if (scroll.current) scroll.current.scrollTop = 0 }} />
           <span aria-hidden="true" className="relative h-4 w-7 rounded-full bg-border after:absolute after:start-0.5 after:top-0.5 after:size-3 after:rounded-full after:bg-card peer-checked:bg-primary peer-checked:after:translate-x-3 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring" />
-          仅看有变更项
+          只看有变化的信息
         </label>
       </div>
     </div>
     <div ref={scroll} className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
-      role="region" aria-label="字段对比列表" tabIndex={0}>
+      role="region" aria-label="歌曲信息对比" tabIndex={0}>
       <div className="grid min-w-0 gap-3 px-[var(--review-gutter)] pt-1 pb-4">
         {!!primaryFields.length && (
           <div className="sv-review-changes-group divide-y divide-(--border-subtle) overflow-hidden rounded-2xl border border-(--border-subtle) bg-card/90 shadow-(--shadow-xs)">
@@ -149,19 +149,19 @@ export function FieldComparison({ idPrefix, before, draft, currentCover, draftCo
               <button type="button" aria-expanded={unchangedExpanded}
                 className="flex min-h-10 w-full items-center justify-between gap-2 px-4 py-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
                 onClick={() => setShowUnchanged(value => !value)}>
-                <span>其余 {unchangedCount} 项未变更字段</span>
+                <span>其余 {unchangedCount} 项信息</span>
                 <ChevronDown className={cn('size-3.5 transition-transform', unchangedExpanded && 'rotate-180')} aria-hidden="true" />
               </button>
             )}
             {unchangedExpanded && (
               <div className={cn('grid min-w-0', primaryFields.length > 0 && 'border-t border-(--border-subtle)')}>
                 {(ordinary.length > 0 || coverInOtherFields) && (
-                  <table role="table" aria-label="其他字段" className="sv-review-ordinary-fields w-full min-w-0 text-sm">
+                  <table role="table" aria-label="其他歌曲信息" className="sv-review-ordinary-fields w-full min-w-0 text-sm">
                     <thead role="rowgroup" className="text-xs text-muted-foreground">
                       <tr role="row" className="sv-review-ordinary-row min-h-9">
-                        <th role="columnheader" scope="col" className="text-start font-medium">字段</th>
-                        <th role="columnheader" scope="col" className="text-start font-medium">当前值</th>
-                        <th role="columnheader" scope="col" className="text-start font-medium">草稿值</th>
+                        <th role="columnheader" scope="col" className="text-start font-medium">项目</th>
+                        <th role="columnheader" scope="col" className="text-start font-medium">当前信息</th>
+                        <th role="columnheader" scope="col" className="text-start font-medium">修改后</th>
                       </tr>
                     </thead>
                     <tbody role="rowgroup">

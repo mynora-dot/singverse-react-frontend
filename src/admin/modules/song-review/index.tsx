@@ -276,7 +276,7 @@ function SongReview({ songId, initialCandidates, batchId, itemId, autoSelectThre
           <DialogHeader className="relative min-h-9 flex-row items-center justify-between gap-3 pr-0">
             <div className="flex min-w-0 flex-1 items-center gap-3">
               <DialogTitle ref={dialogTitle} tabIndex={-1} className="shrink-0 text-base font-semibold outline-none">核对歌曲信息</DialogTitle>
-              <DialogDescription className="sr-only">搜索歌曲候选，核对字段并应用所选变更。</DialogDescription>
+              <DialogDescription className="sr-only">查找歌曲，核对歌名、歌手等信息，再保存所选修改。</DialogDescription>
               {context && draft && !result && (
                 <>
                   <span aria-hidden="true" className="hidden h-4 w-px shrink-0 bg-border sm:block" />
@@ -302,7 +302,7 @@ function SongReview({ songId, initialCandidates, batchId, itemId, autoSelectThre
           <div className="flex shrink-0 gap-2">
             <Button type="button" size="sm" variant="outline" className="px-2.5 sm:px-4" disabled={busy} onClick={close}>取消</Button>
             <Button type="button" size="sm" className="px-2.5 sm:px-4" disabled={busy || uploading || !state.changed.length} onClick={() => void apply()}>
-              {busy ? '正在应用…' : `应用更新 (${state.changed.length})`}
+              {busy ? '正在保存…' : `保存 ${state.changed.length} 项修改`}
             </Button>
           </div>
         </>
@@ -332,24 +332,24 @@ function SongReview({ songId, initialCandidates, batchId, itemId, autoSelectThre
                 <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => startEdit('title')}>手工编辑</Button>
               </AlertDescription>
             </Alert> : state.warning && <p role="status" className="max-h-12 shrink-0 overflow-y-auto px-6 py-1 text-xs text-muted-foreground wrap-anywhere">{state.warning}</p>}
-            {!wide && <div className="flex shrink-0 gap-1 border-b border-border px-6" role="tablist" aria-label="审核工作区" onKeyDown={navigateTabs}>
+            {!wide && <div className="flex shrink-0 gap-1 border-b border-border px-6" role="tablist" aria-label="歌曲信息" onKeyDown={navigateTabs}>
               <Button ref={compareTab} id={id + '-compare-tab'} type="button" role="tab" data-review-tab="compare" aria-controls={id + '-compare'}
                 aria-selected={panel === 'compare'} tabIndex={panel === 'compare' ? 0 : -1} variant="ghost" size="sm"
-                className="rounded-none border-b-2 border-transparent px-2 aria-selected:border-primary aria-selected:text-primary" onClick={() => setPanel('compare')}>核对与编辑字段</Button>
+                className="rounded-none border-b-2 border-transparent px-2 aria-selected:border-primary aria-selected:text-primary" onClick={() => setPanel('compare')}>核对与编辑</Button>
               <Button id={id + '-candidates-tab'} type="button" role="tab" data-review-tab="candidates" aria-controls={id + '-candidates'}
                 aria-selected={panel === 'candidates'} tabIndex={panel === 'candidates' ? 0 : -1} variant="ghost" size="sm"
-                className="rounded-none border-b-2 border-transparent px-2 aria-selected:border-primary aria-selected:text-primary" onClick={() => setPanel('candidates')}>查找匹配候选</Button>
+                className="rounded-none border-b-2 border-transparent px-2 aria-selected:border-primary aria-selected:text-primary" onClick={() => setPanel('candidates')}>查找歌曲</Button>
             </div>}
             <div className="grid min-h-0 min-w-0 flex-1 grid-cols-1 overflow-hidden md:grid-cols-[330px_minmax(0,1fr)]">
               <section id={id + '-candidates'} role={wide ? undefined : 'tabpanel'}
-                aria-labelledby={wide ? undefined : id + '-candidates-tab'} aria-label={wide ? '歌曲候选' : undefined}
+                aria-labelledby={wide ? undefined : id + '-candidates-tab'} aria-label={wide ? '歌曲搜索结果' : undefined}
                 className={cn('sv-review-candidate-pane flex min-h-0 min-w-0 flex-col', wide && 'border-e border-border/70', !wide && panel !== 'candidates' && 'hidden')}>
                 <CandidateList candidates={candidates} total={state.candidates.length} selected={draft.selected?.id} busy={busy}
                   pending={pending} searched={state.searched} searchError={!!state.searchError} hasPlatforms={!!state.available.length}
                   onSelect={choose} onSettings={openSettings} onEdit={() => startEdit('title')} />
               </section>
               <section id={id + '-compare'} role={wide ? undefined : 'tabpanel'}
-                aria-labelledby={wide ? undefined : id + '-compare-tab'} aria-label={wide ? '歌曲资料预览与审核' : undefined}
+                aria-labelledby={wide ? undefined : id + '-compare-tab'} aria-label={wide ? '核对与编辑歌曲信息' : undefined}
                 className={cn('sv-review-field-pane flex min-h-0 min-w-0 flex-col', !wide && panel !== 'compare' && 'hidden')}>
                 <FieldComparison idPrefix={id} before={context.values} draft={draft} currentCover={currentCover} draftCover={draftCover}
                   coverOpen={coverOpen} zoom={zoom} lyricsState={state.lyricsState} lyricsError={state.lyricsError}
@@ -367,7 +367,7 @@ function SongReview({ songId, initialCandidates, batchId, itemId, autoSelectThre
         </div>}
   </>
 
-  if (inline) return <section className="sv-song-review sv-song-review--inline flex min-h-0 flex-1 flex-col" aria-label="多平台刮削对比">
+  if (inline) return <section className="sv-song-review sv-song-review--inline flex min-h-0 flex-1 flex-col" aria-label="对比不同平台的歌曲信息">
     {header && <div className="min-w-0 shrink-0 border-b border-(--border-subtle) pb-2.5">{header}</div>}
     {body}
     <footer className="sv-glass-panel sticky bottom-0 z-10 mt-auto flex min-w-0 shrink-0 flex-wrap items-center justify-end gap-2 border-t border-(--border-subtle) px-2 py-2.5">{footer}</footer>

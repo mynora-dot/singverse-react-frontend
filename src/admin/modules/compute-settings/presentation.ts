@@ -1,5 +1,5 @@
 import type { Backend, Model, Node, SeparationProfile } from '../audio-processing/api'
-import { backendName, backendStates, generationProfiles, generationProfileNames } from '../audio-processing/presentation'
+import { advancedAudioResourceWarning, backendName, backendStates, generationProfiles, generationProfileNames } from '../audio-processing/presentation'
 import { isRelevantBackend } from '../audio-processing/node-hardware'
 
 export const audioPlans = generationProfiles.map(id => ({ id, label: generationProfileNames[id] }))
@@ -60,6 +60,7 @@ export function audioPlanStatus(node: Node, profile: SeparationProfile) {
     : profile === 'AI_CLEAN' ? capability?.ready === true && !!selected && cpu?.state === 'AVAILABLE'
       : (capability ? capability.ready : !!selected) && !!selected && selectedBackend?.state === 'AVAILABLE' && node.resourceReady !== false
   const missingRuntime = !!candidate && ['IMAGE_MISSING', 'RUNTIME_MISSING', 'MODEL_UNSUPPORTED'].includes(candidate.state)
+  const resourceWarning = profile === 'LEGACY_DEMUCS' ? advancedAudioResourceWarning(node) : undefined
   const modelBusy = ['DOWNLOADING', 'IMPORTING', 'VERIFYING'].includes(node.operation.state)
   let tag = '待验证'
   let title = '先验证，再开始生成'
@@ -98,10 +99,10 @@ export function audioPlanStatus(node: Node, profile: SeparationProfile) {
     title = '先准备伴奏功能'
     hint = '安装完成后可验证设备。'
     action = 'models'
-  } else if (profile === 'LEGACY_DEMUCS' && node.resourceReady === false) {
-    tag = '资源不足'
-    title = '先释放内存或存储空间'
-    hint = '当前资源低于节点预算，释放后重新读取准备情况。'
+  } else if (resourceWarning) {
+    tag = resourceWarning.title
+    title = tag
+    hint = resourceWarning.hint
     action = 'environment'
   } else if (candidate.state === 'MODEL_MISSING') {
     tag = '待准备'
@@ -113,5 +114,5 @@ export function audioPlanStatus(node: Node, profile: SeparationProfile) {
     title = '上次验证未通过'
     hint = backendReason(candidate)
   }
-  return { tag, title, hint, action, ready, installed, model, candidate, entries, selected, running, missingRuntime, operation, supported, hardwareHint }
+  return { tag, title, hint, action, ready, installed, model, candidate, entries, selected, running, missingRuntime, operation, supported, hardwareHint, resourceWarning }
 }

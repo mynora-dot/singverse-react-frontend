@@ -9,10 +9,10 @@ export function SongLibraryToolbar({ lenses, shortcuts, children }: { lenses?: R
   </section>
 }
 
-export function SongResultCount({ loading, count, error }: { loading: boolean; count?: number; error?: string }) {
+export function SongResultCount({ loading, count, error, unit = '首' }: { loading: boolean; count?: number; error?: string; unit?: '首' | '个文件' }) {
   return <p role="status" className="sv-song-toolbar-result">
     {loading ? <><LoaderCircle className="size-3.5 motion-safe:animate-spin" aria-hidden="true" />正在读取曲库…</>
-      : error ? '读取失败' : <>共 <span className="tabular-nums">{(count ?? 0).toLocaleString('zh-CN')}</span> 首</>}
+      : error ? '读取失败' : <>共 <span className="tabular-nums">{(count ?? 0).toLocaleString('zh-CN')}</span> {unit}</>}
   </p>
 }
 
@@ -44,8 +44,8 @@ export function SongColumnsMenu<Column extends string>({ columns, visible, defau
     event.currentTarget.open = false
     trigger.current?.focus()
   }}>
-    <summary ref={trigger} className="sv-song-tool-button sv-song-columns-trigger" aria-label="显示列" title="显示列">
-      <Columns3 className="size-4 shrink-0" aria-hidden="true" /><span>显示列</span>
+    <summary ref={trigger} className="sv-song-tool-button sv-song-columns-trigger" aria-label="显示内容" title="显示内容">
+      <Columns3 className="size-4 shrink-0" aria-hidden="true" /><span>显示内容</span>
     </summary>
     <div className="sv-song-columns-menu">
       <label className="flex min-h-11 cursor-pointer items-center gap-2 border-b border-border px-2 text-sm">
@@ -55,7 +55,7 @@ export function SongColumnsMenu<Column extends string>({ columns, visible, defau
         <input type="checkbox" className="size-4 accent-primary" checked={visible.includes(column.id)}
           onChange={event => onChange(event.target.checked ? [...visible, column.id] : visible.filter(id => id !== column.id))} />{column.name}
       </label>)}
-      <Button type="button" variant="ghost" size="sm" onClick={() => onChange(defaults)}>恢复默认列</Button>
+      <Button type="button" variant="ghost" size="sm" onClick={() => onChange(defaults)}>恢复默认选择</Button>
     </div>
   </details>
 }

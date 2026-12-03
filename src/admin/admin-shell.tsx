@@ -161,9 +161,9 @@ export function AdminShell({ account }: { account: Account }) {
     params.delete('page')
     params.delete('search')
     params.delete('q')
+    params.delete('lens')
     if (songQuery?.has('view')) params.set('view', songQuery.get('view')!)
     if (search.trim()) params.set(byPath ? 'q' : 'search', search.trim())
-    params.set('lens', byPath || browsingSongs ? 'songs' : 'formal')
     void navigate({ pathname: '/library/songs', search: params.toString(), hash: songQuery ? location.hash : '' }, { replace: !!songQuery })
   }
 

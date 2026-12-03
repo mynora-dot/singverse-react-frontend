@@ -145,7 +145,8 @@ export const generationProfileNames: Record<GenerationProfile, string> = { DSP_F
 const profileNames: Record<SeparationProfile, string> = { DSP_FAST: '极速档', AI_CLEAN: '轻量 AI（历史版本）', LEGACY_DEMUCS: '高级档' }
 export function profileName(profile?: SeparationProfile) { return profileNames[profile || 'LEGACY_DEMUCS'] }
 export function profileReady(capabilities: SeparationCapabilities | undefined, profile: SeparationProfile, legacyReady: boolean) {
-  return capabilities ? capabilities.profiles.some(item => item.id === profile && item.ready) : profile === 'LEGACY_DEMUCS' && legacyReady
+  if (profile === 'LEGACY_DEMUCS' && !legacyReady) return false
+  return capabilities ? capabilities.profiles.some(item => item.id === profile && item.ready) : profile === 'LEGACY_DEMUCS'
 }
 export function profileBackends(capabilities: SeparationCapabilities | undefined, profile: SeparationProfile, legacy: import('./api').Backend[]) {
   if (profile === 'DSP_FAST') return [{ id: 'cpu', state: 'AVAILABLE', reason: '' }]
@@ -159,6 +160,30 @@ export function batchProgress(batch: Batch) {
   return { done, pending: (c.PENDING || 0) + (c.PROBING || 0) + (c.PROCESSING || 0), percent: batch.total ? Math.round(done / batch.total * 100) : 0 }
 }
 
+export function advancedAudioResourceWarning(node: Node) {
+  if (node.resourceReady !== false) return undefined
+  const startup = node.limits?.audioStartupMemoryBytes ?? node.limits?.audioProcessBudgetBytes
+  const minimumFree = node.limits?.minimumFreeBytes
+  // Older nodes report only the combined status. A disk shortfall alone can explain it,
+  // since the available memory value omits memory a resident worker can reuse.
+  const disk = node.resourceIssues?.includes('DISK') ?? (minimumFree !== undefined && node.diskFreeBytes < minimumFree)
+  const memory = node.resourceIssues?.includes('MEMORY')
+    ?? (!disk && startup !== undefined && node.memoryAvailableBytes > 0 && node.memoryAvailableBytes < startup)
+  const resources = []
+  const requirements = []
+  if (memory) {
+    resources.push('内存')
+    if (startup !== undefined) requirements.push(`启动需至少 ${bytes(startup)} 可用内存`)
+  }
+  if (disk) {
+    resources.push('磁盘空间')
+    if (minimumFree !== undefined) requirements.push(`工作磁盘需预留 ${bytes(minimumFree)} 可用空间`)
+  }
+  const shortage = resources.join('和') || '资源'
+  requirements.push(`请释放${shortage}后重新检测`)
+  return { title: `高级伴奏${shortage}不足`, hint: requirements.join('。') + '。' }
+}
+
 export interface Readiness { ready: boolean; connected: boolean; modelInstalled: boolean; backendSelected: boolean; resourceReady: boolean; title: string; hint: string }
 export function readiness(node: Node | undefined, nodeError: string): Readiness {
   // 已读取过节点时，偶发的轮询失败不应让页面在“可用/不可用”之间闪烁；提交时 Java 仍会再次校验。
@@ -167,12 +192,13 @@ export function readiness(node: Node | undefined, nodeError: string): Readiness 
   const modelInstalled = connected && ((node!.models || [node!.model]).some(model => model.installed) || !!node!.selected)
   const backendSelected = connected && !!node!.selected
   const resourceReady = connected && node!.resourceReady !== false
+  const resourceWarning = node && advancedAudioResourceWarning(node)
   const ready = backendSelected && resourceReady
   const [title, hint] = !connected ? ['尚未连接计算节点', nodeError || '生成伴奏需要可用的计算节点；人工标记原唱不受影响。']
     : !ready && ['CHECKING', 'WAITING', 'TESTING'].includes(node!.startupCheck?.state ?? '') ? [node!.startupCheck?.state === 'WAITING' ? '等待空闲后自动试跑' : '正在自动检测并试跑模型', '节点启动后会自动检查已安装模型；播放任务优先，无需手动开始。']
     : !modelInstalled ? ['还没有安装分离模型', '下载或导入模型后，再做一次试跑即可开始生成。']
     : !backendSelected ? ['还需要做一次模型试跑', '试跑通过的设备才会用来生成伴奏。']
-    : !resourceReady ? ['节点内存或磁盘不足', '当前空闲内存或磁盘低于预算，暂时不能生成，请释放资源后重新检测。']
+    : resourceWarning ? [resourceWarning.title, resourceWarning.hint]
     : [`可以生成伴奏 · ${backendName(node!.selected)}`, '']
   return { ready, connected, modelInstalled, backendSelected, resourceReady, title, hint }
 }

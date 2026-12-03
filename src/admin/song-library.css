@@ -465,11 +465,11 @@
 }
 @container song-library (width < 352px) {
   .sv-formal-version-unit { display: none; }
-  .sv-table.sv-formal-song-table tbody > tr:not(.sv-table-expanded, [hidden]) { grid-template-columns: minmax(0, 1fr) auto; }
-  .sv-table.sv-formal-song-table tbody > tr:not(.sv-table-expanded) > .sv-formal-index { display: none; }
-  .sv-formal-song-table .sv-track-cell--identity { grid-area: 1 / 1; }
-  .sv-formal-song-table .sv-track-cell--tail { grid-area: 1 / 2; }
-  .sv-formal-song-table tbody .sv-track-cell--extra { grid-column: 1 / -1; }
+  .sv-table.sv-formal-song-table tbody > tr:not(.sv-table-expanded, [hidden]):not(:has(.sv-track-select)) { grid-template-columns: minmax(0, 1fr) auto; }
+  .sv-table.sv-formal-song-table tbody > tr:not(.sv-table-expanded):not(:has(.sv-track-select)) > .sv-track-cell--lead { display: none; }
+  .sv-formal-song-table tbody > tr:not(:has(.sv-track-select)) .sv-track-cell--identity { grid-area: 1 / 1; }
+  .sv-formal-song-table tbody > tr:not(:has(.sv-track-select)) .sv-track-cell--tail { grid-area: 1 / 2; }
+  .sv-formal-song-table tbody > tr:not(:has(.sv-track-select)) .sv-track-cell--extra { grid-column: 1 / -1; }
 }
 @media (pointer: coarse) {
   .sv-song-toolbar .sv-library-lenses > a, .sv-song-toolbar-views > button { min-block-size: 44px; min-inline-size: 44px; }

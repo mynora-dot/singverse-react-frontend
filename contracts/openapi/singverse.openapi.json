@@ -34068,7 +34068,19 @@
             }
           },
           "resourceReady": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Whether advanced audio inference has enough available RAM and disk space to start."
+          },
+          "resourceIssues": {
+            "type": "array",
+            "description": "Resources below the advanced audio startup thresholds.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "MEMORY",
+                "DISK"
+              ]
+            }
           },
           "limits": {
             "type": "object",
@@ -34076,6 +34088,11 @@
               "audioProcessBudgetBytes": {
                 "type": "integer",
                 "format": "int64"
+              },
+              "audioStartupMemoryBytes": {
+                "type": "integer",
+                "format": "int64",
+                "description": "Minimum available RAM for advanced audio inference to start, including reusable worker memory."
               },
               "minimumFreeBytes": {
                 "type": "integer",

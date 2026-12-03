@@ -1,11 +1,10 @@
 import { LoaderCircle, Plus } from 'lucide-react'
-import { lazy, Suspense, useEffect, useId, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import {
   Link, Navigate, Outlet, replace, useLoaderData, useLocation, useNavigate, useOutletContext, useParams,
   type LoaderFunctionArgs, type RouteObject,
 } from 'react-router'
 import { Button } from '@/components/ui/button'
-import { SelectionIndicator } from '@/components/ui/selection-indicator'
 import { ClientDownloads } from '@/downloads/ClientDownloads'
 import { readAccount, sessionExpiredEvent, type Account } from '@/lib/auth'
 import { readLoginPreferences, safeLoginRedirect } from '@/lib/login-preferences'
@@ -13,7 +12,7 @@ import { AdminShell } from './admin-shell'
 import { bookmarkRoute, createAdminHashRouter } from './hash-history'
 import { clearPackageUploads } from './modules/background-tasks/package-uploads'
 import { HomeView } from './modules/home/home-view'
-import { bookmarkValue, songLibraryLens, songListFilters } from './song-library-query'
+import { bookmarkValue, songLibraryLens } from './song-library-query'
 
 const SongLibrary = lazy(async () => ({ default: (await import('./song-library')).SongLibrary }))
 const FormalSongsView = lazy(async () => ({ default: (await import('./modules/formal-library')).FormalSongsView }))
@@ -125,39 +124,16 @@ function LegacyRedirect({ path, overrides }: { path: string; overrides?: Record<
 function SongsRoute() {
   const { search, hash } = useLocation()
   const navigate = useNavigate()
-  const indicator = useId()
   const query = new URLSearchParams(search)
   const lens = songLibraryLens(query)
-  if (lens === 'formal' && bookmarkValue(query, 'q')) {
-    query.set('lens', 'songs')
-    return <Navigate replace to={{ pathname: '/library/songs', search: query.toString(), hash }} />
-  }
-  if (lens === 'formal' && query.has('lens') && bookmarkValue(query, 'lens') !== 'formal') {
-    query.set('lens', 'formal')
-    return <Navigate replace to={{ pathname: '/library/songs', search: query.toString(), hash }} />
-  }
   const review = bookmarkValue(query, 'reviewSongId')
   const detail = review || bookmarkValue(query, 'detailSongId')
-  const lenses = <nav aria-label="曲库视角" className="sv-segmented sv-library-lenses">
-    {(['formal', 'songs'] as const).map(nextLens => {
-      const params = songListFilters(query)
-      const view = bookmarkValue(query, 'view')
-      if (view) params.set('view', view)
-      if (lens !== nextLens) params.delete('page')
-      if (nextLens === 'formal') params.delete('q')
-      params.set('lens', nextLens)
-      return <Link key={nextLens} to={{ pathname: '/library/songs', search: params.toString(), hash }} aria-current={lens === nextLens ? 'page' : undefined}>
-        {lens === nextLens && <SelectionIndicator id={indicator} />}
-        {nextLens === 'formal' ? '歌曲与版本聚合' : '按底层文件'}
-      </Link>
-    })}
-  </nav>
   const addSource = <Button asChild size="sm" className="sv-song-add-source">
-    <Link to="/library/media?add=LOCAL" aria-label="添加来源" title="添加来源"><Plus aria-hidden="true" /><span>添加来源</span></Link>
+    <Link to="/library/media?add=LOCAL" aria-label="添加歌曲来源" title="添加歌曲来源"><Plus aria-hidden="true" /><span>添加歌曲来源</span></Link>
   </Button>
   return <>
-    {lens === 'formal' ? <FormalSongsView searchParams={search.slice(1)} lenses={lenses} addSource={addSource} />
-      : <SongLibrary searchParams={search.slice(1)} lenses={lenses} addSource={addSource} />}
+    {lens === 'formal' ? <FormalSongsView searchParams={search.slice(1)} addSource={addSource} />
+      : <SongLibrary searchParams={search.slice(1)} addSource={addSource} />}
     {lens === 'formal' && detail && <SongDetailRoute songId={detail} initialTab={review ? 'review' : bookmarkValue(query, 'detailTab')} onClose={() => {
       query.delete(review ? 'reviewSongId' : 'detailSongId')
       query.delete('detailTab')

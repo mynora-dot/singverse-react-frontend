@@ -7,9 +7,8 @@ import type { SongTag, SourceOption } from './songs-api'
 import { TextInput } from '@/components/workbench/fields'
 
 export const recognitionLabels = {
-  ALL: '全部识别状态',
-  REVIEW: '文件名识别不完整',
-  MATCHED: '无需文件名复核',
+  REVIEW: '文件名信息没认全',
+  MATCHED: '文件名无需核对',
 }
 
 const dimensions = ['LANGUAGE', 'GENRE', 'DECADE', 'MOOD', 'SCENE', 'CUSTOM', 'OTHER'] as const
@@ -79,7 +78,7 @@ export function SongLibraryFilters({ children, sources, labels, tags, sourceId, 
   }}>
     {children(
       <Button ref={trigger} type="button" variant="ghost" size="sm" className="sv-song-filter-trigger"
-        aria-label={count ? `来源与标签筛选 · 已选 ${count} 项` : '来源与标签筛选'} aria-expanded={open} aria-controls={id}
+        aria-label={count ? `筛选歌曲文件，已选 ${count} 项` : '筛选歌曲文件'} aria-expanded={open} aria-controls={id}
         onClick={() => open ? close() : setOpen(true)}>
         <SlidersHorizontal aria-hidden="true" />
         筛选
@@ -88,7 +87,7 @@ export function SongLibraryFilters({ children, sources, labels, tags, sourceId, 
     )}
     <div className="sv-song-filter-disclosure" data-open={open}>
       <div className="min-h-0 overflow-hidden" inert={!open} aria-hidden={!open}>
-        <section id={id} aria-label="来源与标签筛选" className="sv-song-filter-panel">
+        <section id={id} aria-label="筛选歌曲文件" className="sv-song-filter-panel">
           <div className="sv-song-filter-fields">
             <label className="grid min-w-0 gap-1 text-sm font-medium">歌曲来源
               <select ref={source} className={cn(field, 'font-normal')} value={sourceId} onChange={event => {
@@ -100,23 +99,25 @@ export function SongLibraryFilters({ children, sources, labels, tags, sourceId, 
                 {matchingSources.map(source => <option key={source.id} value={source.id}>{labels[source.id]}</option>)}
               </select>
             </label>
-            <label className="grid min-w-0 gap-1 text-sm font-medium">文件名识别状态
+            <label className="grid min-w-0 gap-1 text-sm font-medium">文件名识别结果
               <select className={cn(field, 'font-normal')} value={status}
                 onChange={event => onChange({ status: event.target.value === 'ALL' ? '' : event.target.value })}>
-                {Object.entries(recognitionLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                <option value="ALL">不限</option>
+                <option value="REVIEW">信息没认全</option>
+                <option value="MATCHED">无需核对</option>
               </select>
             </label>
             <div className="sv-song-filter-actions">
-              <Button type="button" variant="outline" size="sm" aria-label="重置面板筛选" disabled={!count && !sourceQuery && !tagQuery} onClick={reset}>重置</Button>
+              <Button type="button" variant="outline" size="sm" disabled={!count && !sourceQuery && !tagQuery} onClick={reset}>清除已选</Button>
               <Button type="button" variant="ghost" size="sm" onClick={close}><ChevronUp aria-hidden="true" />收起</Button>
             </div>
           </div>
           {(sources.values.length > 1 || sourceQuery || sources.error) && <div className="grid min-w-0 gap-1 sm:max-w-64">
-            {(sources.values.length > 1 || sourceQuery) && <TextInput className={field} type="search" aria-label="搜索歌曲来源" placeholder="搜索来源名称"
+            {(sources.values.length > 1 || sourceQuery) && <TextInput className={field} type="search" aria-label="搜索歌曲来源" placeholder="搜索歌曲来源"
               value={sourceQuery} onChange={event => setSourceQuery(event.target.value)} />}
-            {sourceNeedle && !matchingSources.length && <span role="status" className="text-sm text-muted-foreground">未找到匹配来源</span>}
+            {sourceNeedle && !matchingSources.length && <span role="status" className="text-sm text-muted-foreground">没有找到这个来源</span>}
             {sources.error && <div role="alert" className="text-sm text-destructive">{sources.error}
-              <Button type="button" variant="ghost" size="sm" onClick={sources.retry}>重试来源</Button>
+              <Button type="button" variant="ghost" size="sm" onClick={sources.retry}>重新加载来源</Button>
             </div>}
           </div>}
           <section aria-labelledby={id + '-tags'} className="grid min-w-0 content-start gap-2 border-t border-border pt-2">
@@ -124,13 +125,13 @@ export function SongLibraryFilters({ children, sources, labels, tags, sourceId, 
               <h3 id={id + '-tags'} className="text-sm font-semibold">分类标签</h3>
               {activeTags.length > 0 && <div className="relative order-last w-full min-w-0 sm:order-0 sm:max-w-xs">
                 <Search className="pointer-events-none absolute top-1/2 left-3 z-10 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                <TextInput className={cn(field, 'pl-9')} type="search" placeholder="搜索标签或别名" aria-label="搜索筛选分类标签"
+                <TextInput className={cn(field, 'pl-9')} type="search" placeholder="搜索分类标签" aria-label="搜索分类标签"
                   value={tagQuery} onChange={event => setTagQuery(event.target.value)} />
               </div>}
               <div className="ml-auto flex flex-wrap items-center gap-x-3">
                 <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
                   <input type="checkbox" checked={unclassified} className="size-4 accent-primary"
-                    onChange={event => onChange({ unclassified: event.target.checked ? 'true' : '' })} />仅未分类
+                    onChange={event => onChange({ unclassified: event.target.checked ? 'true' : '' })} />只看未分类
                 </label>
                 {selectedTags.length > 0 && <Button type="button" variant="ghost" size="sm" onClick={() => onChange({ tagIds: '' })}>清除分类筛选</Button>}
               </div>
@@ -147,7 +148,7 @@ export function SongLibraryFilters({ children, sources, labels, tags, sourceId, 
                     {choices.map(tag => {
                       const selected = selectedTags.includes(tag.id)
                       const formattedCount = tag.count?.toLocaleString('zh-CN')
-                      const countLabel = formattedCount === undefined ? undefined : `全库 ${formattedCount} 首`
+                      const countLabel = formattedCount === undefined ? undefined : `曲库中有 ${formattedCount} 个文件使用这个标签`
                       return <label key={tag.id} className="relative inline-flex min-h-11 min-w-11 max-w-full cursor-pointer items-center">
                         <input type="checkbox" className="peer absolute inset-0 m-0 size-full cursor-pointer opacity-0" checked={selected} aria-description={countLabel}
                           onChange={event => onChange({ tagIds: (event.target.checked ? [...selectedTags, tag.id] : selectedTags.filter(id => id !== tag.id)).join(',') })} />
@@ -163,10 +164,10 @@ export function SongLibraryFilters({ children, sources, labels, tags, sourceId, 
                 </div>
               })}
               {!tags.error && !matchingTags.length && <p role="status" className="py-2 text-sm text-muted-foreground">
-                {!tags.ready ? '正在读取分类标签…' : activeTags.length ? '未找到匹配标签' : '暂无启用的分类标签'}
+                {!tags.ready ? '正在加载分类标签…' : activeTags.length ? '没有找到这个标签' : '暂无可用的分类标签'}
               </p>}
               {tags.error && <div role="alert" className="text-sm text-destructive">{tags.error}
-                <Button type="button" variant="ghost" size="sm" onClick={tags.retry}>重试分类</Button>
+                <Button type="button" variant="ghost" size="sm" onClick={tags.retry}>重新加载标签</Button>
               </div>}
             </div>
           </section>

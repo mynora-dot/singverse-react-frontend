@@ -12,12 +12,12 @@ import { dimensionNames, type Dimension } from './modules/classification/types'
 
 export const columns = [
   { id: 'location', name: '专辑 / 来源', width: 176 },
-  { id: 'path', name: '文件路径', width: 204 },
+  { id: 'path', name: '文件位置', width: 204 },
   { id: 'classification', name: '分类标签', width: 226 },
-  { id: 'status', name: '识别与资料状态', width: 158 },
+  { id: 'status', name: '歌曲信息状态', width: 158 },
   { id: 'album', name: '专辑与发行信息', width: 150 },
   { id: 'file', name: '文件格式与大小', width: 134 },
-  { id: 'parsed', name: '文件名解析细节', width: 165 },
+  { id: 'parsed', name: '文件名识别结果', width: 165 },
   { id: 'timestamps', name: '扫描与修改时间', width: 165 },
 ] as const
 export type Column = (typeof columns)[number]['id']
@@ -49,13 +49,17 @@ export function needsReview(song: MediaSong) {
   return !!song.metadata?.stale || isSharedIdentity(song) || !!song.result.needsReview && !isReviewed(song)
 }
 
-export function reviewLabel(song: MediaSong) {
-  if (song.metadata?.stale) return '信息已过期 · 需重审'
-  if (isSharedIdentity(song)) return '共享信息待核对'
-  if (song.result.parseStatus === 'SKIPPED' && ['title', 'artists'].every(field => song.metadata?.origins?.[field]?.kind === 'FILE')) return '已从文件标签识别'
-  if (isReviewed(song)) return '歌曲信息已复核'
+export function filenameRecognitionLabel(song: MediaSong) {
   if (song.result.parseStatus === 'SKIPPED') return '已跳过文件名识别'
-  return song.result.needsReview ? '文件名待复核' : '文件名完整'
+  return song.result.needsReview ? '文件名信息没认全' : '已从文件名识别'
+}
+
+export function reviewLabel(song: MediaSong) {
+  if (song.metadata?.stale) return '歌曲信息需重新核对'
+  if (isSharedIdentity(song)) return '共享曲库信息待核对'
+  if (song.result.parseStatus === 'SKIPPED' && ['title', 'artists'].every(field => song.metadata?.origins?.[field]?.kind === 'FILE')) return '歌名和歌手来自文件'
+  if (isReviewed(song)) return '歌曲信息已核对'
+  return filenameRecognitionLabel(song)
 }
 
 const extension = (song: MediaSong) => (song.result.extension || song.relativePath.split('.').pop() || '未知格式').toUpperCase()
@@ -120,7 +124,7 @@ function trackDuration(song: MediaSong) {
   const actual = durationText(metadata(song)?.media?.durationMs)
   if (actual) return { label: '文件实际时长', value: actual }
   const reference = referenceDuration(song)
-  return reference ? { label: '资料参考时长', value: reference } : null
+  return reference ? { label: '参考时长', value: reference } : null
 }
 
 type Actions = {
@@ -141,9 +145,9 @@ type DisplayProps = {
 function SongEdit({ song, href, className, showLabel = false }: { song: MediaSong; href: string; className?: string; showLabel?: boolean }) {
   const title = showLabel ? trackTitle(song) : songTitle(song)
   const review = needsReview(song)
-  const action = review ? '复核' : '编辑'
+  const action = review ? '核对' : '编辑'
   return <Button asChild variant="ghost" size={showLabel ? 'sm' : 'icon'} className={cn('text-muted-foreground hover:text-primary', className)}>
-    <Link aria-label={`${action} ${title}`} title={`${action}歌曲`} to={href}>
+    <Link aria-label={`${action} ${title} 的歌曲信息`} title={`${action}歌曲信息`} to={href}>
       <Pencil aria-hidden="true" />{showLabel && <span className="sv-track-action-label">{action}</span>}
     </Link>
   </Button>
@@ -251,7 +255,7 @@ function detailsCell(column: Column, song: MediaSong, tags: Map<string, SongTag>
       const reference = referenceDuration(song)
       return <>{confirmedAlbum(song) || '专辑未补充'}
         {confirmedDate(song) && <small className="block">{confirmedDate(song)}</small>}
-        {reference && <small className="block">资料参考时长 {reference}</small>}
+        {reference && <small className="block">参考时长 {reference}</small>}
       </>
     }
     case 'classification': {
@@ -275,7 +279,7 @@ function detailsCell(column: Column, song: MediaSong, tags: Map<string, SongTag>
         {showFilePath && song.relativePath && <small className="sv-track-path" title={song.relativePath}>{song.relativePath}</small>}
       </>
     }
-    case 'status': return <><SongStatus song={song} /><small className="block">{song.metadata?.stale ? '媒体需核验' : origins.some(origin => origin.kind === 'FILE') ? '包含文件标签资料' : origins.some(origin => origin.kind === 'SHARED') ? '来自共享索引' : song.metadata?.fields.length ? `已确认 ${song.metadata.fields.length} 项信息` : '歌曲资料未确认'}</small></>
+    case 'status': return <><SongStatus song={song} /><small className="block">{song.metadata?.stale ? '需重新检查文件' : origins.some(origin => origin.kind === 'FILE') ? '有信息来自文件' : origins.some(origin => origin.kind === 'SHARED') ? '含共享曲库信息' : song.metadata?.fields.length ? `已确认 ${song.metadata.fields.length} 项信息` : '歌曲信息还未确认'}</small></>
     case 'parsed': return song.result.parseStatus === 'SKIPPED' ? '已跳过文件名识别' : <>
       <span>{[song.result.language && (songLanguageNames[song.result.language] || song.result.language), song.result.versionType && (songVersionNames[song.result.versionType] || song.result.versionType)].filter(Boolean).join(' · ')}</span>
       <small className="block">{song.result.qualityTags?.join(' · ') || '无清晰度标签'}</small>
@@ -327,7 +331,7 @@ export function SongTable({ items, tags, sources, selection, actions, loading, v
             <span className="sv-track-cover-play"><Play className="size-3.5 fill-current" aria-hidden="true" /></span>
           </button>}
           exception={needsReview(song) && <Link className="sv-track-alert" to={actions.review(song)}
-            aria-label={`待复核 ${title}`} title={reviewLabel(song)}>待复核</Link>} />
+            aria-label={`${title} 的歌曲信息待核对`} title={reviewLabel(song)}>待核对</Link>} />
       },
     },
     ...chosen.map(({ id, name, width }) => ({
@@ -336,7 +340,7 @@ export function SongTable({ items, tags, sources, selection, actions, loading, v
         <MobileCellLabel>{name}</MobileCellLabel>{detailsCell(id, song, tags, sourceName(song), id === 'location' ? pathInSummary : pathInFileDetails)}
       </div>,
     })),
-    { key: 'specs', title: '规格', width: specsWidth, className: 'sv-table-desktop-cell',
+    { key: 'specs', title: '音视频信息', width: specsWidth, className: 'sv-table-desktop-cell',
       render: (_, song) => {
         const specs = toPlayerSong(song).specs
         return specs && <span className="sv-track-spec" title={specs}>{specs}</span>
@@ -355,7 +359,7 @@ export function SongTable({ items, tags, sources, selection, actions, loading, v
       } },
   ]
 
-  return <WorkbenchTable label="歌曲明细" scrollLabel="歌曲明细表" minWidth={minWidth} stacked compact={compact} aria-busy={loading}
+  return <WorkbenchTable label="歌曲文件列表" scrollLabel="歌曲文件表" minWidth={minWidth} stacked compact={compact} aria-busy={loading}
     className="sv-track-table sv-song-table" columns={tableColumns} dataSource={items} rowKey="id" tableLayout="fixed"
     rowClassName={song => selection?.has(song.id) ? 'sv-row-selected' : ''} />
 }

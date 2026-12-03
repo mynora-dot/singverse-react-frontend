@@ -40,7 +40,7 @@ function useChoices<T>(load: (signal: AbortSignal) => Promise<T[]>) {
   return { values, error, ready, retry: () => setAttempt(value => value + 1) }
 }
 
-export function SongLibrary({ searchParams, lenses, addSource }: { searchParams: string; lenses: ReactNode; addSource: ReactNode }) {
+export function SongLibrary({ searchParams, lenses, addSource }: { searchParams: string; lenses?: ReactNode; addSource: ReactNode }) {
   const navigate = useNavigate()
   const { hash } = useLocation()
   const { location: nextLocation } = useNavigation()
@@ -75,11 +75,12 @@ export function SongLibrary({ searchParams, lenses, addSource }: { searchParams:
   const [loading, setLoading] = useState(true)
   const pendingQuery = pendingFilters && nextLocation ? new URLSearchParams(nextLocation.search) : undefined
   const viewParam = bookmarkValue(pendingQuery ?? currentQuery, 'view')
-  const view = viewParam === 'list' || viewParam === 'covers' ? viewParam : 'wide'
+  const view = viewParam === 'covers' || viewParam === 'wide' ? viewParam : 'list'
 
   function setView(next: 'list' | 'covers' | 'wide') {
     const params = new URLSearchParams(pendingQuery ?? currentQuery)
-    params.set('view', next)
+    if (next === 'list') params.delete('view')
+    else params.set('view', next)
     updateLocation(params, false)
   }
   const [visibleColumns, setVisibleColumns] = useState<Column[]>(defaultColumns)
@@ -181,7 +182,7 @@ export function SongLibrary({ searchParams, lenses, addSource }: { searchParams:
   }
 
   function updateLocation(params: URLSearchParams, replace = true) {
-    params.set('lens', 'songs')
+    params.delete('lens')
     void navigate({ pathname: '/library/songs', search: params.toString(), hash }, { replace })
   }
 
@@ -203,10 +204,8 @@ export function SongLibrary({ searchParams, lenses, addSource }: { searchParams:
   function clearFilters() {
     const params = new URLSearchParams()
     if (viewParam) params.set('view', viewParam)
-    for (const key of ['sort', 'size']) {
-      const value = controls.get(key)
-      if (value) params.set(key, value)
-    }
+    const size = controls.get('size')
+    if (size) params.set('size', size)
     updateLocation(params)
   }
 
@@ -240,7 +239,7 @@ export function SongLibrary({ searchParams, lenses, addSource }: { searchParams:
     setExtractionFeedback(undefined)
     try {
       const result = await detailsApi.refreshEmbedded(ids, deep, controller.signal)
-      if (!controller.signal.aborted) setExtractionFeedback({ message: `已提交 ${result.accepted} 首文件标签读取任务` })
+      if (!controller.signal.aborted) setExtractionFeedback({ message: `已安排在后台读取 ${result.accepted} 个文件的歌曲信息` })
     } catch (reason) {
       if (!controller.signal.aborted) setExtractionFeedback({ error: true, message: reason instanceof Error ? reason.message : '提交失败' })
     } finally {
@@ -263,7 +262,7 @@ export function SongLibrary({ searchParams, lenses, addSource }: { searchParams:
     select: toggleSong,
     review: (song: MediaSong) => {
       const params = new URLSearchParams(searchParams)
-      params.set('lens', 'songs')
+      params.delete('lens')
       params.set('reviewSongId', song.id)
       params.delete('detailSongId')
       return `/library/songs?${params}${hash}`
@@ -273,25 +272,25 @@ export function SongLibrary({ searchParams, lenses, addSource }: { searchParams:
   const selectedSearch = controls.get('search')
   const selectedPath = controls.get('q')
   if (selectedSearch) filterChips.push({ key: 'keyword', label: selectedSearch, clear: { search: '' } })
-  if (selectedPath) filterChips.push({ key: 'path', label: '路径 · ' + selectedPath, clear: { q: '' } })
-  if (sourceId) filterChips.push({ key: 'source', label: sourceLabels[sourceId] ?? '当前来源', clear: { sourceId: '' } })
-  if (status !== 'ALL') filterChips.push({ key: 'status', label: recognitionLabels[status as keyof typeof recognitionLabels] ?? '当前识别状态', clear: { status: '' } })
+  if (selectedPath) filterChips.push({ key: 'path', label: '文件位置 · ' + selectedPath, clear: { q: '' } })
+  if (sourceId) filterChips.push({ key: 'source', label: sourceLabels[sourceId] ?? '已选来源', clear: { sourceId: '' } })
+  if (status !== 'ALL') filterChips.push({ key: 'status', label: recognitionLabels[status as keyof typeof recognitionLabels] ?? '文件名识别结果', clear: { status: '' } })
   for (const id of tagsSelected) {
     const tag = tagIndex.get(id)
     filterChips.push({ key: 'tag-' + id, label: tag?.name ?? '当前标签', dimension: tag?.dimension, clear: { tagIds: tagsSelected.filter(tagId => tagId !== id).join(',') } })
   }
-  if (unclassified) filterChips.push({ key: 'unclassified', label: '仅未分类', clear: { unclassified: '' } })
+  if (unclassified) filterChips.push({ key: 'unclassified', label: '未分类', clear: { unclassified: '' } })
   const selectedParams = selection?.size ? '?' + new URLSearchParams({ songIds: [...selection].join(',') }) : ''
 
-  const paginationControls = paginationTotal > 0 && <nav aria-label="歌曲分页" className="flex flex-wrap items-center gap-x-3 gap-y-2">
+  const paginationControls = paginationTotal > 0 && <nav aria-label="歌曲文件分页" className="flex flex-wrap items-center gap-x-3 gap-y-2">
     <div className="mr-auto flex flex-wrap items-center gap-x-3 gap-y-1">
       <label className="flex items-center gap-1.5 text-sm">每页
-        <select aria-label="每页歌曲数" className="sv-field px-2" value={pageSize} disabled={loading}
+        <select aria-label="每页文件数" className="sv-field px-2" value={pageSize} disabled={loading}
           onChange={event => applyFilter({ size: event.target.value === '20' ? '' : event.target.value })}>
           {[20, 50, 100].map(size => <option key={size} value={size}>{size}</option>)}
-        </select>首
+        </select>个文件
       </label>
-      {page && items.length > 0 && (page.page > 0 || page.totalElements > items.length) && <span className="text-xs text-muted-foreground">第 {page.page * page.size + 1}–{page.page * page.size + items.length} 首</span>}
+      {page && items.length > 0 && (page.page > 0 || page.totalElements > items.length) && <span className="text-xs text-muted-foreground">第 {page.page * page.size + 1}–{page.page * page.size + items.length} 个文件</span>}
     </div>
     {totalPages > 1 && <>
       <form className="flex items-center gap-1" onSubmit={event => {
@@ -318,10 +317,10 @@ export function SongLibrary({ searchParams, lenses, addSource }: { searchParams:
 
   return (
     <AdminPage className="sv-song-library gap-2">
-      <h1 className="sr-only">歌曲</h1>
-      {returnBatch && <Alert><AlertDescription><Button asChild variant="ghost"><Link to={'/library/songs/metadata?' + batchParams}>返回批次</Link></Button></AlertDescription></Alert>}
-      {error && <Alert variant="destructive"><CircleAlert aria-hidden="true" /><AlertTitle>曲库读取失败</AlertTitle><AlertDescription>
-        <p>{error}</p><Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => reload()}>重新读取</Button>
+      <h1 className="sr-only">歌曲文件</h1>
+      {returnBatch && <Alert><AlertDescription><Button asChild variant="ghost"><Link to={'/library/songs/metadata?' + batchParams}>返回整理任务</Link></Button></AlertDescription></Alert>}
+      {error && <Alert variant="destructive"><CircleAlert aria-hidden="true" /><AlertTitle>暂时打不开歌曲列表</AlertTitle><AlertDescription>
+        <p>{error}</p><Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => reload()}>重试</Button>
       </AlertDescription></Alert>}
       {visibleDetail?.error && <Alert variant="destructive"><CircleAlert aria-hidden="true" /><AlertDescription>{visibleDetail.error}<Button type="button" variant="ghost" onClick={closeDetail}>关闭</Button></AlertDescription></Alert>}
       {detailId && !visibleDetail && <p role="status" className="text-sm text-muted-foreground">正在读取歌曲详情…</p>}
@@ -330,21 +329,21 @@ export function SongLibrary({ searchParams, lenses, addSource }: { searchParams:
         <AlertDescription>{extractionFeedback.message}</AlertDescription>
       </Alert>}
       <section className="grid min-w-0 gap-1.5" aria-labelledby={resultsId}>
-        <h2 id={resultsId} className="sr-only">搜索结果</h2>
+        <h2 id={resultsId} className="sr-only">文件列表</h2>
         <SongLibraryFilters sources={sources} labels={sourceLabels} tags={tags} sourceId={sourceId} status={status}
           selectedTags={tagsSelected} unclassified={unclassified} onChange={applyFilter}>
           {filterTrigger => <SongLibraryToolbar lenses={lenses} shortcuts={
             <div role="group" className="sv-library-quick-filters" aria-label="歌曲快捷筛选">
-              <button type="button" aria-pressed={status === 'ALL' && !unclassified} onClick={() => applyFilter({ status: '', unclassified: '' })}>全部</button>
-              <button type="button" aria-pressed={status === 'REVIEW'} onClick={() => applyFilter({ status: status === 'REVIEW' ? '' : 'REVIEW' })}>待复核</button>
-              <button type="button" aria-pressed={unclassified} onClick={() => applyFilter({ unclassified: unclassified ? '' : 'true' })}>仅未分类</button>
+              <button type="button" aria-pressed={status === 'ALL' && !unclassified} onClick={() => applyFilter({ status: '', unclassified: '', tagIds: '', q: '', sort: '' })}>全部</button>
+              <button type="button" aria-pressed={status === 'REVIEW'} title={recognitionLabels.REVIEW} onClick={() => applyFilter({ status: status === 'REVIEW' ? '' : 'REVIEW' })}>识别不全</button>
+              <button type="button" aria-pressed={unclassified} onClick={() => applyFilter({ unclassified: unclassified ? '' : 'true' })}>未分类</button>
             </div>
           }>
-            <SongResultCount loading={loading} count={page?.totalElements} error={error} />
+            <SongResultCount loading={loading} count={page?.totalElements} error={error} unit="个文件" />
             <select className="sv-song-toolbar-sort" aria-label="歌曲排序" title="歌曲排序" disabled={loading}
               value={controls.get('sort') ?? 'SCANNED_DESC'}
               onChange={event => applyFilter({ sort: event.target.value === 'SCANNED_DESC' ? '' : event.target.value })}>
-              <option value="SCANNED_DESC">最近扫描</option><option value="UPDATED_DESC">最新更新</option>
+              <option value="SCANNED_DESC">最近扫描</option><option value="UPDATED_DESC">最近更新</option>
             </select>
             {filterTrigger}
             <div className="sv-segmented sv-song-toolbar-views" role="group" aria-label="歌曲显示方式">
@@ -355,37 +354,37 @@ export function SongLibrary({ searchParams, lenses, addSource }: { searchParams:
                 aria-label="封面" title="封面" aria-pressed={view === 'covers'} onClick={() => setView('covers')}>
                 {view === 'covers' && <SelectionIndicator id={resultsId + '-view'} />}<Grid2X2 aria-hidden="true" /><span>封面</span></Button>
               <Button type="button" variant="ghost" size="icon"
-                aria-label="MV 宽屏墙" title="MV 宽屏墙" aria-pressed={view === 'wide'} onClick={() => setView('wide')}>
-                {view === 'wide' && <SelectionIndicator id={resultsId + '-view'} />}<RectangleHorizontal aria-hidden="true" /><span>MV</span></Button>
+                aria-label="宽屏" title="宽屏封面" aria-pressed={view === 'wide'} onClick={() => setView('wide')}>
+                {view === 'wide' && <SelectionIndicator id={resultsId + '-view'} />}<RectangleHorizontal aria-hidden="true" /><span>宽屏</span></Button>
             </div>
             {view === 'list' && <SongColumnsMenu columns={columns} visible={visibleColumns} defaults={defaultColumns} onChange={setVisibleColumns}
               compact={compact} onCompactChange={setCompact} />}
             {!batchMode && <Button ref={batchEntry} type="button" variant="ghost" size="sm" className="sv-song-tool-button"
-              aria-label="批量操作" title="批量操作" onClick={toggleBatchMode}>
-              <ListChecks aria-hidden="true" /><span>批量操作</span>
+              aria-label="多选处理" title="多选处理" onClick={toggleBatchMode}>
+              <ListChecks aria-hidden="true" /><span>多选处理</span>
             </Button>}
             {addSource}
           </SongLibraryToolbar>}
         </SongLibraryFilters>
         {filterChips.length > 0 && <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="当前筛选条件">
           {filterChips.map(chip => <FilterChip key={chip.key} label={chip.label} dimension={chip.dimension} onRemove={() => applyFilter(chip.clear)}>{chip.label}</FilterChip>)}
-          <Button type="button" variant="ghost" size="sm" className="h-8 px-2 text-xs text-primary" onClick={clearFilters}>重置筛选</Button>
+          <Button type="button" variant="ghost" size="sm" className="h-8 px-2 text-xs text-primary" onClick={clearFilters}>清除筛选</Button>
         </div>}
-        {status === 'REVIEW' && <Button asChild variant="ghost" className="justify-self-start"><Link to="/library/media">管理文件名识别方案</Link></Button>}
+        {status === 'REVIEW' && <Button asChild variant="ghost" className="justify-self-start"><Link to="/library/media">设置如何从文件名认歌</Link></Button>}
         {view !== 'list' && items.length > 0 ? <div aria-busy={loading} className="grid min-w-0 gap-3">
           <SongCards items={items} tags={tagIndex} selection={selection} actions={actions} loading={loading} wide={view === 'wide'} />
           {paginationControls}
-        </div> : <DataPanel className={view === 'list' ? 'sv-track-panel' : undefined} aria-busy={loading} loading={loading && !items.length} loadingLabel="等待曲库数据"
+        </div> : <DataPanel className={view === 'list' ? 'sv-track-panel' : undefined} aria-busy={loading} loading={loading && !items.length} loadingLabel="正在读取歌曲文件…"
           pagination={paginationControls}>
           {!loading && !error && page?.items.length === 0 && <div className="flex flex-col items-center justify-center gap-3 py-10 text-center text-sm text-muted-foreground">
-            {page.totalElements > 0 ? <><p>当前页无曲目</p><Button type="button" size="sm" variant="outline" onClick={() => applyFilter()}>返回第一页</Button></> :
-              filtered ? <><p>无匹配曲目</p><Button type="button" size="sm" variant="outline" onClick={clearFilters}>清除筛选</Button></> :
+            {page.totalElements > 0 ? <><p>这一页没有文件</p><Button type="button" size="sm" variant="outline" onClick={() => applyFilter()}>返回第一页</Button></> :
+              filtered ? <><p>没有符合条件的文件</p><Button type="button" size="sm" variant="outline" onClick={clearFilters}>清除筛选</Button></> :
                 <><Button asChild size="sm" variant="outline"><Link to="/library/media">添加歌曲来源</Link></Button></>}
           </div>}
           {items.length > 0 && <SongTable items={items} tags={tagIndex} sources={sourceLabels} selection={selection} actions={actions} loading={loading}
             visible={visibleColumns} compact={compact} offset={pageIndex * (page?.size ?? pageSize)} pathSearch={!!filters.get('q')} />}
         </DataPanel>}
-        {selection && <section className="sv-song-toolbar sv-song-batch-dock sv-admin-batch-dock sv-panel" data-batch aria-label="歌曲批量操作">
+        {selection && <section className="sv-song-toolbar sv-song-batch-dock sv-admin-batch-dock sv-panel" data-batch aria-label="处理多个文件">
                 <div className="sv-song-batch-selection">
                   <label>
                     <input ref={input => {
@@ -395,28 +394,28 @@ export function SongLibrary({ searchParams, lenses, addSource }: { searchParams:
                       onChange={event => setSelection(new Set(event.target.checked ? items.map(song => song.id) : []))} />
                     全选本页
                   </label>
-                  <span role="status">已选 <strong className="tabular-nums">{selection.size}</strong> 项</span>
+                  <span role="status">已选 <strong className="tabular-nums">{selection.size}</strong> 个文件</span>
                   {loading && <p role="status" className="sr-only">正在读取曲库…</p>}
                 </div>
-                <div className="sv-song-batch-actions" role="group" aria-label="批量动作">
+                <div className="sv-song-batch-actions" role="group" aria-label="对选中的文件执行操作">
                   <Button type="button" variant="outline" size="sm" disabled={!selection.size}
-                    onClick={() => void navigate('/library/songs/metadata' + selectedParams)}>匹配歌曲资料</Button>
-                  <Button type="button" variant="outline" size="sm" disabled={!selection.size || extracting} onClick={() => void extract([...selection], false)}>读取文件标签</Button>
-                  <Button type="button" variant="outline" size="sm" disabled={!selection.size || extracting} onClick={() => setConfirmDeep([...selection])}>深入读取标签</Button>
+                    onClick={() => void navigate('/library/songs/metadata' + selectedParams)}>查找歌曲信息</Button>
+                  <Button type="button" variant="outline" size="sm" disabled={!selection.size || extracting} onClick={() => void extract([...selection], false)}>读取文件信息</Button>
+                  <Button type="button" variant="outline" size="sm" disabled={!selection.size || extracting} onClick={() => setConfirmDeep([...selection])}>读取更多文件信息</Button>
                   <Button type="button" variant="outline" size="sm" disabled={!selection.size}
-                    onClick={() => void navigate('/library/classification' + selectedParams)}>AI 分类</Button>
+                    onClick={() => void navigate('/library/classification' + selectedParams)}>用 AI 分类</Button>
                 </div>
                 <div className="sv-song-batch-end">
-                  <Button ref={batchExit} type="button" variant="ghost" size="sm" className="sv-song-batch-exit" onClick={toggleBatchMode}>退出批量</Button>
+                  <Button ref={batchExit} type="button" variant="ghost" size="sm" className="sv-song-batch-exit" onClick={toggleBatchMode}>退出多选</Button>
                 </div>
         </section>}
       </section>
       <Dialog open={confirmDeep !== null} onOpenChange={open => { if (!open) setConfirmDeep(null) }}>
         <DialogContent
-          header={<DialogHeader><DialogTitle>深入读取文件标签</DialogTitle><DialogDescription>为选中的 {confirmDeep?.length ?? 0} 首歌曲执行深度提取。每首最多读取 128 MiB，尝试查找普通读取未发现的标签，耗时与网络流量会增加。</DialogDescription></DialogHeader>}
+          header={<DialogHeader><DialogTitle>读取更多文件信息</DialogTitle><DialogDescription>从选中的 {confirmDeep?.length ?? 0} 个文件中多读一些内容，尝试找到歌名、歌手和封面。每个文件最多读取约 134 MB，可能需要更多时间和流量。</DialogDescription></DialogHeader>}
           footer={<>
             <Button type="button" variant="outline" onClick={() => setConfirmDeep(null)}>取消</Button>
-            <Button type="button" disabled={extracting} onClick={() => { if (!confirmDeep) return; setConfirmDeep(null); void extract(confirmDeep, true) }}>加入提取队列</Button>
+            <Button type="button" disabled={extracting} onClick={() => { if (!confirmDeep) return; setConfirmDeep(null); void extract(confirmDeep, true) }}>开始读取</Button>
           </>}>
         </DialogContent>
       </Dialog>
@@ -432,7 +431,7 @@ export function SongLibrary({ searchParams, lenses, addSource }: { searchParams:
           tags.retry()
         }} />
       </Suspense>}
-      {reviewId && <Suspense fallback={<p role="status">正在打开歌曲审核…</p>}>
+      {reviewId && <Suspense fallback={<p role="status">正在打开歌曲信息…</p>}>
         <SongReviewDialog key={reviewId} songId={reviewId} presentation="drawer" onClose={() => {
           const params = new URLSearchParams(searchParams)
           params.delete('reviewSongId')

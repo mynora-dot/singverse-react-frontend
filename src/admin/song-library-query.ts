@@ -1,17 +1,27 @@
 const filterKeys = ['search', 'q', 'sourceId', 'status', 'tagIds', 'unclassified', 'sort', 'size', 'page']
+const fileOnlyFilterKeys = ['q', 'status', 'tagIds', 'unclassified', 'sort'] as const
 
 export function bookmarkValue(query: URLSearchParams, key: string) {
   const values = query.getAll(key)
   return values.length === 1 ? values[0] : undefined
 }
 
-export function songLibraryLens(query: URLSearchParams) {
-  const lens = bookmarkValue(query, 'lens')
-  if (lens === 'songs' || lens === 'formal') return lens
+export function hasFileOnlyFilters(query: URLSearchParams) {
+  for (const key of fileOnlyFilterKeys) {
+    const value = bookmarkValue(query, key)
+    if (!value) continue
+    if (key === 'status' && value === 'ALL') continue
+    if (key === 'unclassified' && value !== 'true') continue
+    if (key === 'sort' && value === 'SCANNED_DESC') continue
+    return true
+  }
+  return false
+}
 
-  const hasFileFilters = ['q', 'status', 'tagIds', 'unclassified', 'size', 'sort', 'view', 'detailSongId', 'reviewSongId'].some(key => query.has(key))
-  const hasCatalogFilters = ['search', 'sourceId', 'page'].some(key => query.has(key))
-  return !hasFileFilters && hasCatalogFilters ? 'formal' : 'songs'
+export function songLibraryLens(query: URLSearchParams) {
+  if (hasFileOnlyFilters(query)) return 'songs'
+  if (bookmarkValue(query, 'returnBatch')) return 'songs'
+  return 'formal'
 }
 
 export function songListFilters(query: URLSearchParams) {
@@ -27,7 +37,7 @@ export function songListFilters(query: URLSearchParams) {
 export function pendingSongListFilters(location: { pathname: string; search: string } | undefined) {
   if (location?.pathname !== '/library/songs') return
   const query = new URLSearchParams(location.search)
-  if (bookmarkValue(query, 'lens') === 'songs' && !query.has('detailSongId') && !query.has('reviewSongId')) {
+  if (songLibraryLens(query) === 'songs' && !query.has('detailSongId') && !query.has('reviewSongId')) {
     return songListFilters(query)
   }
 }

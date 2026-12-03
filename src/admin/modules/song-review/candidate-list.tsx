@@ -38,7 +38,7 @@ export function CandidateList({ candidates, total, selected, busy, pending, sear
   return <>
     <div className="sv-review-pane-heading h-11 min-w-0 shrink-0 items-center justify-between gap-2 px-5">
       <h3 className="truncate text-sm font-semibold">
-        匹配候选{' '}
+        搜索结果{' '}
         <span className="text-xs font-normal text-muted-foreground tabular-nums" aria-live="polite">
           {searched && !pending && !searchError ? `(${candidates.length})` : ''}
         </span>
@@ -46,7 +46,7 @@ export function CandidateList({ candidates, total, selected, busy, pending, sear
       {hasPlatforms && <Button type="button" size="sm" variant="ghost" className="px-1.5 text-xs"
         onClick={onSettings} disabled={busy}>平台设置</Button>}
     </div>
-    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" role="region" aria-label="匹配候选列表" tabIndex={0}>
+    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" role="region" aria-label="歌曲搜索结果" tabIndex={0}>
       {candidates.length ? <ul className="space-y-1 p-2.5" onKeyDown={navigateCandidates}>
         {candidates.map(candidate => {
           const { track } = candidate
@@ -88,8 +88,8 @@ export function CandidateList({ candidates, total, selected, busy, pending, sear
           </li>
         })}
       </ul> : !pending && !searchError && <div className="grid justify-items-start gap-2 p-3 text-sm text-muted-foreground sm:p-4">
-        <p>{filtered ? '所选来源暂无候选' : searched ? '未找到匹配结果' : '尚未搜索歌曲'}</p>
-        <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onEdit}>手工编辑歌曲资料</Button>
+        <p>{filtered ? '这个来源没有匹配的歌曲' : searched ? '没有找到匹配的歌曲' : '还没有搜索歌曲'}</p>
+        <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onEdit}>手动填写歌曲信息</Button>
       </div>}
     </div>
   </>

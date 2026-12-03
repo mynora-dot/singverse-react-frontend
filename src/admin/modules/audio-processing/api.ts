@@ -63,7 +63,8 @@ export interface Node {
   deployment?: { note: string; profiles: { backend: string; image: string; command: string; included: boolean; requiresRedeploy: boolean }[] }
   models?: Model[]
   cpuFallback?: boolean; memoryAvailableBytes: number; diskFreeBytes: number; selected: string | null; selection: string
-  resourceReady?: boolean; limits?: { audioProcessBudgetBytes: number; minimumFreeBytes: number }
+  resourceReady?: boolean; resourceIssues?: ('MEMORY' | 'DISK')[]
+  limits?: { audioProcessBudgetBytes: number; audioStartupMemoryBytes?: number; minimumFreeBytes: number }
   model: Model & { id: string; version: string; filename: string; sha256: string; maxBytes: number; downloadUrl: string; installed: boolean; writable: boolean }
   operation: { state: string; bytes: number; error?: string; backend?: string }
   instructions: Record<string, string>

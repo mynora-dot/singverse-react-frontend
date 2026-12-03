@@ -12,7 +12,7 @@ import { mediaVerification } from '../background-tasks/share-imports'
 import { rolesSummary, type RolesSummary } from '../audio-processing/presentation'
 import { dimensionNames, type Dimension } from '../classification/types'
 import { songArtists, songLanguageNames, songTitle, songVersionNames, type MediaSong, type SongTag } from '../../songs-api'
-import { needsReview, reviewLabel } from '../../song-display'
+import { filenameRecognitionLabel, needsReview, reviewLabel } from '../../song-display'
 import { detailsApi, embeddedState, readLyrics, type EmbeddedDetail, type Lyrics } from './api'
 import { SongLyrics } from './song-lyrics'
 import '../../song-library.css'
@@ -83,9 +83,8 @@ export function SongDetailDialog({ song, tags, opener, initialTab, onClose, onPl
   const actualLyrics = variant && Object.hasOwn(variant, 'lyrics') ? variant.lyrics
     : variant && Object.hasOwn(variant, 'lyricsAsset') ? lyrics?.lyrics
       : lyrics?.lyrics ?? currentEmbedded?.result?.lyrics
-  const qualifier = song.result.parseStatus === 'SKIPPED' ? '已跳过文件名识别' : song.result.needsReview ? '文件名待复核' : '文件名完整'
-  const stateLabels: Record<string, string> = { FILE: '文件内嵌标签', SHARED: '共享曲库', PLATFORM: '平台信息', MANUAL: '人工整理', UPLOAD: '上传图片' }
-  const origin = metadata?.stale ? '已有信息待重新核对' : [...new Set(Object.values(current?.origins ?? {}).map(value => stateLabels[value.kind ?? ''] ?? '已保存信息'))].join('、') || (song.result.parseStatus === 'SKIPPED' ? '文件内嵌标签' : '文件名解析')
+  const stateLabels: Record<string, string> = { FILE: '文件里的信息', SHARED: '共享曲库', PLATFORM: '音乐平台', MANUAL: '手动填写', UPLOAD: '上传的图片' }
+  const origin = metadata?.stale ? '已有信息待重新核对' : [...new Set(Object.values(current?.origins ?? {}).map(value => stateLabels[value.kind ?? ''] ?? '已保存信息'))].join('、') || (song.result.parseStatus === 'SKIPPED' ? '文件里的信息' : '文件名')
   const classifications = Object.entries(song.classification?.dimensions ?? {}).flatMap(([dimension, detail]) =>
     (detail?.tagIds ?? []).map(id => ({ id, dimension, locked: detail?.locked, tag: tags.find(item => item.id === id) })))
   const technical = embedded?.result?.technical
@@ -152,7 +151,7 @@ export function SongDetailDialog({ song, tags, opener, initialTab, onClose, onPl
   const facts = [
     ['文件大小', sizeLabel(song.fileSize)], ['信息来源', origin],
     ['修改时间', timeLabel(song.modifiedAt)], ['扫描时间', timeLabel(song.scannedAt)],
-    ['整理状态', reviewLabel(song)], ['原始解析', qualifier],
+    ['歌曲信息状态', reviewLabel(song)], ['文件名识别', filenameRecognitionLabel(song)],
   ]
   const identityFacts: [string, string | null | undefined][] = [
     ['发行日期', releaseDate], ['语种', song.result.language === 'UNKNOWN' ? undefined : songLanguageNames[song.result.language ?? '']],
@@ -302,7 +301,7 @@ export function SongDetailDialog({ song, tags, opener, initialTab, onClose, onPl
               <summary>
                 <span className="flex min-w-0 items-center gap-2">
                   <FileAudio className="size-4 shrink-0" aria-hidden="true" />
-                  <span className="truncate">技术详情与文件探测</span>
+                  <span className="truncate">文件位置和详细信息</span>
                 </span>
                 <ChevronDown className="size-4 shrink-0 transition-transform" aria-hidden="true" />
               </summary>
@@ -323,7 +322,7 @@ export function SongDetailDialog({ song, tags, opener, initialTab, onClose, onPl
                     ) : null}
                     <div className="flex flex-wrap gap-2 pt-1">
                       <Button type="button" size="sm" variant="outline" disabled={extracting} onClick={() => void extract(false)}>重新读取</Button>
-                      <Button ref={deepReadButton} type="button" size="sm" variant="outline" disabled={extracting || embedded.state === 'RUNNING'} onClick={() => setConfirmDeep(true)}>深入读取 128 MiB</Button>
+                      <Button ref={deepReadButton} type="button" size="sm" variant="outline" disabled={extracting || embedded.state === 'RUNNING'} onClick={() => setConfirmDeep(true)}>读取更多文件信息</Button>
                       <Button type="button" size="sm" variant="ghost" disabled={extracting} onClick={() => void readEmbedded()}>刷新状态</Button>
                     </div>
                   </div>
@@ -384,12 +383,12 @@ export function SongDetailDialog({ song, tags, opener, initialTab, onClose, onPl
             }
           }}
             header={<DialogHeader>
-              <DialogTitle>深入读取文件信息</DialogTitle>
-              <DialogDescription>将为这首歌扩大读取范围，最多读取 128 MiB，以查找普通读取未取得的歌名、歌手、封面等信息。提取结果会更新曲库资料。</DialogDescription>
+              <DialogTitle>读取更多文件信息</DialogTitle>
+              <DialogDescription>多读一些文件内容，尝试找到歌名、歌手和封面。最多读取约 134 MB，找到的信息会更新到曲库。</DialogDescription>
             </DialogHeader>}
             footer={<>
               <Button type="button" variant="outline" onClick={() => setConfirmDeep(false)}>取消</Button>
-              <Button type="button" onClick={() => { setConfirmDeep(false); void extract(true) }}>加入提取队列</Button>
+              <Button type="button" onClick={() => { setConfirmDeep(false); void extract(true) }}>开始读取</Button>
             </>}>
           </DialogContent>
         </Dialog>

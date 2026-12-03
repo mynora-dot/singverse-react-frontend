@@ -1,7 +1,7 @@
 import { ArrowRight, Check, ChevronDown, Copy, Cpu, ExternalLink, HardDrive, Headphones, LoaderCircle, MemoryStick, Monitor, RefreshCw, Server, Sparkles, Terminal, Zap } from 'lucide-react'
 import { useEffect, useImperativeHandle, useRef, useState, type KeyboardEvent, type Ref } from 'react'
 import { useLocation } from 'react-router'
-import { Alert, AlertTitle } from '@/components/ui/alert'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { StatusStrip } from '@/components/admin'
@@ -22,6 +22,11 @@ const modelRelease = 'https://github.com/mynora-dot/singverse-model/releases/lat
 type Drawer = 'video' | 'audio' | 'models' | 'environment'
 export type ComputeOverviewHandle = { canLeave: (keepDraft: boolean) => Promise<boolean> }
 const working = (node?: Node) => ['DOWNLOADING','IMPORTING','VERIFYING','TESTING'].includes(node?.operation.state ?? '')
+
+function resourceLimitsLabel(limits: NonNullable<Node['limits']>) {
+  const startup = limits.audioStartupMemoryBytes ?? limits.audioProcessBudgetBytes
+  return `高级伴奏启动门槛 ${bytes(startup)} · 音频进程内存上限 ${bytes(limits.audioProcessBudgetBytes)} · 磁盘预留 ${bytes(limits.minimumFreeBytes)}`
+}
 
 function AudioDevices({ node, profile, busy, verify, select, models, environment, refresh }: {
   node: Node
@@ -138,7 +143,7 @@ function AudioDevices({ node, profile, busy, verify, select, models, environment
         <dl className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-2 gap-y-1 text-muted-foreground">
           <dt>运行平台</dt><dd className="text-foreground">{node.environment.system} / {node.environment.architecture}</dd>
           {node.environment.processor && <><dt>处理器</dt><dd className="truncate text-foreground" title={node.environment.processor}>{node.environment.processor}</dd></>}
-          {node.limits && <><dt>资源预算</dt><dd className="tabular-nums">内存 {bytes(node.limits.audioProcessBudgetBytes)} · 预留磁盘 {bytes(node.limits.minimumFreeBytes)}</dd></>}
+          {node.limits && <><dt>资源预算</dt><dd className="tabular-nums">{resourceLimitsLabel(node.limits)}</dd></>}
         </dl>
         {node.environment.error && <p className="rounded-lg bg-destructive/10 px-2.5 py-1.5 font-mono text-[11px] text-destructive wrap-anywhere">{node.environment.error}</p>}
       </div>
@@ -173,6 +178,7 @@ function EnvironmentPanel({ node, plan, deployment, audio, busy, onRefresh, onMo
   const isReady = plan ? plan.ready : !!node
   const statusTitle = plan ? (plan.ready ? '运行环境就绪' : plan.tag) : '计算节点运行环境'
   const platformLabel = node ? `${node.environment.system} / ${node.environment.architecture}` : ''
+  const resourceWarning = plan?.resourceWarning
 
   return <section className="grid min-w-0 gap-4" aria-label="运行环境">
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-(--border-subtle) bg-card/86 px-4 py-3 shadow-(--shadow-xs)" role="status">
@@ -217,7 +223,7 @@ function EnvironmentPanel({ node, plan, deployment, audio, busy, onRefresh, onMo
             </div>
             {node.limits && (
               <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-                内存预算 {bytes(node.limits.audioProcessBudgetBytes)} · 磁盘预留 {bytes(node.limits.minimumFreeBytes)}
+                {resourceLimitsLabel(node.limits)}
               </p>
             )}
           </div>
@@ -244,6 +250,12 @@ function EnvironmentPanel({ node, plan, deployment, audio, busy, onRefresh, onMo
           </div>
         </div>
 
+        {!isRunning && resourceWarning && plan?.tag !== resourceWarning.title && (
+          <Alert variant="warning" role="status">
+            <AlertTitle>{resourceWarning.title}</AlertTitle>
+            <AlertDescription>{resourceWarning.hint}</AlertDescription>
+          </Alert>
+        )}
         {node.environment.error && (
           <p className="rounded-xl bg-destructive/10 px-3 py-2 font-mono text-xs text-destructive wrap-anywhere">{node.environment.error}</p>
         )}
@@ -437,7 +449,10 @@ export function ComputeOverview({ connected, capabilities, onConnect, onGuard, r
               <Button disabled={nodeLoading} className="justify-self-start" onClick={() => { void reloadNode(true) }}>重新读取</Button></>
               : !node ? <p role="status" className="text-sm text-muted-foreground">正在读取伴奏准备情况…</p> : plan && <>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p role="status" className="font-semibold"><span className="sr-only">{generationProfileNames[profile]}伴奏：</span>{plan.tag}</p>
+                  <p role="status" className="font-semibold">
+                    {plan.tag !== plan.resourceWarning?.title && <span className="sr-only">{generationProfileNames[profile]}伴奏：</span>}
+                    {plan.tag}
+                  </p>
                   <Button variant={plan.ready ? 'outline' : 'default'} disabled={busy || working(node) || plan.running} onClick={openAudio}>{actionLabel}</Button>
                 </div>
                 {profile === 'LEGACY_DEMUCS' && plan.supported && <dl className="flex flex-wrap justify-between gap-2 border-t border-border pt-3 text-sm">
