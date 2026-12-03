@@ -37,3 +37,6 @@ secrets/
 # Local design drafts and screenshots
 /design-demos/
 /docs/
+
+# npm is the package manager for this repo; ignore stray pnpm lockfile
+pnpm-lock.yaml
